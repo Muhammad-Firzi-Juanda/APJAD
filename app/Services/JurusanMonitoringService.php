@@ -228,7 +228,10 @@ class JurusanMonitoringService
             'laboratory',
             'catatanEvaluasi' => fn ($q) => $q->where('jurusan_id', $jurusan->id),
         ])
-            ->whereHas('rombel.mataKuliah', fn ($q) => $q->whereIn('prodi', $targetAliases))
+            ->whereHas('rombel.mataKuliah', function ($q) use ($targetAliases) {
+                $q->whereIn('prodi', $targetAliases)
+                    ->orWhereIn('kategori', ['MK Universitas', 'MK Fakultas']);
+            })
             ->where('is_active', true);
 
         if (! empty($filters['hari']) && $filters['hari'] !== 'all') {

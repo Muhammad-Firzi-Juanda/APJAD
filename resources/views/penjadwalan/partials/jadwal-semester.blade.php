@@ -113,7 +113,7 @@
                                                 $isNewDosen = ($prevDosenId !== null && $prevDosenId !== $currentDosenKey);
                                                 $prevDosenId = $currentDosenKey;
                                             @endphp
-                                            <tr class="jadwal-row-item" data-prodi="{{ $j->prodi }}" data-jam="{{ $j->jam_mulai }}" data-dosen="{{ $currentDosenKey }}" style="{{ $isNewDosen ? 'border-top: 2px solid #cbd5e1;' : '' }}">
+                                            <tr class="jadwal-row-item" data-prodi="{{ $j->prodi }}" data-kategori="{{ $j->kategori ?? '' }}" data-jam="{{ $j->jam_mulai }}" data-dosen="{{ $currentDosenKey }}" style="{{ $isNewDosen ? 'border-top: 2px solid #cbd5e1;' : '' }}">
                                                 <td style="white-space: nowrap; font-weight: 600; color: #0860be;">
                                                     {{ substr($j->jam_mulai, 0, 5) }} - {{ substr($j->jam_selesai, 0, 5) }}
                                                 </td>

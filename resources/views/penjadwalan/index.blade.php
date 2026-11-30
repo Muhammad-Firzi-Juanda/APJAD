@@ -1176,13 +1176,15 @@
                             </span>
                         </div>
                         <div style="display:flex; gap:10px; flex-wrap:wrap;">
-                            <button type="button" class="btn-add" onclick="openTambahRuangan()">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-                                    <line x1="12" y1="5" x2="12" y2="19"></line>
-                                    <line x1="5" y1="12" x2="19" y2="12"></line>
-                                </svg>
-                                Tambah Ruangan
-                            </button>
+                            @if (in_array($userRole ?? '', ['Admin', 'Fakultas'], true))
+                                <button type="button" class="btn-add" onclick="openTambahRuangan()">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                                        <line x1="12" y1="5" x2="12" y2="19"></line>
+                                        <line x1="5" y1="12" x2="19" y2="12"></line>
+                                    </svg>
+                                    Tambah Ruangan
+                                </button>
+                            @endif
                         </div>
                     </div>
 
@@ -1236,23 +1238,31 @@
                                     <td>{{ $r->kapasitas }} Kursi</td>
                                     <td>{{ $r->gedung ?? '-' }} / Lt. {{ $r->lantai ?? '-' }}</td>
                                     <td style="text-align:center;">
-                                        <form action="{{ route('ruangan.toggle-status', $r->id) }}" method="POST" style="display:inline;">
-                                            @csrf
-                                            @if ($r->is_active)
-                                                <button type="submit" style="background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; border-radius:14px; padding:3px 10px; font-size:12px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:5px; transition:all 0.2s;" title="Klik untuk menonaktifkan ruangan">
-                                                    <span style="width:7px; height:7px; border-radius:50%; background:#10b981; display:inline-block;"></span>
-                                                    Aktif
-                                                </button>
-                                            @else
-                                                <button type="submit" style="background:#fef2f2; color:#b91c1c; border:1px solid #fecaca; border-radius:14px; padding:3px 10px; font-size:12px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:5px; transition:all 0.2s;" title="Klik untuk mengaktifkan ruangan">
-                                                    <span style="width:7px; height:7px; border-radius:50%; background:#ef4444; display:inline-block;"></span>
-                                                    Nonaktif
-                                                </button>
-                                            @endif
-                                        </form>
+                                        @if (in_array($userRole ?? '', ['Admin', 'Fakultas'], true))
+                                            <form action="{{ route('ruangan.toggle-status', $r->id) }}" method="POST" style="display:inline;">
+                                                @csrf
+                                                @if ($r->is_active)
+                                                    <button type="submit" style="background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; border-radius:14px; padding:3px 10px; font-size:12px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:5px; transition:all 0.2s;" title="Klik untuk menonaktifkan ruangan">
+                                                        <span style="width:7px; height:7px; border-radius:50%; background:#10b981; display:inline-block;"></span>
+                                                        Aktif
+                                                    </button>
+                                                @else
+                                                    <button type="submit" style="background:#fef2f2; color:#b91c1c; border:1px solid #fecaca; border-radius:14px; padding:3px 10px; font-size:12px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:5px; transition:all 0.2s;" title="Klik untuk mengaktifkan ruangan">
+                                                        <span style="width:7px; height:7px; border-radius:50%; background:#ef4444; display:inline-block;"></span>
+                                                        Nonaktif
+                                                    </button>
+                                                @endif
+                                            </form>
+                                        @else
+                                            <span style="background:{{ $r->is_active ? '#ecfdf5; color:#047857; border:1px solid #a7f3d0;' : '#fef2f2; color:#b91c1c; border:1px solid #fecaca;' }} border-radius:14px; padding:3px 10px; font-size:12px; font-weight:600; display:inline-flex; align-items:center; gap:5px;">
+                                                <span style="width:7px; height:7px; border-radius:50%; background:{{ $r->is_active ? '#10b981' : '#ef4444' }}; display:inline-block;"></span>
+                                                {{ $r->is_active ? 'Aktif' : 'Nonaktif' }}
+                                            </span>
+                                        @endif
                                     </td>
                                     <td style="text-align:center;">
-                                        <div class="action-buttons-group" style="justify-content:center;">
+                                        @if (in_array($userRole ?? '', ['Admin', 'Fakultas'], true))
+                                            <div class="action-buttons-group" style="justify-content:center;">
                                                 <button type="button" class="btn-action edit-btn" title="Edit Ruangan"
                                                     onclick='openEditRuangan(@json($r))'>
                                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -1281,6 +1291,9 @@
                                                     </form>
                                                 @endif
                                             </div>
+                                        @else
+                                            <span style="font-size:11.5px; color:#64748b;">Hanya Lihat</span>
+                                        @endif
                                     </td>
                                 </tr>
                             @empty
@@ -2332,9 +2345,13 @@ function filterProdi(val) {
 
     rows.forEach(r => {
         const rowProdi = (r.getAttribute('data-prodi') || '').toLowerCase();
+        const rowKategori = (r.getAttribute('data-kategori') || '').toLowerCase();
+        const isShared = rowKategori === 'mk fakultas' || rowKategori === 'mk universitas' || rowProdi === 'fakultas' || rowProdi === 'universitas';
         let show = true;
         if (filterLower !== 'all' && filterLower !== 'semua') {
-            if (filterLower.includes('informatika') || filterLower === 'ti') {
+            if (isShared) {
+                show = true;
+            } else if (filterLower.includes('informatika') || filterLower === 'ti') {
                 show = rowProdi.includes('informatika') && !rowProdi.includes('elektro');
             } else if (filterLower.includes('elektro') || filterLower === 'te') {
                 show = rowProdi.includes('elektro') && !rowProdi.includes('informatika');
@@ -2480,7 +2497,11 @@ document.addEventListener('DOMContentLoaded', function() {
     // Tentukan filter prodi awal
     const prodiSelect = document.getElementById('filterProdiSelect');
     if (prodiSelect) {
-        if (serverProdi && serverProdi !== 'all' && serverProdi !== 'semua' && serverProdi !== '') {
+        if (serverProdi === 'all' || serverProdi === 'semua') {
+            prodiSelect.value = 'all';
+            filterProdi('all');
+            localStorage.setItem('penjadwalan_filter_prodi', 'all');
+        } else if (serverProdi && serverProdi !== '') {
             prodiSelect.value = serverProdi;
             filterProdi(serverProdi);
             localStorage.setItem('penjadwalan_filter_prodi', serverProdi);

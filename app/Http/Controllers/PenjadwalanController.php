@@ -29,17 +29,30 @@ class PenjadwalanController extends Controller
     /**
      * Check if the logged-in prodi user owns or has access to the specified prodi.
      */
-    protected function userOwnsProdi($user, ?string $prodi): bool
+    protected function userOwnsProdi($user, ?string $prodi, ?string $kategori = null): bool
     {
         if (! $user || $user->role !== 'Prodi' || ! $user->prodi?->nama) {
             return true;
         }
 
-        $userProdiFull = strtolower($user->prodi->nama);
-        $userProdiClean = strtolower(trim(preg_replace('/^(S1|D3|D4|S2)\s+/i', '', $user->prodi->nama)));
-        $targetProdi = strtolower($prodi ?? '');
+        if (in_array($kategori, ['MK Universitas', 'MK Fakultas'], true)) {
+            return false;
+        }
 
-        return str_contains($targetProdi, $userProdiClean) || str_contains($targetProdi, $userProdiFull);
+        $userProdiFull = strtolower(trim($user->prodi->nama));
+        $userProdiClean = strtolower(trim((string) preg_replace('/^(S1|D3|D4|S2)\s+/i', '', $user->prodi->nama)));
+        $userProdiKode = strtolower(trim((string) ($user->prodi->kode ?? '')));
+
+        $targetFull = strtolower(trim((string) ($prodi ?? '')));
+        $targetClean = strtolower(trim((string) preg_replace('/^(S1|D3|D4|S2)\s+/i', '', (string) ($prodi ?? ''))));
+
+        if ($targetClean === '') {
+            return false;
+        }
+
+        return $targetClean === $userProdiClean
+            || $targetFull === $userProdiFull
+            || ($userProdiKode !== '' && $targetClean === $userProdiKode);
     }
 
     /**
@@ -97,6 +110,7 @@ class PenjadwalanController extends Controller
                 'mata_kuliah_details.nama_mk',
                 'mata_kuliah_details.sks',
                 'mata_kuliah_details.tipe',
+                'mata_kuliah_details.kategori',
                 'mata_kuliah_details.prodi',
                 'mata_kuliah_details.kelas as mk_kelas',
                 'rombels.kode_rombel',
@@ -179,9 +193,15 @@ class PenjadwalanController extends Controller
         $user = auth()->user();
         $data = $this->validasi($request);
 
-        // Jika user adalah Prodi, kunci prodi ke prodi milik user
+        // Jika user adalah Prodi, kunci prodi ke prodi milik user dan tolak kode UNV/FST
         if ($user?->role === 'Prodi' && $user->prodi?->nama) {
+            $kodeUpper = strtoupper($data['kode_mk']);
+            if (str_starts_with($kodeUpper, 'UNV') || str_starts_with($kodeUpper, 'FST')) {
+                return back()->withInput()->with('flash_error', 'Kode mata kuliah UNV/FST hanya dapat dikelola oleh Fakultas.');
+            }
+
             $data['prodi'] = $this->getUserProdiName($user);
+            $data['kategori'] = $data['tipe'] === 'Pilihan' ? 'MK Prodi Pilihan' : 'MK Prodi Wajib';
         }
 
         // Sinkronisasi ke master mata_kuliah jika ada
@@ -193,7 +213,7 @@ class PenjadwalanController extends Controller
                 'sks' => $data['sks'],
                 'semester' => $data['semester'],
                 'tipe' => 'Prodi',
-                'kategori' => 'MK Prodi Wajib',
+                'kategori' => $data['kategori'] ?? 'MK Prodi Wajib',
                 'pemilik' => $data['prodi'],
                 'level_id' => 1,
             ]
@@ -210,15 +230,21 @@ class PenjadwalanController extends Controller
         $user = auth()->user();
 
         if ($user?->role === 'Prodi' && $user->prodi?->nama) {
-            if (! $this->userOwnsProdi($user, $mataKuliah->prodi)) {
-                return back()->with('flash_error', 'Anda tidak memiliki hak akses mengubah mata kuliah prodi lain.');
+            if (! $this->userOwnsProdi($user, $mataKuliah->prodi, $mataKuliah->kategori)) {
+                abort(403, 'Anda tidak memiliki hak akses mengubah mata kuliah milik Fakultas, Universitas, atau Prodi lain.');
             }
         }
 
         $data = $this->validasi($request, $mataKuliah->id);
 
         if ($user?->role === 'Prodi' && $user->prodi?->nama) {
+            $kodeUpper = strtoupper($data['kode_mk']);
+            if (str_starts_with($kodeUpper, 'UNV') || str_starts_with($kodeUpper, 'FST')) {
+                return back()->withInput()->with('flash_error', 'Kode mata kuliah UNV/FST hanya dapat dikelola oleh Fakultas.');
+            }
+
             $data['prodi'] = $this->getUserProdiName($user);
+            $data['kategori'] = $data['tipe'] === 'Pilihan' ? 'MK Prodi Pilihan' : 'MK Prodi Wajib';
         }
 
         $cleanKode = preg_replace('/-[A-Za-z0-9]+$/', '', $data['kode_mk']);
@@ -229,7 +255,7 @@ class PenjadwalanController extends Controller
                 'sks' => $data['sks'],
                 'semester' => $data['semester'],
                 'tipe' => 'Prodi',
-                'kategori' => 'MK Prodi Wajib',
+                'kategori' => $data['kategori'] ?? 'MK Prodi Wajib',
                 'pemilik' => $data['prodi'],
                 'level_id' => 1,
             ]
@@ -246,8 +272,8 @@ class PenjadwalanController extends Controller
         $user = auth()->user();
 
         if ($user?->role === 'Prodi' && $user->prodi?->nama) {
-            if (! $this->userOwnsProdi($user, $mataKuliah->prodi)) {
-                return back()->with('flash_error', 'Anda tidak memiliki hak akses menghapus mata kuliah prodi lain.');
+            if (! $this->userOwnsProdi($user, $mataKuliah->prodi, $mataKuliah->kategori)) {
+                abort(403, 'Anda tidak memiliki hak akses menghapus mata kuliah milik Fakultas, Universitas, atau Prodi lain.');
             }
         }
 
@@ -271,7 +297,12 @@ class PenjadwalanController extends Controller
 
         if ($scope === 'jadwal_only') {
             if ($userProdi) {
-                $idsRombel = Rombel::whereHas('mataKuliah', fn ($q) => $q->where('prodi', 'like', "%{$userProdi}%"))->pluck('id');
+                $idsMk = MataKuliahDetail::query()
+                    ->whereNotIn('kategori', ['MK Universitas', 'MK Fakultas'])
+                    ->get()
+                    ->filter(fn (MataKuliahDetail $m) => $this->userOwnsProdi($user, $m->prodi, $m->kategori))
+                    ->pluck('id');
+                $idsRombel = Rombel::whereIn('mata_kuliah_detail_id', $idsMk)->pluck('id');
                 DB::table('jadwals')->whereIn('rombel_id', $idsRombel)->delete();
                 DB::table('rombels')->whereIn('id', $idsRombel)->delete();
             } else {
@@ -290,13 +321,16 @@ class PenjadwalanController extends Controller
 
         // Hapus data jadwal, rombel, dan mata kuliah
         if ($userProdi) {
-            $query = MataKuliahDetail::where('prodi', 'like', "%{$userProdi}%");
-            $idsMk = $query->pluck('id');
+            $idsMk = MataKuliahDetail::query()
+                ->whereNotIn('kategori', ['MK Universitas', 'MK Fakultas'])
+                ->get()
+                ->filter(fn (MataKuliahDetail $m) => $this->userOwnsProdi($user, $m->prodi, $m->kategori))
+                ->pluck('id');
             $idsRombel = Rombel::whereIn('mata_kuliah_detail_id', $idsMk)->pluck('id');
             DB::table('jadwals')->whereIn('rombel_id', $idsRombel)->delete();
             DB::table('rombels')->whereIn('id', $idsRombel)->delete();
-            $count = $query->count();
-            $query->delete();
+            $count = $idsMk->count();
+            MataKuliahDetail::whereIn('id', $idsMk)->delete();
         } else {
             DB::table('jadwals')->delete();
             DB::table('rombels')->delete();
@@ -372,6 +406,8 @@ class PenjadwalanController extends Controller
         $totalMagang = 0;
         $totalSkripsi = 0;
         $totalKknDikecualikan = 0;
+        $ganjilBerhasil = 0;
+        $genapBerhasil = 0;
         $allKegagalan = [];
 
         foreach ($semesters as $sem) {
@@ -381,8 +417,15 @@ class PenjadwalanController extends Controller
                 $hasil = $scheduler->generate((int) $sem, $prodiScheduler, $options);
             }
 
+            $jumlahSem = (int) ($hasil['jumlah_jadwal'] ?? 0);
+            if (in_array((int) $sem, self::SEMESTER_GANJIL, true)) {
+                $ganjilBerhasil += $jumlahSem;
+            } elseif (in_array((int) $sem, self::SEMESTER_GENAP, true)) {
+                $genapBerhasil += $jumlahSem;
+            }
+
             $stat = $hasil['statistik'] ?? [];
-            $totalBerhasil += $hasil['jumlah_jadwal'] ?? 0;
+            $totalBerhasil += $jumlahSem;
             $totalReguler += $stat['mk_reguler_berhasil'] ?? ($hasil['jumlah_jadwal'] ?? 0);
             $totalKhusus += $stat['mk_khusus_berhasil'] ?? 0;
             $totalKp += $stat['mk_khusus_kp'] ?? 0;
@@ -411,7 +454,15 @@ class PenjadwalanController extends Controller
 
         $hasGanjil = ! empty(array_intersect($semesters, self::SEMESTER_GANJIL));
         $hasGenap = ! empty(array_intersect($semesters, self::SEMESTER_GENAP));
-        $periodeTarget = $hasGenap ? 'genap' : ($hasGanjil ? 'ganjil' : 'genap');
+        if ($hasGanjil && ! $hasGenap) {
+            $periodeTarget = 'ganjil';
+        } elseif ($hasGenap && ! $hasGanjil) {
+            $periodeTarget = 'genap';
+        } elseif ($ganjilBerhasil > 0 && $genapBerhasil === 0) {
+            $periodeTarget = 'ganjil';
+        } else {
+            $periodeTarget = 'genap';
+        }
 
         $metodeLabel = $algoritma === 'genetic' ? 'Genetic Algorithm' : 'Greedy Algorithm';
         $prodiFilterView = $prodiScheduler ?: 'all';
@@ -530,13 +581,16 @@ class PenjadwalanController extends Controller
 
         $mapping = $request->input('mapping') ?: [];
         $defaultProdi = $request->input('default_prodi') ?: 'Informatika';
-        if ($user?->role === 'Prodi' && $user->prodi?->nama) {
+        $isProdiUser = $user?->role === 'Prodi' && $user->prodi?->nama;
+        if ($isProdiUser) {
             $defaultProdi = $this->getUserProdiName($user);
         }
 
         $defaults = [
             'prodi' => $defaultProdi,
             'tipe' => $request->input('default_tipe') ?: 'Wajib',
+            'force_prodi' => $isProdiUser,
+            'forbid_shared_categories' => $isProdiUser,
         ];
 
         $hasil = $importer->import($path, $mapping, $defaults, $verifiedItems);
@@ -546,10 +600,15 @@ class PenjadwalanController extends Controller
         }
 
         if (! empty($hasil['failed'])) {
-            return redirect()->back()
+            $redirect = redirect()->back()
                 ->with('flash_error', 'Import selesai dengan catatan: '.$hasil['failed'][0].(count($hasil['failed']) > 1 ? ' (+'.(count($hasil['failed']) - 1).' galat lain)' : ''))
-                ->with('import_gagal', $hasil['failed'])
-                ->with('flash_success', "Import: {$hasil['created']} tambah, {$hasil['updated']} update.");
+                ->with('import_gagal', $hasil['failed']);
+
+            if (($hasil['created'] + $hasil['updated']) > 0) {
+                $redirect->with('flash_success', "Import: {$hasil['created']} tambah, {$hasil['updated']} update.");
+            }
+
+            return $redirect;
         }
 
         return redirect()->back()->with('flash_success', "Import sukses: {$hasil['created']} tambah, {$hasil['updated']} update.");

@@ -225,14 +225,8 @@ Route::middleware('auth')->group(function () {
         Route::put('/mata-kuliah/{mataKuliah}', [MataKuliahController::class, 'update'])->name('mata-kuliah.update');
         Route::delete('/mata-kuliah/{mataKuliah}', [MataKuliahController::class, 'destroy'])->name('mata-kuliah.destroy');
 
-        // Ruangan & Laboratorium
+        // Ruangan & Laboratorium (Hanya lihat untuk Prodi; kelola hanya Admin Global & Fakultas)
         Route::get('/ruangan', [RuanganController::class, 'index'])->name('ruangan.index');
-        Route::get('/ruangan/create', [RuanganController::class, 'create'])->name('ruangan.create');
-        Route::post('/ruangan', [RuanganController::class, 'store'])->name('ruangan.store');
-        Route::get('/ruangan/{ruangan}/edit', [RuanganController::class, 'edit'])->name('ruangan.edit');
-        Route::put('/ruangan/{ruangan}', [RuanganController::class, 'update'])->name('ruangan.update');
-        Route::delete('/ruangan/{ruangan}', [RuanganController::class, 'destroy'])->name('ruangan.destroy');
-        Route::post('/ruangan/{ruangan}/toggle-status', [RuanganController::class, 'toggleStatus'])->name('ruangan.toggle-status');
 
         // Penjadwalan & Jadwal Kuliah
         Route::get('/jadwal-kuliah', [JadwalKuliahController::class, 'index'])->name('jadwal-kuliah.index');
@@ -247,11 +241,20 @@ Route::middleware('auth')->group(function () {
         Route::delete('/penjadwalan/hapus-semua', [PenjadwalanController::class, 'destroyAll'])->name('penjadwalan.destroy-all');
         Route::post('/penjadwalan/clear-log', [PenjadwalanController::class, 'clearLog'])->name('penjadwalan.clear-log');
 
-        // API AJAX Ruangan
-        Route::get('/api/ruangan/{ruangan}', [RuanganController::class, 'show'])->name('api.ruangan.show');
-        Route::post('/api/ruangan', [RuanganController::class, 'store'])->name('api.ruangan.store');
-        Route::put('/api/ruangan/{ruangan}', [RuanganController::class, 'update'])->name('api.ruangan.update');
-        Route::delete('/api/ruangan/{ruangan}', [RuanganController::class, 'destroy'])->name('api.ruangan.destroy');
-        Route::post('/api/ruangan/{ruangan}/toggle-status', [RuanganController::class, 'toggleStatus'])->name('api.ruangan.toggle-status');
+        Route::middleware('check_role:Admin,Fakultas')->group(function () {
+            Route::get('/ruangan/create', [RuanganController::class, 'create'])->name('ruangan.create');
+            Route::post('/ruangan', [RuanganController::class, 'store'])->name('ruangan.store');
+            Route::get('/ruangan/{ruangan}/edit', [RuanganController::class, 'edit'])->name('ruangan.edit');
+            Route::put('/ruangan/{ruangan}', [RuanganController::class, 'update'])->name('ruangan.update');
+            Route::delete('/ruangan/{ruangan}', [RuanganController::class, 'destroy'])->name('ruangan.destroy');
+            Route::post('/ruangan/{ruangan}/toggle-status', [RuanganController::class, 'toggleStatus'])->name('ruangan.toggle-status');
+
+            // API AJAX Ruangan
+            Route::get('/api/ruangan/{ruangan}', [RuanganController::class, 'show'])->name('api.ruangan.show');
+            Route::post('/api/ruangan', [RuanganController::class, 'store'])->name('api.ruangan.store');
+            Route::put('/api/ruangan/{ruangan}', [RuanganController::class, 'update'])->name('api.ruangan.update');
+            Route::delete('/api/ruangan/{ruangan}', [RuanganController::class, 'destroy'])->name('api.ruangan.destroy');
+            Route::post('/api/ruangan/{ruangan}/toggle-status', [RuanganController::class, 'toggleStatus'])->name('api.ruangan.toggle-status');
+        });
     });
 });

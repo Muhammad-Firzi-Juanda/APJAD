@@ -1323,7 +1323,7 @@ class SchedulerService
         $kuota = $mk->kapasitas_per_kelas ?: 40;
 
         if ($this->cacheRuanganAktif === null) {
-            $this->cacheRuanganAktif = Ruangan::where('is_active', 1)->get();
+            $this->cacheRuanganAktif = Ruangan::with('prodi')->where('is_active', 1)->get();
         }
 
         $ruangans = $this->cacheRuanganAktif->filter(function ($r) use ($mk) {
@@ -1701,7 +1701,7 @@ class SchedulerService
     protected function cariRuanganKhususSabtu(MataKuliahDetail $mk, array $slot): ?Ruangan
     {
         if ($this->cacheRuanganAktif === null) {
-            $this->cacheRuanganAktif = Ruangan::where('is_active', 1)->get();
+            $this->cacheRuanganAktif = Ruangan::with('prodi')->where('is_active', 1)->get();
         }
 
         $ruangans = $this->cacheRuanganAktif->sortBy('kapasitas');
@@ -1912,7 +1912,7 @@ class SchedulerService
         $this->tersimpan = [];
         $this->rencanaJadwal = [];
 
-        $this->cacheRuanganAktif = Ruangan::where('is_active', 1)->get();
+        $this->cacheRuanganAktif = Ruangan::with('prodi')->where('is_active', 1)->get();
         $this->cacheManualJadwals = Jadwal::with(['rombel', 'ruangan', 'dosen'])
             ->where('is_manual', true)
             ->where('is_active', true)

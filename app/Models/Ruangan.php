@@ -139,28 +139,36 @@ class Ruangan extends Model
             return true;
         }
 
-        // Jika ruangan ini lab bersama / umum (prodi_id null dan kode berisi BERSAMA atau UMUM)
+        // Jika ruangan ini lab bersama / umum (prodi_id null dan kode/nama berisi BERSAMA atau UMUM)
         $kodeUpper = strtoupper((string) $this->kode);
         $namaUpper = strtoupper((string) $this->nama);
-        if (str_contains($kodeUpper, 'BERSAMA') || str_contains($namaUpper, 'BERSAMA') || str_contains($namaUpper, 'UMUM')) {
+        if ($this->prodi_id === null && (str_contains($kodeUpper, 'BERSAMA') || str_contains($namaUpper, 'BERSAMA') || str_contains($namaUpper, 'UMUM'))) {
             return true;
         }
 
-        // Cek ID Prodi jika tersedia
-        if ($this->prodi_id !== null && $prodiId !== null) {
-            return (int) $this->prodi_id === (int) $prodiId;
+        // Mode umum/fallback ('semua', 'all', 'fakultas', 'universitas') hanya boleh memakai lab bersama (prodi_id === null)
+        $p = strtolower(trim((string) $prodiIdentifier));
+        if ($prodiId === null && (empty($p) || in_array($p, ['semua', 'all', 'fakultas', 'universitas'], true))) {
+            return $this->prodi_id === null;
         }
 
-        if (empty($prodiIdentifier) || in_array(strtolower(trim($prodiIdentifier)), ['semua', 'all', 'fakultas', 'universitas'], true)) {
-            return true;
+        // Jika lab sudah terikat ke prodi_id tertentu, validasi ketat berdasarkan prodi_id / relasi Prodi
+        if ($this->prodi_id !== null) {
+            if ($prodiId !== null) {
+                return (int) $this->prodi_id === (int) $prodiId;
+            }
+
+            if ($this->prodi) {
+                return $this->prodiModelMatchesIdentifier($this->prodi, $p);
+            }
+
+            return false;
         }
 
-        $p = strtolower(trim($prodiIdentifier));
-
-        // Pemetaan Prodi -> Kode / Kata Kunci Lab
+        // Fallback untuk lab tanpa prodi_id: cocokkan kode/nama lab memakai batas token agar 'ti' tidak cocok ke 'LAB-TIND-01'
         $mapping = [
-            'informatika' => ['tif', 'ti', 'informatika', 'komputer'],
-            'elektro' => ['te', 'elektro', 'tenaga', 'kendali'],
+            'informatika' => ['tif', 'ti', 'inf', 'informatika', 'komputer'],
+            'elektro' => ['te', 'eel', 'elektro', 'tenaga', 'kendali'],
             'perkapalan' => ['tp', 'perkapalan', 'hidrodinamika', 'maritim'],
             'industri' => ['tind', 'industri', 'ergonomi'],
             'kimia' => ['kim', 'kimia'],
@@ -169,23 +177,43 @@ class Ruangan extends Model
             'arsitektur' => ['ars', 'arsitektur', 'gambar', 'maket'],
         ];
 
+        $haystack = strtolower(trim("{$this->kode} {$this->nama}"));
         foreach ($mapping as $key => $keywords) {
-            if (str_contains($p, $key)) {
+            if (str_contains($p, $key) || $p === $keywords[0] || (isset($keywords[1]) && $p === $keywords[1])) {
                 foreach ($keywords as $kw) {
-                    if (str_contains(strtolower($this->kode), $kw) || str_contains(strtolower($this->nama), $kw)) {
+                    if (preg_match('/(?:^|[^a-z0-9])'.preg_quote($kw, '/').'(?:[^a-z0-9]|$)/i', $haystack)) {
                         return true;
                     }
-                }
-
-                // Jika prodi_id ada, cocokan dengan nama prodi relasi
-                if ($this->prodi && str_contains(strtolower($this->prodi->nama), $key)) {
-                    return true;
                 }
 
                 return false;
             }
         }
 
-        return $this->prodi_id === null;
+        return true;
+    }
+
+    /**
+     * Mencocokkan model Prodi pemilik ruangan dengan identifier prodi pada mata kuliah.
+     */
+    protected function prodiModelMatchesIdentifier(Prodi $prodi, string $identifierLower): bool
+    {
+        $prodiKode = strtolower(trim((string) $prodi->kode));
+        $prodiNama = strtolower(trim((string) $prodi->nama));
+        $prodiClean = strtolower(trim((string) preg_replace('/^(S1|D3|D4|S2)\s+/i', '', (string) $prodi->nama)));
+
+        if ($identifierLower === $prodiKode || $identifierLower === $prodiNama || $identifierLower === $prodiClean) {
+            return true;
+        }
+
+        if ($prodiClean !== '' && (str_contains($identifierLower, $prodiClean) || str_contains($prodiClean, $identifierLower))) {
+            return true;
+        }
+
+        if ($prodiKode !== '' && preg_match('/(?:^|[^a-z0-9])'.preg_quote($prodiKode, '/').'(?:[^a-z0-9]|$)/i', $identifierLower)) {
+            return true;
+        }
+
+        return false;
     }
 }

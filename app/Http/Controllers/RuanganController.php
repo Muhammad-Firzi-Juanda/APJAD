@@ -2,15 +2,28 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\UserRole;
 use App\Models\Prodi;
 use App\Models\Ruangan;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 
 class RuanganController extends Controller
 {
+    /**
+     * Pastikan hanya Admin Global atau Fakultas yang dapat mengelola ruangan.
+     */
+    protected function authorizeRoomManager(): void
+    {
+        $user = Auth::user();
+        if (! $user || ! in_array($user->role, [UserRole::ADMIN, UserRole::FAKULTAS], true)) {
+            abort(403, 'Akses ditolak: Pengelolaan ruangan & laboratorium hanya diizinkan untuk Admin Global atau Fakultas.');
+        }
+    }
+
     /**
      * Tampilkan daftar ruangan (redirect ke tab ruangan di halaman penjadwalan).
      */
@@ -32,6 +45,8 @@ class RuanganController extends Controller
      */
     public function show(Ruangan $ruangan): JsonResponse
     {
+        $this->authorizeRoomManager();
+
         return response()->json($ruangan->load('prodi'));
     }
 
@@ -40,6 +55,7 @@ class RuanganController extends Controller
      */
     public function store(Request $request): JsonResponse|RedirectResponse
     {
+        $this->authorizeRoomManager();
         $validated = $request->validate([
             'kode' => ['required', 'string', 'max:30', 'unique:ruangans,kode'],
             'nama' => ['required', 'string', 'max:100'],
@@ -93,6 +109,7 @@ class RuanganController extends Controller
      */
     public function update(Request $request, Ruangan $ruangan): JsonResponse|RedirectResponse
     {
+        $this->authorizeRoomManager();
         $validated = $request->validate([
             'kode' => ['required', 'string', 'max:30', Rule::unique('ruangans', 'kode')->ignore($ruangan->id)],
             'nama' => ['required', 'string', 'max:100'],
@@ -137,6 +154,7 @@ class RuanganController extends Controller
      */
     public function toggleStatus(Ruangan $ruangan): RedirectResponse
     {
+        $this->authorizeRoomManager();
         $ruangan->update(['is_active' => ! $ruangan->is_active]);
 
         $statusText = $ruangan->is_active ? 'diaktifkan' : 'dinonaktifkan';
@@ -152,6 +170,7 @@ class RuanganController extends Controller
      */
     public function destroy(Ruangan $ruangan): RedirectResponse
     {
+        $this->authorizeRoomManager();
         if ($ruangan->isDefault()) {
             return redirect()
                 ->route('penjadwalan.index')
@@ -176,19 +195,19 @@ class RuanganController extends Controller
     }
 
     /**
-     * Infer prodi_id dari kode ruangan bila ada pengenal prodi.
+     * Infer prodi_id dari kode ruangan bila ada pengenal prodi (memakai batas token agar TI tidak cocok ke TIND).
      */
     protected function inferProdiIdFromKode(string $kode): ?int
     {
         $kodeUpper = strtoupper(trim($kode));
-        $prodis = Prodi::all();
+        $prodis = Prodi::all()->sortByDesc(fn (Prodi $pr) => strlen((string) $pr->kode));
 
         foreach ($prodis as $pr) {
-            $pk = strtoupper($pr->kode);
-            if ($pk && (str_contains($kodeUpper, "-{$pk}") || str_contains($kodeUpper, "_{$pk}") || str_contains($kodeUpper, "{$pk}-") || str_contains($kodeUpper, "{$pk}_"))) {
+            $pk = strtoupper(trim((string) $pr->kode));
+            if ($pk !== '' && preg_match('/(?:^|[-_])'.preg_quote($pk, '/').'(?:$|[-_0-9])/i', $kodeUpper)) {
                 return $pr->id;
             }
-            if ($pk === 'TI' && (str_contains($kodeUpper, 'TIF') || str_contains($kodeUpper, 'INF'))) {
+            if ($pk === 'TI' && preg_match('/(?:^|[-_])(TIF|INF)(?:$|[-_0-9])/i', $kodeUpper)) {
                 return $pr->id;
             }
         }

@@ -70,7 +70,8 @@ class ProdiDashboardController extends Controller
 
         $jadwals = Jadwal::with(['rombel.mataKuliah', 'dosen', 'ruangan'])
             ->whereHas('rombel.mataKuliah', function ($q) use ($prodiNames) {
-                $q->whereIn('prodi', $prodiNames);
+                $q->whereIn('prodi', $prodiNames)
+                    ->orWhereIn('kategori', ['MK Universitas', 'MK Fakultas']);
             })
             ->where('is_active', true)
             ->orderBy('hari')
