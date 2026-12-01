@@ -104,12 +104,10 @@ class ProdiDashboardController extends Controller
 
         $jadwals = Jadwal::with(['rombel.mataKuliah', 'dosen', 'ruangan'])
             ->whereHas('rombel.mataKuliah', function ($q) use ($prodiNames) {
-                $q->whereIn('prodi', $prodiNames)
-                    ->orWhereIn('kategori', ['MK Universitas', 'MK Fakultas']);
+                $q->whereIn('prodi', $prodiNames);
             })
             ->where('is_active', true)
             ->orderBy('hari')
-            ->orderBy('dosen_id')
             ->orderBy('jam_mulai')
             ->get();
 
@@ -133,7 +131,7 @@ class ProdiDashboardController extends Controller
             ->orderBy('kode_rombel')
             ->get();
 
-        $hariList = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+        $hariList = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'];
         $perHari = $jadwals->groupBy('hari');
         $semesterList = MataKuliahDetail::whereIn('prodi', $prodiNames)
             ->where('is_active', true)

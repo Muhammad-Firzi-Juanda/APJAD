@@ -485,7 +485,7 @@ class AdminAcademicManagementTest extends TestCase
         ]);
         $this->assertSame(1, Dosen::where('inisial', 'MRR')->count());
     }
-1
+
     public function test_admin_can_generate_and_manage_all_prodi_schedules_without_switching_prodi(): void
     {
         // Siapkan ruangan & alokasi eksklusif untuk Prodi TI dan Prodi TE

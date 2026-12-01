@@ -2,31 +2,14 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\UserRole;
 use App\Models\MataKuliah;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 
 class MataKuliahController extends Controller
 {
-    protected function authorizeMataKuliahAccess(?MataKuliah $mataKuliah = null): void
-    {
-        $user = Auth::user();
-        if (! $user) {
-            abort(403, 'Akses ditolak.');
-        }
-
-        if ($user->role === UserRole::PRODI && $mataKuliah !== null) {
-            if ($mataKuliah->tipe !== 'Prodi' || ! $user->prodi_id || (int) $mataKuliah->level_id !== (int) $user->prodi_id) {
-                abort(403, 'Akses ditolak: Anda hanya dapat mengubah mata kuliah milik Program Studi Anda.');
-            }
-        }
-    }
-
     public function store(Request $request): RedirectResponse
     {
-        $user = Auth::user();
         $validated = $request->validate([
             'nama' => 'required|string|max:150',
             'kode' => 'required|string|max:30|unique:mata_kuliah,kode',
@@ -45,14 +28,6 @@ class MataKuliahController extends Controller
             'level_id.required' => 'Pilih Fakultas/Prodi terlebih dahulu!',
         ]);
 
-        if ($user?->role === UserRole::PRODI) {
-            if (! $user->prodi_id) {
-                abort(403, 'Akun Prodi tidak memiliki scope prodi yang valid.');
-            }
-            $validated['tipe'] = 'Prodi';
-            $validated['level_id'] = (int) $user->prodi_id;
-        }
-
         MataKuliah::create($validated);
 
         return redirect()->route('jadwal-kuliah.index')->with('flash_success', 'Mata kuliah berhasil ditambahkan!');
@@ -60,9 +35,6 @@ class MataKuliahController extends Controller
 
     public function update(Request $request, MataKuliah $mataKuliah): RedirectResponse
     {
-        $this->authorizeMataKuliahAccess($mataKuliah);
-        $user = Auth::user();
-
         $validated = $request->validate([
             'nama' => 'required|string|max:150',
             'kode' => 'required|string|max:30|unique:mata_kuliah,kode,'.$mataKuliah->id,
@@ -81,11 +53,6 @@ class MataKuliahController extends Controller
             'level_id.required' => 'Pilih Fakultas/Prodi terlebih dahulu!',
         ]);
 
-        if ($user?->role === UserRole::PRODI) {
-            $validated['tipe'] = 'Prodi';
-            $validated['level_id'] = (int) $user->prodi_id;
-        }
-
         $mataKuliah->update($validated);
 
         return redirect()->route('jadwal-kuliah.index')->with('flash_success', 'Mata kuliah berhasil diperbarui!');
@@ -98,7 +65,6 @@ class MataKuliahController extends Controller
             $mataKuliah = MataKuliah::findOrFail($mkId);
         }
 
-        $this->authorizeMataKuliahAccess($mataKuliah);
         $mataKuliah->delete();
 
         return redirect()->route('jadwal-kuliah.index')->with('flash_success', 'Mata kuliah berhasil dihapus!');

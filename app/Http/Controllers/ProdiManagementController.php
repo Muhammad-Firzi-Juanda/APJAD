@@ -134,15 +134,14 @@ class ProdiManagementController extends Controller
 
         $jadwals = Jadwal::with(['rombel.mataKuliah', 'dosen', 'ruangan'])
             ->whereHas('rombel.mataKuliah', function ($q) use ($prodiNames) {
-                $q->whereIn('prodi', $prodiNames)
-                    ->orWhereIn('kategori', ['MK Universitas', 'MK Fakultas']);
+                $q->whereIn('prodi', $prodiNames);
             })
             ->where('is_active', true)
             ->orderBy('hari')
             ->orderBy('jam_mulai')
             ->get();
 
-        $hariList = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+        $hariList = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'];
         $perHari = $jadwals->groupBy('hari');
         $semesterList = MataKuliahDetail::whereIn('prodi', $prodiNames)
             ->where('is_active', true)
@@ -190,12 +189,6 @@ class ProdiManagementController extends Controller
         $dosen = Dosen::findOrFail($validated['dosen_id']);
         if (! empty($dosen->prodi) && ! in_array($dosen->prodi, $prodiNames, true)) {
             return back()->with('flash_error', 'Dosen bukan milik prodi Anda!');
-        }
-
-        // Verify ruangan is not exclusively owned by another prodi
-        $ruangan = Ruangan::findOrFail($validated['ruangan_id']);
-        if ($ruangan->prodi_id !== null && $user->prodi_id && (int) $ruangan->prodi_id !== (int) $user->prodi_id) {
-            return back()->with('flash_error', 'Ruangan atau laboratorium tersebut diperuntukkan bagi prodi lain!');
         }
 
         // Check for conflict (same ruangan, same hari, overlapping time)

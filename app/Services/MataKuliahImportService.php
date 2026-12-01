@@ -837,8 +837,6 @@ class MataKuliahImportService
     {
         $defaultProdi = trim((string) ($defaults['prodi'] ?? 'Informatika')) ?: 'Informatika';
         $defaultTipe = in_array($defaults['tipe'] ?? '', ['Wajib', 'Pilihan'], true) ? $defaults['tipe'] : 'Wajib';
-        $forceProdi = ! empty($defaults['force_prodi']);
-        $forbidSharedCategories = ! empty($defaults['forbid_shared_categories']);
 
         if (! empty($verifiedItems)) {
             $items = $verifiedItems;
@@ -874,19 +872,8 @@ class MataKuliahImportService
             $semester = (int) ($item['semester'] ?? 1);
             $kelas = ! empty($item['kelas']) ? strtoupper(trim((string) $item['kelas'])) : null;
             $tipe = in_array($item['tipe'] ?? '', ['Wajib', 'Pilihan'], true) ? $item['tipe'] : 'Wajib';
-            $prodi = $forceProdi ? $defaultProdi : (trim((string) ($item['prodi'] ?? $defaultProdi)) ?: $defaultProdi);
+            $prodi = trim((string) ($item['prodi'] ?? $defaultProdi)) ?: $defaultProdi;
             $kategori = $item['kategori'] ?? $this->classifyKategori($fullKode, $tipe, $namaMk, $prodi);
-
-            if ($forbidSharedCategories) {
-                $baseUpper = strtoupper(preg_replace('/-[A-Za-z0-9]+$/', '', $fullKode));
-                if (str_starts_with($baseUpper, 'UNV') || str_starts_with($baseUpper, 'FST') || in_array($kategori, ['MK Universitas', 'MK Fakultas'], true)) {
-                    $failed[] = "Baris {$line} ({$fullKode}): Mata kuliah Universitas/Fakultas hanya boleh diimpor melalui modul Fakultas.";
-
-                    continue;
-                }
-                $kategori = $tipe === 'Pilihan' ? 'MK Prodi Pilihan' : 'MK Prodi Wajib';
-            }
-
             $pemilik = $item['pemilik'] ?? $this->resolvePemilik($kategori, $prodi);
 
             if (empty($fullKode) || empty($namaMk)) {
@@ -898,47 +885,7 @@ class MataKuliahImportService
                 $fullKode = $baseKode.'-'.$kelas;
             }
 
-<<<<<<< HEAD
-            if ($forceProdi) {
-                $existingDetail = MataKuliahDetail::where('kode_mk', $fullKode)->first();
-                if ($existingDetail) {
-                    $existingProdiClean = strtolower(trim((string) preg_replace('/^(S1|D3|D4|S2)\s+/i', '', (string) $existingDetail->prodi)));
-                    $targetProdiClean = strtolower(trim((string) preg_replace('/^(S1|D3|D4|S2)\s+/i', '', $prodi)));
-                    if (in_array($existingDetail->kategori, ['MK Universitas', 'MK Fakultas'], true) || ($existingProdiClean !== '' && $existingProdiClean !== $targetProdiClean)) {
-                        $failed[] = "Baris {$line} ({$fullKode}): Kode MK sudah dimiliki oleh Fakultas/Universitas atau Program Studi lain.";
-
-                        continue;
-                    }
-                }
-            }
-
-            // 1. Simpan / Sinkronkan Master MK Tunggal (hindari duplikasi master untuk MK Universitas / Fakultas)
-            $masterMk = MataKuliah::firstOrCreate(
-                ['kode' => $baseKode],
-                [
-                    'nama' => $namaMk,
-                    'sks' => $sks,
-                    'semester' => $semester,
-                    'tipe' => in_array($kategori, ['MK Universitas', 'MK Fakultas']) ? 'Fakultas' : 'Prodi',
-                    'kategori' => $kategori,
-                    'pemilik' => $pemilik,
-                    'kurikulum' => '2024',
-                    'level_id' => 1,
-                ]
-            );
-
-            // Update master jika ada data kategori / pemilik yang belum terisi
-            if (! $masterMk->kategori || ! $masterMk->pemilik) {
-                $masterMk->update([
-                    'kategori' => $kategori,
-                    'pemilik' => $pemilik,
-                ]);
-            }
-
-            // 2. Resolve Dosen Pengampu
-=======
             // Resolve Dosen Pengampu
->>>>>>> f6f968c (Update project)
             $dosenKetuaId = $this->resolveDosen($item['dosen_ketua'] ?? null, $prodi);
             $dosenAnggotaId = $this->resolveDosen($item['dosen_anggota'] ?? null, $prodi);
 
@@ -1097,15 +1044,9 @@ class MataKuliahImportService
 
         // Deteksi Kebutuhan Laboratorium & Jenis Praktikum secara cerdas
         $rawTipeOrJenis = (string) ($row[$headerMap['tipe'] ?? -1] ?? ($data['tipe'] ?? ''));
-<<<<<<< HEAD
-        $isKerjaPraktek = (bool) preg_match('/kerja\s*prakt[ie]k|\b(kp|pkl)\b/i', $rawNama);
-        $isPraktikum = (bool) (preg_match('/(praktikum|lab|laboratorium)/i', $rawTipeOrJenis) || (! $isKerjaPraktek && preg_match('/\b(praktikum|praktek)\b/i', $rawNama)));
-        $data['butuh_lab'] = $isPraktikum || $this->toBool($data['butuh_lab'] ?? null);
-=======
         $rawButuhLab = trim((string) ($data['butuh_lab'] ?? ''));
         $rawJenisPraktikum = trim((string) ($data['jenis_praktikum'] ?? ''));
         $ignoredPracticumTokens = ['', '-', 'tidak', 'no', 'false', '0', 'teori', 'theory', 'ya', 'yes', 'true', '1', 'praktikum', 'practicum', 'lab', 'laboratorium'];
->>>>>>> f6f968c (Update project)
 
         if ($rawJenisPraktikum === '' && ! in_array(mb_strtolower($rawButuhLab), $ignoredPracticumTokens, true)) {
             $rawJenisPraktikum = $rawButuhLab;

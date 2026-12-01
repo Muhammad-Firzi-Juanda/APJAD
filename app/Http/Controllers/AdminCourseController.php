@@ -441,7 +441,7 @@ class AdminCourseController extends Controller
             ->orderBy('jam_mulai')
             ->get();
 
-        $hariList = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+        $hariList = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'];
         $perHari = $jadwals->groupBy('hari');
 
         $allProdis = Prodi::with('jurusan')

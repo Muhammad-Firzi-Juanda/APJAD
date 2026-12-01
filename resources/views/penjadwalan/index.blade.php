@@ -807,17 +807,10 @@
             {{-- Header Toolbar --}}
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px; flex-wrap:wrap; gap:16px;">
                 <div>
-                    @if (($userRole ?? '') === 'Prodi' && ! empty($userProdi))
-                        <h1 class="page-title" style="margin-bottom:4px;">Penjadwalan Kuliah Prodi {{ $userProdi }}</h1>
-                        <p style="color:#64748b; font-size:14px; margin:0;">
-                            Generate jadwal kuliah otomatis bebas bentrok untuk program studi {{ $userProdi }}.
-                        </p>
-                    @else
-                        <h1 class="page-title" style="margin-bottom:4px;">Penjadwalan Prodi</h1>
-                        <p style="color:#64748b; font-size:14px; margin:0;">
-                            Generate jadwal kuliah otomatis bebas bentrok untuk program studi.
-                        </p>
-                    @endif
+                    <h1 class="page-title" style="margin-bottom:4px;">Penjadwalan Kuliah Prodi {{ $userProdi ?? 'Teknik Informatika' }}</h1>
+                    <p style="color:#64748b; font-size:14px; margin:0;">
+                        Generate jadwal kuliah otomatis bebas bentrok untuk program studi {{ $userProdi ?? 'Teknik Informatika' }}.
+                    </p>
                 </div>
                 <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
                     <a href="{{ route('penjadwalan.template') }}" style="display:inline-flex; align-items:center; gap:6px; background:#fff; color:#0369a1; border:1px solid #bae6fd; padding:9px 14px; border-radius:6px; font-weight:600; cursor:pointer; font-size:13px; text-decoration:none;">
@@ -920,14 +913,14 @@
 
                 <form action="{{ route('penjadwalan.generate') }}" method="POST" id="formGenerate">
                     @csrf
-                    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:18px; margin-bottom:20px;">
+                    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap:18px; margin-bottom:20px;">
                         <div>
                             <label style="display:block; font-size:13px; font-weight:700; color:#334155; margin-bottom:6px;">
                                 Periode Semester <span style="color:#ef4444;">*</span>
                             </label>
                             <select name="semester_mode" id="generatorSemesterMode" onchange="syncSemesterSelection(this.value)" required style="width:100%; padding:10px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:13px; background:#fff;">
-                                <option value="genap" selected>Semester Genap (2, 4, 6, 8)</option>
-                                <option value="ganjil">Semester Ganjil (1, 3, 5, 7)</option>
+                                <option value="ganjil" selected>Semester Ganjil (1, 3, 5, 7)</option>
+                                <option value="genap">Semester Genap (2, 4, 6, 8)</option>
                                 <option value="all">Semua Semester (1 s/d 8)</option>
                                 @foreach ($semesterAll as $sem)
                                     <option value="{{ $sem }}">Semester {{ $sem }}</option>
@@ -943,35 +936,25 @@
                                 <input type="text" name="prodi" value="{{ $userProdi ?? 'Teknik Informatika' }}" readonly style="width:100%; padding:10px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:13px; background:#f8fafc; color:#334155; font-weight:600; cursor:not-allowed;">
                             @else
                                 <select name="prodi" style="width:100%; padding:10px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:13px; background:#fff;">
-                                    <option value="Semua" selected>Semua Program Studi</option>
                                     @foreach ($daftarProdi as $dp)
-                                        <option value="{{ $dp->nama }}">{{ $dp->nama }} ({{ $dp->kode }})</option>
+                                        <option value="{{ $dp->nama }}" @selected($loop->first)>{{ $dp->nama }} ({{ $dp->kode }})</option>
                                     @endforeach
+                                    <option value="Semua">Semua Program Studi</option>
                                 </select>
                             @endif
-                        </div>
-
-                        <div>
-                            <label style="display:block; font-size:13px; font-weight:700; color:#334155; margin-bottom:6px;">
-                                Algoritma Generator <span style="color:#ef4444;">*</span>
-                            </label>
-                            <select name="algoritma" id="generatorAlgoritma" style="width:100%; padding:10px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:13px; background:#fff; font-weight:600; color:#0f172a;">
-                                <option value="greedy" selected>Greedy Heuristic Algorithm (Sangat Cepat & Bebas Bentrok ~2-4 Detik)</option>
-                                <option value="genetic">Genetic Algorithm (Optimasi Multi-Kandidat & Kualitas Tinggi ~10-15 Detik)</option>
-                            </select>
                         </div>
                     </div>
 
                     <!-- Hidden Semester Checkboxes to maintain backwards compatibility -->
                     <div id="hiddenSemesterInputs" style="display:none;">
                         @foreach ($semesterAll as $sem)
-                            <input type="checkbox" name="semester[]" value="{{ $sem }}" id="sem_input_{{ $sem }}" @checked($sem % 2 === 0)>
+                            <input type="checkbox" name="semester[]" value="{{ $sem }}" id="sem_input_{{ $sem }}" @checked($sem % 2 === 1)>
                         @endforeach
                     </div>
 
                     <div style="margin-bottom:18px;">
                         <label style="display:block; font-size:13px; font-weight:700; color:#334155; margin-bottom:8px;">
-                            Pilihan Hari Kuliah Reguler:
+                            Pilihan Hari Kuliah:
                         </label>
                         <div style="display:flex; flex-wrap:wrap; gap:16px;">
                             @foreach (['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'] as $hari)
@@ -981,9 +964,6 @@
                                 </label>
                             @endforeach
                         </div>
-                        <small style="display:block; margin-top:5px; color:#64748b; font-size:12px;">
-                            * Hari Senin s.d. Jumat dikhususkan untuk perkuliahan reguler. Hari Sabtu digunakan khusus untuk kegiatan akademik (KP, Magang, Skripsi).
-                        </small>
                     </div>
 
                     <div style="margin-bottom:24px;">
@@ -1007,23 +987,19 @@
                         </button>
 
                         <button type="button" onclick="toggleElement('rulesInfoBox')" style="background:none; border:none; color:#64748b; font-size:13px; cursor:pointer; text-decoration:underline;">
-<<<<<<< HEAD
-                            Lihat Aturan Penjadwalan &#9662;
-=======
                             Lihat Aturan Penjadwalan Ã¢â€“Â¾
->>>>>>> f6f968c (Update project)
                         </button>
                     </div>
 
                     <div id="rulesInfoBox" style="display:none; margin-top:16px; padding:14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; font-size:12.5px; color:#475569;">
-                        <strong style="color:#1e293b;">Aturan & Kebijakan Optimasi Penjadwalan:</strong>
+                        <strong style="color:#1e293b;">Aturan Engine yang Dijalankan:</strong>
                         <ul style="margin:6px 0 0 18px; line-height:1.6;">
-                            <li><strong>Mata Kuliah Reguler (Senin s.d. Jumat):</strong> Disusun seefektif mungkin tanpa jam kosong berlebihan. Jadwal mengajar dosen dan kuliah mahasiswa dipadatkan secara berurutan dalam satu hari (tidak ada jeda pagi lalu baru mengajar sore).</li>
-                            <li><strong>MK Dikecualikan dari Penjadwalan Otomatis:</strong> Mata kuliah <strong>Ulang, KP (Kerja Praktik), Skripsi/Tugas Akhir, Kukerta/KKN, dan PPS</strong> tidak dibuatkan jadwal otomatis (diselesaikan melalui bimbingan mandiri, lapangan, atau input jadwal manual bila diperlukan).</li>
-                            <li><strong>Mata Kuliah Lanjutan / Terkait:</strong> Mata kuliah serupa/berkaitan (seperti Kalkulus 1 & 2, Teori & Praktikum) diposisikan secara teratur dan berdekatan waktunya.</li>
-                            <li><strong>Alokasi Laboratorium per Prodi:</strong> Penggunaan lab disesuaikan dengan kebutuhan masing-masing prodi (seperti Lab Teknik Informatika, Lab Teknik Elektro, dll.) melalui pembeda kode/peruntukan prodi.</li>
-                            <li><strong>Proteksi Sholat Jumat & Istirahat:</strong> Slot istirahat siang dan ibadah Sholat Jumat dilindungi 100% dari bentrok jadwal.</li>
-                            <li><strong>Keamanan Transaksi:</strong> Validasi ketat pra-simpan menjamin jadwal tersimpan bebas bentrok.</li>
+                            <li>Bentrok kelas tidak diperbolehkan &mdash; satu rombel prodi+semester tidak memiliki 2 MK pada waktu bersamaan.</li>
+                            <li>Dosen ketua tidak boleh bentrok mengajar di MK mana pun.</li>
+                            <li>Jadwal aktif yang sudah ada ikut dihitung &mdash; ruangan, dosen, dan rombel tidak ditimpa.</li>
+                            <li>Hari dan jam yang tidak dicentang tidak akan digunakan oleh generator.</li>
+                            <li>Slot berurutan dimulai dari 07:30, 10:00, 13:00, 14:50, 15:30. Durasi dihitung berdasarkan SKS x 50 menit.</li>
+                            <li>MK Pilihan dibagi ke dalam kelompok slot untuk mencegah bentrok mahasiswa.</li>
                         </ul>
                     </div>
                 </form>
@@ -1037,279 +1013,6 @@
                     @endif
                 </div>
 
-<<<<<<< HEAD
-                {{-- ============ INPUT MATA KULIAH ============ --}}
-                <div class="tab-content" id="tab-input">
-                    <div class="tab-header">
-                        <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
-                            <h2>Data Mata Kuliah</h2>
-                            @if (($userRole ?? '') === 'Prodi')
-                                <span style="background:#f0fdf4; color:#15803d; padding:5px 12px; border-radius:20px; font-size:12.5px; font-weight:600; display:inline-flex; align-items:center; gap:6px;">
-                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-                                    Prodi: {{ $userProdi ?? 'Teknik Informatika' }}
-                                </span>
-                            @endif
-                        </div>
-                        <div style="display:flex; gap:10px; flex-wrap:wrap;">
-                            <a href="{{ route('penjadwalan.template') }}" class="btn-add" style="background:#0284c7; text-decoration:none;" download title="Unduh format template Excel untuk pengisian mata kuliah">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                                    <polyline points="7 10 12 15 17 10"></polyline>
-                                    <line x1="12" y1="15" x2="12" y2="3"></line>
-                                </svg>
-                                Unduh Template Excel
-                            </a>
-                            <button type="button" class="btn-add" onclick="openModal('modalImportMk')" style="background:#16a34a;">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                                    <polyline points="17 8 12 3 7 8"></polyline>
-                                    <line x1="12" y1="3" x2="12" y2="15"></line>
-                                </svg>
-                                Import Excel / Spreadsheet
-                            </button>
-                            <button type="button" class="btn-add" onclick="openTambahMk()">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-                                    <line x1="12" y1="5" x2="12" y2="19"></line>
-                                    <line x1="5" y1="12" x2="19" y2="12"></line>
-                                </svg>
-                                Tambah MK
-                            </button>
-                            @if ($mataKuliah->isNotEmpty())
-                                <button type="button" class="btn-add" onclick="openModalHapusSemua('all')" style="background:#dc2626;" title="Hapus semua data mata kuliah dan jadwal">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                        <polyline points="3 6 5 6 21 6"></polyline>
-                                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                                        <line x1="10" y1="11" x2="10" y2="17"></line>
-                                        <line x1="14" y1="11" x2="14" y2="17"></line>
-                                    </svg>
-                                    Hapus Semua Data
-                                </button>
-                            @endif
-                        </div>
-                    </div>
-
-                    @if (session('import_gagal'))
-                        <div class="flash-alert error" style="margin-bottom:16px;">
-                            <div>
-                                <strong>Sebagian baris gagal:</strong>
-                                <ul style="margin:8px 0 0 18px;">
-                                    @foreach (session('import_gagal') as $gagal)
-                                        <li>{{ $gagal }}</li>
-                                    @endforeach
-                                </ul>
-                            </div>
-                        </div>
-                    @endif
-
-                    <table class="data-table">
-                        <thead>
-                            <tr>
-                                <th>Kode MK</th>
-                                <th>Nama MK</th>
-                                <th>SKS</th>
-                                <th>Semester</th>
-                                <th>Tipe</th>
-                                <th>Dosen Ketua</th>
-                                <th>Dosen Anggota</th>
-                                <th style="text-align:center;">Kelas</th>
-                                <th style="text-align:center;">Aksi</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @forelse ($mataKuliah as $sem => $listMk)
-                                @foreach ($listMk as $mk)
-                                    <tr>
-                                        <td><strong>{{ $mk->clean_kode_mk }}</strong></td>
-                                        <td>{{ $mk->nama_mk }}</td>
-                                        <td>{{ $mk->sks }}</td>
-                                        <td>{{ $mk->semester }}</td>
-                                        <td>{{ $mk->tipe }}</td>
-                                        <td>{{ $mk->dosenKetua->nama ?? '-' }}</td>
-                                        <td>{{ $mk->dosenAnggota->nama ?? '-' }}</td>
-                                        <td style="text-align:center;">
-                                            <span style="display:inline-block; padding:2px 8px; background:#dbeafe; color:#1e40af; border-radius:12px; font-weight:700; font-size:0.8rem;">
-                                                {{ $mk->kelas_label }}
-                                            </span>
-                                        </td>
-                                        <td style="text-align:center;">
-                                            @if (($userRole ?? '') === 'Prodi' && ! empty($userProdi) && stripos($mk->prodi, $userProdi) === false)
-                                                <span style="font-size:11px; background:#f1f5f9; color:#475569; padding:2px 8px; border-radius:4px;" title="Mata Kuliah Fakultas/Universitas">MK Bersama</span>
-                                            @else
-                                                <div class="action-buttons-group" style="justify-content:center;">
-                                                    <button type="button" class="btn-action" title="Edit"
-                                                        onclick='openEditMk(@json($mk))'>
-                                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                                            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
-                                                            <path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4z"></path>
-                                                        </svg>
-                                                    </button>
-                                                    <form action="{{ route('penjadwalan.destroy', $mk->id) }}" method="POST" style="display:inline;"
-                                                        onsubmit="return konfirmasiHapus(event, '{{ $mk->kode_mk }}')">
-                                                        @csrf
-                                                        @method('DELETE')
-                                                        <button type="submit" class="btn-action delete-btn" title="Hapus">
-                                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                                                <polyline points="3 6 5 6 21 6"></polyline>
-                                                                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                                                            </svg>
-                                                        </button>
-                                                    </form>
-                                                </div>
-                                            @endif
-                                        </td>
-                                    </tr>
-                                @endforeach
-                            @empty
-                                <tr>
-                                    <td colspan="9" style="text-align:center; padding:24px;">Belum ada mata kuliah.</td>
-                                </tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
-
-                {{-- ============ MANAJEMEN RUANGAN ============ --}}
-                <div class="tab-content" id="tab-ruangan">
-                    <div class="tab-header">
-                        <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
-                            <h2>Manajemen Ruangan Kuliah & Lab</h2>
-                            <span style="background:#eff6ff; color:#1d4ed8; padding:5px 12px; border-radius:20px; font-size:12.5px; font-weight:600; display:inline-flex; align-items:center; gap:6px;">
-                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V7l8-4 8 4v14M8 21v-8h8v8"/></svg>
-                                Total: {{ $ruangans->count() }} Ruangan ({{ $ruanganAktif->count() }} Aktif)
-                            </span>
-                        </div>
-                        <div style="display:flex; gap:10px; flex-wrap:wrap;">
-                            @if (in_array($userRole ?? '', ['Admin', 'Fakultas'], true))
-                                <button type="button" class="btn-add" onclick="openTambahRuangan()">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-                                        <line x1="12" y1="5" x2="12" y2="19"></line>
-                                        <line x1="5" y1="12" x2="19" y2="12"></line>
-                                    </svg>
-                                    Tambah Ruangan
-                                </button>
-                            @endif
-                        </div>
-                    </div>
-
-                    <table class="data-table">
-                        <thead>
-                            <tr>
-                                <th>Kode Ruangan</th>
-                                <th>Nama Ruangan</th>
-                                <th>Tipe</th>
-                                <th>Peruntukan Prodi</th>
-                                <th>Kapasitas</th>
-                                <th>Gedung & Lantai</th>
-                                <th style="text-align:center;">Status</th>
-                                <th style="text-align:center;">Aksi</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @forelse ($ruangans as $r)
-                                <tr>
-                                    <td>
-                                        <strong>{{ $r->kode }}</strong>
-                                        @if ($r->isDefault())
-                                            <span style="display: inline-block; font-size: 0.72rem; font-weight: 600; padding: 2px 7px; background: #e0f2fe; color: #0369a1; border-radius: 4px; margin-left: 6px;" title="Ruangan bawaan resmi kampus">Kampus</span>
-                                        @endif
-                                    </td>
-                                    <td>{{ $r->nama }}</td>
-                                    <td>
-                                        @if ($r->tipe === 'Lab')
-                                            <span style="display: inline-block; padding: 3px 10px; background: #dcfce7; color: #15803d; border-radius: 12px; font-size: 0.82rem; font-weight: 600;">Lab</span>
-                                        @elseif ($r->tipe === 'Ruang Kelas')
-                                            <span style="display: inline-block; padding: 3px 10px; background: #eff6ff; color: #1d4ed8; border-radius: 12px; font-size: 0.82rem; font-weight: 600;">Ruang Kelas</span>
-                                        @elseif ($r->tipe === 'Auditorium' || $r->tipe === 'Aula')
-                                            <span style="display: inline-block; padding: 3px 10px; background: #f3e8ff; color: #7e22ce; border-radius: 12px; font-size: 0.82rem; font-weight: 600;">Auditorium</span>
-                                        @else
-                                            <span style="display: inline-block; padding: 3px 10px; background: #fef3c7; color: #92400e; border-radius: 12px; font-size: 0.82rem; font-weight: 600;">{{ $r->tipe }}</span>
-                                        @endif
-                                    </td>
-                                    <td>
-                                        @if ($r->prodi)
-                                            <span style="display: inline-block; padding: 2px 8px; background: #e0e7ff; color: #3730a3; border-radius: 8px; font-size: 0.78rem; font-weight: 600;" title="{{ $r->prodi->nama }}">
-                                                {{ $r->prodi->nama }} ({{ $r->prodi->kode }})
-                                            </span>
-                                        @elseif ($r->tipe === 'Lab')
-                                            <span style="display: inline-block; padding: 2px 8px; background: #f1f5f9; color: #475569; border-radius: 8px; font-size: 0.78rem; font-weight: 600;">
-                                                Lab Bersama / Multidisiplin
-                                            </span>
-                                        @else
-                                            <span style="color: #94a3b8; font-size: 0.82rem;">Umum</span>
-                                        @endif
-                                    </td>
-                                    <td>{{ $r->kapasitas }} Kursi</td>
-                                    <td>{{ $r->gedung ?? '-' }} / Lt. {{ $r->lantai ?? '-' }}</td>
-                                    <td style="text-align:center;">
-                                        @if (in_array($userRole ?? '', ['Admin', 'Fakultas'], true))
-                                            <form action="{{ route('ruangan.toggle-status', $r->id) }}" method="POST" style="display:inline;">
-                                                @csrf
-                                                @if ($r->is_active)
-                                                    <button type="submit" style="background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; border-radius:14px; padding:3px 10px; font-size:12px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:5px; transition:all 0.2s;" title="Klik untuk menonaktifkan ruangan">
-                                                        <span style="width:7px; height:7px; border-radius:50%; background:#10b981; display:inline-block;"></span>
-                                                        Aktif
-                                                    </button>
-                                                @else
-                                                    <button type="submit" style="background:#fef2f2; color:#b91c1c; border:1px solid #fecaca; border-radius:14px; padding:3px 10px; font-size:12px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:5px; transition:all 0.2s;" title="Klik untuk mengaktifkan ruangan">
-                                                        <span style="width:7px; height:7px; border-radius:50%; background:#ef4444; display:inline-block;"></span>
-                                                        Nonaktif
-                                                    </button>
-                                                @endif
-                                            </form>
-                                        @else
-                                            <span style="background:{{ $r->is_active ? '#ecfdf5; color:#047857; border:1px solid #a7f3d0;' : '#fef2f2; color:#b91c1c; border:1px solid #fecaca;' }} border-radius:14px; padding:3px 10px; font-size:12px; font-weight:600; display:inline-flex; align-items:center; gap:5px;">
-                                                <span style="width:7px; height:7px; border-radius:50%; background:{{ $r->is_active ? '#10b981' : '#ef4444' }}; display:inline-block;"></span>
-                                                {{ $r->is_active ? 'Aktif' : 'Nonaktif' }}
-                                            </span>
-                                        @endif
-                                    </td>
-                                    <td style="text-align:center;">
-                                        @if (in_array($userRole ?? '', ['Admin', 'Fakultas'], true))
-                                            <div class="action-buttons-group" style="justify-content:center;">
-                                                <button type="button" class="btn-action edit-btn" title="Edit Ruangan"
-                                                    onclick='openEditRuangan(@json($r))'>
-                                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                                        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
-                                                        <path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4z"></path>
-                                                    </svg>
-                                                </button>
-                                                @if ($r->isDefault())
-                                                    <button type="button" class="btn-action" disabled title="Ruangan bawaan resmi kampus tidak dapat dihapus (dapat dinonaktifkan jika tidak digunakan)" style="opacity:0.4; cursor:not-allowed;">
-                                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                                            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-                                                            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-                                                        </svg>
-                                                    </button>
-                                                @else
-                                                    <form action="{{ route('ruangan.destroy', $r->id) }}" method="POST" style="display:inline;"
-                                                        onsubmit="return konfirmasiHapusRuangan(event, '{{ $r->kode }}')">
-                                                        @csrf
-                                                        @method('DELETE')
-                                                        <button type="submit" class="btn-action delete-btn" title="Hapus Ruangan">
-                                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                                                <polyline points="3 6 5 6 21 6"></polyline>
-                                                                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                                                            </svg>
-                                                        </button>
-                                                    </form>
-                                                @endif
-                                            </div>
-                                        @else
-                                            <span style="font-size:11.5px; color:#64748b;">Hanya Lihat</span>
-                                        @endif
-                                    </td>
-                                </tr>
-                            @empty
-                                <tr>
-                                    <td colspan="7" style="text-align:center; padding:24px;">Belum ada data ruangan.</td>
-                                </tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
-
-=======
->>>>>>> f6f968c (Update project)
                 @if (! empty($logGenerate))
                     {{-- ============ TAB LOG & DIAGNOSA ============ --}}
                     <div class="tab-content" id="tab-log">
@@ -1319,9 +1022,6 @@
                         </div>
                         @php
                             $totalBerhasil = 0;
-                            $totalRegulerInLog = 0;
-                            $totalKhususInLog = 0;
-                            $totalKknInLog = 0;
                             $allFailuresCount = 0;
                             $totalPeringatan = 0;
                             $semestersInLog = [];
@@ -1330,11 +1030,6 @@
                                 $totalBerhasil += ($h['jumlah'] ?? 0);
                                 $totalPeringatan += count($h['peringatan'] ?? []);
                                 $semestersInLog[] = $h['semester'];
-
-                                $st = $h['statistik'] ?? [];
-                                $totalRegulerInLog += $st['mk_reguler_berhasil'] ?? ($h['jumlah'] ?? 0);
-                                $totalKhususInLog += $st['mk_khusus_berhasil'] ?? 0;
-                                $totalKknInLog += $st['mk_kkn_dikecualikan'] ?? 0;
                                 
                                 $semFailures = $h['kegagalan'] ?? [];
                                 $existingCodes = array_column($semFailures, 'kode_mk');
@@ -1380,22 +1075,10 @@
                                             <span class="log-summary-subtitle">Semester {{ implode(', ', $semestersList) }}</span>
                                         </div>
                                         <div class="log-summary-pills">
-                                            <span class="log-pill pill-success" title="Mata Kuliah Reguler Terjadwal pada Senin s.d. Jumat">
+                                            <span class="log-pill pill-success">
                                                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                                                {{ $totalRegulerInLog }} Reguler (Senin–Jumat)
+                                                {{ $totalBerhasil }} Berhasil Terjadwal
                                             </span>
-                                            @if ($totalKhususInLog > 0)
-                                                <span class="log-pill" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe;" title="Kegiatan Akademik Khusus (KP, Magang, Skripsi) pada hari Sabtu">
-                                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
-                                                    {{ $totalKhususInLog }} Khusus (Sabtu)
-                                                </span>
-                                            @endif
-                                            @if ($totalKknInLog > 0)
-                                                <span class="log-pill" style="background:#f1f5f9; color:#475569; border:1px solid #cbd5e1;" title="MK Non-Generate: Ulang, KP, Skripsi, Kukerta/KKN, dan PPS dikecualikan dari jadwal otomatis">
-                                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line></svg>
-                                                    {{ $totalKknInLog }} MK Non-Generate (Dikecualikan)
-                                                </span>
-                                            @endif
                                             @if ($allFailuresCount > 0)
                                                 <span class="log-pill pill-danger">
                                                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
@@ -1738,11 +1421,11 @@
                             {{-- Pill Toggle Ganjil | Genap --}}
                             <div class="pill-toggle-container" style="display:inline-flex; background:#e2e8f0; padding:4px; border-radius:30px; user-select:none;">
                                 <button type="button" id="btnToggleGanjil" onclick="switchPeriode('ganjil')" 
-                                    style="padding:7px 20px; border:none; border-radius:24px; font-weight:700; font-size:0.9rem; cursor:pointer; transition:all 0.2s ease; background:transparent; color:#64748b;">
+                                    style="padding:7px 20px; border:none; border-radius:24px; font-weight:700; font-size:0.9rem; cursor:pointer; transition:all 0.2s ease; background:#0860be; color:#ffffff; box-shadow:0 2px 4px rgba(8,96,190,0.25);">
                                     Ganjil
                                 </button>
                                 <button type="button" id="btnToggleGenap" onclick="switchPeriode('genap')" 
-                                    style="padding:7px 20px; border:none; border-radius:24px; font-weight:700; font-size:0.9rem; cursor:pointer; transition:all 0.2s ease; background:#0860be; color:#ffffff; box-shadow:0 2px 4px rgba(8,96,190,0.25);">
+                                    style="padding:7px 20px; border:none; border-radius:24px; font-weight:700; font-size:0.9rem; cursor:pointer; transition:all 0.2s ease; background:transparent; color:#64748b;">
                                     Genap
                                 </button>
                             </div>
@@ -1761,14 +1444,14 @@
                     </div>
 
                     {{-- Container Mode Ganjil (Semester 1, 3, 5, 7) --}}
-                    <div id="container-ganjil" class="periode-container" style="display:none;">
+                    <div id="container-ganjil" class="periode-container">
                         @foreach ($semesterGanjil as $sem)
                             @include('penjadwalan.partials.jadwal-semester', ['sem' => $sem, 'jadwal' => $jadwal])
                         @endforeach
                     </div>
 
                     {{-- Container Mode Genap (Semester 2, 4, 6, 8) --}}
-                    <div id="container-genap" class="periode-container">
+                    <div id="container-genap" class="periode-container" style="display:none;">
                         @foreach ($semesterGenap as $sem)
                             @include('penjadwalan.partials.jadwal-semester', ['sem' => $sem, 'jadwal' => $jadwal])
                         @endforeach
@@ -2062,103 +1745,6 @@
     </div>
 </div>
 
-<<<<<<< HEAD
-{{-- ============ MODAL INPUT/EDIT RUANGAN ============ --}}
-<div class="modal-backdrop" id="modalRuangan">
-    <div class="modal-window">
-        <div class="modal-header-blue">
-            <h3 id="modalRuanganTitle">Tambah Ruangan</h3>
-        </div>
-        <div class="modal-body">
-            <form id="formRuangan" method="POST" class="modal-form">
-                @csrf
-                <input type="hidden" name="_method" id="ruanganMethod" value="">
-
-                <div class="modal-form-row">
-                    <label for="ruanganKode">Kode Ruangan</label>
-                    <div class="modal-input-container">
-                        <input type="text" id="ruanganKode" name="kode" placeholder="Contoh: LAB-TIF-01, LAB-TE-01, R01-FTTK" required>
-                        <span style="font-size:11.5px; color:#64748b; margin-top:4px; display:block;">
-                            Boleh menyertakan kode/singkatan prodi untuk pembeda (misal LAB-TIF untuk Informatika, LAB-TE untuk Elektro).
-                        </span>
-                    </div>
-                </div>
-
-                <div class="modal-form-row">
-                    <label for="ruanganNama">Nama Ruangan</label>
-                    <div class="modal-input-container">
-                        <input type="text" id="ruanganNama" name="nama" placeholder="Contoh: Lab Rekayasa Perangkat Lunak, Ruang Kelas 01 FTTK" required>
-                    </div>
-                </div>
-
-                <div class="modal-form-row">
-                    <label for="ruanganTipe">Tipe Ruangan</label>
-                    <div class="modal-input-container">
-                        <select id="ruanganTipe" name="tipe" required>
-                            <option value="Ruang Kelas">Ruang Kelas</option>
-                            <option value="Lab">Laboratorium (Lab)</option>
-                            <option value="Aula">Auditorium / Aula</option>
-                            <option value="Lainnya">Lainnya</option>
-                        </select>
-                    </div>
-                </div>
-
-                <div class="modal-form-row">
-                    <label for="ruanganProdiId">Peruntukan Prodi</label>
-                    <div class="modal-input-container">
-                        <select id="ruanganProdiId" name="prodi_id">
-                            <option value="">-- Umum / Semua Prodi (Ruang Kelas / Lab Bersama) --</option>
-                            @foreach ($daftarProdi as $p)
-                                <option value="{{ $p->id }}">{{ $p->nama }} ({{ $p->kode }})</option>
-                            @endforeach
-                        </select>
-                        <span style="font-size:11.5px; color:#64748b; margin-top:4px; display:block;">
-                            Khusus Lab, pilih program studi pemilik ruangan agar penggunaan lab sesuai kebutuhan prodi.
-                        </span>
-                    </div>
-                </div>
-
-                <div class="modal-form-row">
-                    <label for="ruanganKapasitas">Kapasitas (Kursi)</label>
-                    <div class="modal-input-container">
-                        <input type="number" id="ruanganKapasitas" name="kapasitas" min="1" max="500" value="50" required>
-                    </div>
-                </div>
-
-                <div class="modal-form-row">
-                    <label for="ruanganGedung">Gedung</label>
-                    <div class="modal-input-container">
-                        <input type="text" id="ruanganGedung" name="gedung" placeholder="Contoh: Gedung FTTK / Utama">
-                    </div>
-                </div>
-
-                <div class="modal-form-row">
-                    <label for="ruanganLantai">Lantai</label>
-                    <div class="modal-input-container">
-                        <input type="text" id="ruanganLantai" name="lantai" placeholder="Contoh: 1, 2, atau 3">
-                    </div>
-                </div>
-
-                <div class="modal-form-row">
-                    <label for="ruanganIsActive">Status Aktif</label>
-                    <div class="modal-input-container">
-                        <select id="ruanganIsActive" name="is_active">
-                            <option value="1">Aktif (Dipakai untuk generate jadwal)</option>
-                            <option value="0">Nonaktif (Jangan dipakai generate)</option>
-                        </select>
-                    </div>
-                </div>
-
-                <div class="modal-footer-buttons">
-                    <button type="button" class="btn-modal-cancel" onclick="closeModal('modalRuangan')">Batal</button>
-                    <button type="submit" class="btn-modal-submit">Simpan</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-=======
->>>>>>> f6f968c (Update project)
 
 {{-- ============ MODAL EDIT PROFILE ============ --}}
 <div class="modal-backdrop" id="modalEditProfile">
@@ -2353,13 +1939,9 @@ function filterProdi(val) {
 
     rows.forEach(r => {
         const rowProdi = (r.getAttribute('data-prodi') || '').toLowerCase();
-        const rowKategori = (r.getAttribute('data-kategori') || '').toLowerCase();
-        const isShared = rowKategori === 'mk fakultas' || rowKategori === 'mk universitas' || rowProdi === 'fakultas' || rowProdi === 'universitas';
         let show = true;
         if (filterLower !== 'all' && filterLower !== 'semua') {
-            if (isShared) {
-                show = true;
-            } else if (filterLower.includes('informatika') || filterLower === 'ti') {
+            if (filterLower.includes('informatika') || filterLower === 'ti') {
                 show = rowProdi.includes('informatika') && !rowProdi.includes('elektro');
             } else if (filterLower.includes('elektro') || filterLower === 'te') {
                 show = rowProdi.includes('elektro') && !rowProdi.includes('informatika');
@@ -2415,66 +1997,6 @@ function toggleAccordion(sem) {
     }
 }
 
-function sortTabelJadwal(sem, hari, mode) {
-    const tbody = document.getElementById('tbody-jadwal-' + sem + '-' + hari);
-    if (!tbody) return;
-    const btnDosen = document.getElementById('btn-sort-dosen-' + sem + '-' + hari);
-    const btnJam = document.getElementById('btn-sort-jam-' + sem + '-' + hari);
-
-    const rows = Array.from(tbody.querySelectorAll('tr.jadwal-row-item'));
-    if (mode === 'dosen') {
-        rows.sort((a, b) => {
-            const dosenA = (a.dataset.dosen || '').toLowerCase();
-            const dosenB = (b.dataset.dosen || '').toLowerCase();
-            if (dosenA !== dosenB) return dosenA.localeCompare(dosenB);
-            const jamA = a.dataset.jam || '';
-            const jamB = b.dataset.jam || '';
-            return jamA.localeCompare(jamB);
-        });
-        if (btnDosen) {
-            btnDosen.style.background = '#e0f2fe';
-            btnDosen.style.color = '#0284c7';
-            btnDosen.style.borderColor = '#bae6fd';
-        }
-        if (btnJam) {
-            btnJam.style.background = '#ffffff';
-            btnJam.style.color = '#64748b';
-            btnJam.style.borderColor = '#e2e8f0';
-        }
-    } else {
-        rows.sort((a, b) => {
-            const jamA = a.dataset.jam || '';
-            const jamB = b.dataset.jam || '';
-            if (jamA !== jamB) return jamA.localeCompare(jamB);
-            const dosenA = (a.dataset.dosen || '').toLowerCase();
-            const dosenB = (b.dataset.dosen || '').toLowerCase();
-            return dosenA.localeCompare(dosenB);
-        });
-        if (btnJam) {
-            btnJam.style.background = '#e0f2fe';
-            btnJam.style.color = '#0284c7';
-            btnJam.style.borderColor = '#bae6fd';
-        }
-        if (btnDosen) {
-            btnDosen.style.background = '#ffffff';
-            btnDosen.style.color = '#64748b';
-            btnDosen.style.borderColor = '#e2e8f0';
-        }
-    }
-
-    let prevDosen = null;
-    rows.forEach(r => {
-        const curDosen = r.dataset.dosen;
-        if (mode === 'dosen') {
-            r.style.borderTop = (prevDosen !== null && prevDosen !== curDosen) ? '2px solid #cbd5e1' : '';
-        } else {
-            r.style.borderTop = '';
-        }
-        prevDosen = curDosen;
-        tbody.appendChild(r);
-    });
-}
-
 // Update Checkbox Semester di Tab Generate Jadwal
 function updateSemesterCheckboxes(mode) {
     const checkboxes = document.querySelectorAll('.sem-check-input');
@@ -2505,26 +2027,18 @@ document.addEventListener('DOMContentLoaded', function() {
     // Tentukan filter prodi awal
     const prodiSelect = document.getElementById('filterProdiSelect');
     if (prodiSelect) {
-        if (serverProdi === 'all' || serverProdi === 'semua') {
-            prodiSelect.value = 'all';
-            filterProdi('all');
-            localStorage.setItem('penjadwalan_filter_prodi', 'all');
-        } else if (serverProdi && serverProdi !== '') {
+        if (serverProdi && serverProdi !== 'all') {
             prodiSelect.value = serverProdi;
             filterProdi(serverProdi);
             localStorage.setItem('penjadwalan_filter_prodi', serverProdi);
-        } else if (localProdi && localProdi !== 'all' && localProdi !== 'semua' && !localProdi.toLowerCase().includes('arsitektur')) {
+        } else if (localProdi) {
             prodiSelect.value = localProdi;
             filterProdi(localProdi);
-        } else {
-            prodiSelect.value = 'all';
-            filterProdi('all');
-            localStorage.setItem('penjadwalan_filter_prodi', 'all');
         }
     }
 
-    // Tentukan periode awal (default ke genap karena data aktif saat ini adalah semester genap)
-    let targetPeriode = 'genap';
+    // Tentukan periode awal
+    let targetPeriode = 'ganjil';
     if (serverPeriode && (serverPeriode === 'ganjil' || serverPeriode === 'genap')) {
         targetPeriode = serverPeriode;
     } else if (queryPeriode && (queryPeriode === 'ganjil' || queryPeriode === 'genap')) {
@@ -2543,7 +2057,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     showTab(targetTab);
 
-    // Feedback loading state saat proses generate berjalan
+    // Disabled state saat proses generate berjalan
     const formGenerateEl = document.getElementById('formGenerate');
     if (formGenerateEl) {
         formGenerateEl.addEventListener('submit', function() {
@@ -2551,14 +2065,6 @@ document.addEventListener('DOMContentLoaded', function() {
             if (btn) {
                 setTimeout(function() {
                     btn.disabled = true;
-                    btn.style.opacity = '0.8';
-                    btn.style.cursor = 'wait';
-                    btn.innerHTML = `
-                        <svg style="width:18px; height:18px; animation: spin 1s linear infinite;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                            <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" stroke-dasharray="32" stroke-linecap="round"></circle>
-                        </svg>
-                        <span>Sedang Memproses Jadwal... Mohon Tunggu</span>
-                    `;
                 }, 10);
             }
         });
@@ -2580,47 +2086,6 @@ function openTambahMk() {
     openModal('modalMk');
 }
 
-<<<<<<< HEAD
-// Modal Tambah & Edit Ruangan
-function openTambahRuangan() {
-    const form = document.getElementById('formRuangan');
-    form.action = RUANGAN_FORM_ACTION_STORE;
-    form.reset();
-    document.getElementById('ruanganMethod').value = '';
-    document.getElementById('modalRuanganTitle').textContent = 'Tambah Ruangan';
-    document.getElementById('ruanganKode').readOnly = false;
-    document.getElementById('ruanganKapasitas').value = '40';
-    document.getElementById('ruanganTipe').value = 'Ruang Kelas';
-    const prodiEl = document.getElementById('ruanganProdiId'); if (prodiEl) prodiEl.value = '';
-    document.getElementById('ruanganIsActive').value = '1';
-    openModal('modalRuangan');
-}
-
-function openEditRuangan(r) {
-    const form = document.getElementById('formRuangan');
-    form.action = RUANGAN_FORM_ACTION_UPDATE.replace('__ID__', r.id);
-    document.getElementById('ruanganMethod').value = 'PUT';
-    document.getElementById('modalRuanganTitle').textContent = 'Edit Ruangan ' + r.kode;
-    document.getElementById('ruanganKode').value = r.kode;
-    document.getElementById('ruanganNama').value = r.nama;
-    document.getElementById('ruanganTipe').value = r.tipe;
-    const prodiEl = document.getElementById('ruanganProdiId'); if (prodiEl) prodiEl.value = r.prodi_id || '';
-    document.getElementById('ruanganKapasitas').value = r.kapasitas;
-    document.getElementById('ruanganGedung').value = r.gedung || '';
-    document.getElementById('ruanganLantai').value = r.lantai || '';
-    document.getElementById('ruanganIsActive').value = r.is_active ? '1' : '0';
-    openModal('modalRuangan');
-}
-
-function konfirmasiHapusRuangan(event, kode) {
-    if (!confirm('Yakin ingin menghapus ruangan ' + kode + '?')) {
-        event.preventDefault();
-        return false;
-    }
-    return true;
-}
-=======
->>>>>>> f6f968c (Update project)
 
 function openEditMk(mk) {
     const form = document.getElementById('formMk');

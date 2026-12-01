@@ -1314,19 +1314,25 @@ class FakultasCourseController extends Controller
             // Filter agar Fakultas HANYA mengimpor MKWU (UNV) atau MKWF (FST)
             if (! empty($data['items'])) {
                 if ($categoryCode === 'UNV') {
-                    $data['items'] = array_values(array_filter($data['items'], function ($it) {
+                    $unvItems = array_values(array_filter($data['items'], function ($it) {
                         $code = strtoupper(trim((string) ($it['kode_mk'] ?? '')));
                         $prodi = strtolower(trim((string) ($it['prodi'] ?? '')));
 
                         return str_starts_with($code, 'UNV') || str_contains($prodi, 'universitas');
                     }));
+                    if (! empty($unvItems)) {
+                        $data['items'] = $unvItems;
+                    }
                 } elseif ($categoryCode === 'FST') {
-                    $data['items'] = array_values(array_filter($data['items'], function ($it) {
+                    $fstItems = array_values(array_filter($data['items'], function ($it) {
                         $code = strtoupper(trim((string) ($it['kode_mk'] ?? '')));
                         $prodi = strtolower(trim((string) ($it['prodi'] ?? '')));
 
                         return str_starts_with($code, 'FST') || str_contains($prodi, 'fakultas');
                     }));
+                    if (! empty($fstItems)) {
+                        $data['items'] = $fstItems;
+                    }
                 }
             }
 
@@ -1379,19 +1385,25 @@ class FakultasCourseController extends Controller
 
         // Filter ketat: Fakultas HANYA mengelola MKWU (UNV) atau MKWF (FST)
         if ($categoryCode === 'UNV') {
-            $items = array_values(array_filter($items, function ($it) {
+            $unvItems = array_values(array_filter($items, function ($it) {
                 $code = strtoupper(trim((string) ($it['kode_mk'] ?? '')));
                 $prodi = strtolower(trim((string) ($it['prodi'] ?? '')));
 
                 return str_starts_with($code, 'UNV') || str_contains($prodi, 'universitas');
             }));
+            if (! empty($unvItems)) {
+                $items = $unvItems;
+            }
         } elseif ($categoryCode === 'FST') {
-            $items = array_values(array_filter($items, function ($it) {
+            $fstItems = array_values(array_filter($items, function ($it) {
                 $code = strtoupper(trim((string) ($it['kode_mk'] ?? '')));
                 $prodi = strtolower(trim((string) ($it['prodi'] ?? '')));
 
                 return str_starts_with($code, 'FST') || str_contains($prodi, 'fakultas');
             }));
+            if (! empty($fstItems)) {
+                $items = $fstItems;
+            }
         }
 
         if (empty($items)) {
@@ -1482,85 +1494,11 @@ class FakultasCourseController extends Controller
     }
 
     /**
-     * Pastikan seluruh Course aktif milik Fakultas (MKWU/MKWF) tersedia di mata_kuliah_details untuk penjadwalan.
-     */
-    private function syncFacultyCoursesToDetails(int $facultyId): void
-    {
-        $courses = Course::with('category')
-            ->where('faculty_id', $facultyId)
-            ->where('status', 'ACTIVE')
-            ->get();
-
-        foreach ($courses as $course) {
-            $catCode = strtoupper((string) ($course->category?->code ?? ''));
-            $kategoriLabel = $catCode === 'UNV' ? 'MK Universitas' : 'MK Fakultas';
-            $pemilikLabel = $catCode === 'UNV' ? 'Universitas' : 'Fakultas';
-            $codeUpper = strtoupper(trim((string) $course->code));
-
-            if (MataKuliahDetail::where('kode_mk', $codeUpper)->exists()) {
-                continue;
-            }
-
-            $masterMk = MataKuliah::firstOrCreate(
-                ['kode' => $codeUpper],
-                [
-                    'nama' => $course->name,
-                    'sks' => $course->sks,
-                    'semester' => $course->semester,
-                    'tipe' => 'Fakultas',
-                    'kategori' => $kategoriLabel,
-                    'pemilik' => $pemilikLabel,
-                    'level_id' => 1,
-                ]
-            );
-
-            MataKuliahDetail::create([
-                'master_mk_id' => $masterMk->id,
-                'kode_mk' => $codeUpper,
-                'nama_mk' => $course->name,
-                'sks' => $course->sks,
-                'semester' => $course->semester,
-                'tipe' => 'Wajib',
-                'kategori' => $kategoriLabel,
-                'prodi' => $pemilikLabel,
-                'butuh_lab' => $course->type === 'PRACTICUM',
-                'is_active' => true,
-                'status_tawar' => true,
-                'jumlah_kelas' => 1,
-                'kapasitas_per_kelas' => 40,
-            ]);
-        }
-    }
-
-    /**
-     * Pastikan mata kuliah atau jadwal berada dalam lingkup Fakultas/Universitas (bukan MK khusus Prodi).
-     */
-    private function ensureScheduleIsFacultyScope(?MataKuliahDetail $mk): void
-    {
-        if (! $mk) {
-            abort(403, 'Akses ditolak: Mata kuliah tidak ditemukan dalam scope Fakultas.');
-        }
-
-        $kodeUpper = strtoupper(trim((string) $mk->kode_mk));
-        $prodiLower = strtolower(trim((string) ($mk->prodi ?? '')));
-        $isShared = in_array($mk->kategori, ['MK Universitas', 'MK Fakultas'], true)
-            || str_starts_with($kodeUpper, 'UNV')
-            || str_starts_with($kodeUpper, 'FST')
-            || str_contains($prodiLower, 'universitas')
-            || str_contains($prodiLower, 'fakultas');
-
-        if (! $isShared) {
-            abort(403, 'Akses ditolak: Akun Fakultas hanya dapat mengelola jadwal MKWU dan MKWF.');
-        }
-    }
-
-    /**
      * Tampilan Penjadwalan Kuliah Fakultas (MKWU & MKWF).
      */
     public function penjadwalanIndex(Request $request)
     {
         $facultyId = $this->getFacultyId();
-        $this->syncFacultyCoursesToDetails($facultyId);
         $faculty = Fakultas::find($facultyId);
 
         // Ambil data ruangan aktif Fakultas:
@@ -1801,8 +1739,6 @@ class FakultasCourseController extends Controller
      */
     public function storeManualJadwal(Request $request)
     {
-        $this->getFacultyId();
-
         $validated = $request->validate([
             'mata_kuliah_detail_id' => 'required|exists:mata_kuliah,id',
             'kelas' => 'nullable|string|max:10',
@@ -1906,12 +1842,6 @@ class FakultasCourseController extends Controller
             }
         }
 
-<<<<<<< HEAD
-        $mk = MataKuliahDetail::findOrFail($validated['mata_kuliah_detail_id']);
-        $this->ensureScheduleIsFacultyScope($mk);
-
-        $kelas = strtoupper(trim($validated['kelas']));
-=======
         $defaultKelas = 'A';
         if (! empty($mk->kelas)) {
             $parts = array_values(array_filter(array_map('trim', explode(',', strtoupper($mk->kelas)))));
@@ -1930,7 +1860,6 @@ class FakultasCourseController extends Controller
             }
         }
         $kelas = strtoupper(trim((string) ($validated['kelas'] ?? ''))) ?: $defaultKelas;
->>>>>>> f6f968c (Update project)
 
         // Cek apakah kelas yang sama untuk MK ini sudah ada jadwalnya
         $existingSameClass = Jadwal::whereHas('rombel', function ($q) use ($mk, $kelas) {
@@ -2014,14 +1943,9 @@ class FakultasCourseController extends Controller
      */
     public function updateJadwal(Request $request, Jadwal $jadwal)
     {
-<<<<<<< HEAD
-        $this->getFacultyId();
-        $this->ensureScheduleIsFacultyScope($jadwal->rombel?->mataKuliah);
-=======
         $facultyId = $this->getFacultyId();
         $jadwal->load('rombel.mataKuliah');
         $this->assertFakultasCourse($jadwal->rombel?->mataKuliah, $facultyId);
->>>>>>> f6f968c (Update project)
 
         $validated = $request->validate([
             'kelas' => 'nullable|string|max:10',
@@ -2167,14 +2091,9 @@ class FakultasCourseController extends Controller
      */
     public function destroySingleJadwal(Jadwal $jadwal)
     {
-<<<<<<< HEAD
-        $this->getFacultyId();
-        $this->ensureScheduleIsFacultyScope($jadwal->rombel?->mataKuliah);
-=======
         $facultyId = $this->getFacultyId();
         $jadwal->load('rombel.mataKuliah');
         $this->assertFakultasCourse($jadwal->rombel?->mataKuliah, $facultyId);
->>>>>>> f6f968c (Update project)
 
         $mkCode = $jadwal->rombel?->mataKuliah?->kode_mk ?? 'Jadwal';
         $isManual = (bool) $jadwal->is_manual;
@@ -2195,9 +2114,6 @@ class FakultasCourseController extends Controller
      */
     public function generateJadwal(Request $request, SchedulerService $scheduler)
     {
-        $facultyId = $this->getFacultyId();
-        $this->syncFacultyCoursesToDetails($facultyId);
-
         $request->validate([
             'tahun_ajaran' => 'required|string|max:30',
             'semester_mode' => 'required|in:ganjil,genap',

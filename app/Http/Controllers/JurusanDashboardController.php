@@ -31,75 +31,11 @@ class JurusanDashboardController extends Controller
         $prodis = $this->monitoringService->getProdiList($jurusan);
         $conflicts = $this->monitoringService->detectCrossProdiConflicts($jurusan);
 
-<<<<<<< HEAD
-        // Fallback untuk lingkungan pengujian unit terisolasi (jika prodi dibuat tanpa jurusan_id)
-        if (empty($allAliases)) {
-            $prodisInFaculty = Prodi::where('fakultas_id', $jurusan->fakultas_id)->get();
-            if ($prodisInFaculty->isNotEmpty()) {
-                $fallbackAliases = [];
-                foreach ($prodisInFaculty as $p) {
-                    $fallbackAliases = array_merge($fallbackAliases, $this->monitoringService->getProdiAliases($p));
-                }
-                $allAliases = array_values(array_unique(array_filter($fallbackAliases)));
-            }
-        }
-
-        // Jika jurusan belum memiliki prodi dan data prodi kosong di fakultas
-        if (empty($allAliases)) {
-            $dosens = Dosen::orderBy('nama')->get();
-            $mataKuliahs = MataKuliahDetail::with(['dosenKetua', 'dosenAnggota'])
-                ->orderBy('semester')
-                ->orderBy('kode_mk')
-                ->get()
-                ->groupBy('semester');
-            $rombels = Rombel::with(['mataKuliah', 'dosenPengampu'])->get();
-            $jadwals = Jadwal::with(['rombel.mataKuliah', 'dosen', 'ruangan'])
-                ->where('is_active', true)
-                ->orderBy('hari')
-                ->orderBy('jam_mulai')
-                ->get();
-            $perHari = $jadwals->groupBy('hari');
-            $conflicts = [];
-            $recentCatatan = collect();
-        } else {
-            $dosens = Dosen::whereIn('prodi', $allAliases)
-                ->where('is_active', true)
-                ->orderBy('nama')
-                ->get();
-
-            $mataKuliahs = MataKuliahDetail::with(['dosenKetua', 'dosenAnggota'])
-                ->whereIn('prodi', $allAliases)
-                ->where('is_active', true)
-                ->orderBy('semester')
-                ->orderBy('kode_mk')
-                ->get()
-                ->groupBy('semester');
-
-            $rombels = Rombel::with(['mataKuliah', 'dosenPengampu'])
-                ->whereHas('mataKuliah', fn ($q) => $q->whereIn('prodi', $allAliases))
-                ->orderBy('kode_rombel')
-                ->get();
-
-            $jadwals = $this->monitoringService->getFilteredJadwals($jurusan);
-            $perHari = $jadwals->groupBy('hari');
-
-            $conflicts = $this->monitoringService->detectCrossProdiConflicts($jurusan);
-
-            $recentCatatan = CatatanEvaluasiJadwal::with(['prodi', 'jadwal.rombel.mataKuliah', 'pengirim', 'penanggap'])
-                ->where('jurusan_id', $jurusan->id)
-                ->latest()
-                ->limit(5)
-                ->get();
-        }
-
-        $hariList = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-=======
         $recentCatatan = CatatanEvaluasiJadwal::with(['prodi', 'jadwal.rombel.mataKuliah', 'pengirim', 'penanggap'])
             ->where('jurusan_id', $jurusan->id)
             ->latest()
             ->limit(5)
             ->get();
->>>>>>> f6f968c (Update project)
 
         return view('jurusan.dashboard', compact(
             'jurusan',
@@ -159,9 +95,6 @@ class JurusanDashboardController extends Controller
         $dosens = $this->monitoringService->getDosensInJurusan($jurusan);
 
         $conflicts = $this->monitoringService->detectCrossProdiConflicts($jurusan);
-<<<<<<< HEAD
-        $hariList = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-=======
 
         $baseHari = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'];
         $hariListProdi = $baseHari;
@@ -188,7 +121,6 @@ class JurusanDashboardController extends Controller
         $prodiMeta = $firstProdiId
             ? cache()->get("prodi_jadwal_meta_{$firstProdiId}", ['judul' => "{$defaultTahun} Ganjil"])
             : ['judul' => "{$defaultTahun} Ganjil"];
->>>>>>> f6f968c (Update project)
 
         $listKategori = CatatanEvaluasiJadwal::listKategori();
 
