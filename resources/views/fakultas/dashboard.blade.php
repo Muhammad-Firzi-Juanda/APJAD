@@ -4,7 +4,7 @@
 
 @section('content')
 <div class="admin-layout">
-    @include('partials.smart-sidebar', ['active' => 'dashboard', 'activeFakultas' => 'dashboard'])
+    @include('partials.smart-sidebar', ['active' => 'dashboard', 'activeFakultas' => 'dashboard', 'activeAdmin' => 'fakultas-dashboard'])
 
     <main class="admin-main">
         <header class="admin-header">
@@ -29,11 +29,11 @@
             <div style="margin-bottom:24px;">
                 <h1 class="page-title" style="margin-bottom:4px;">Dashboard Fakultas</h1>
                 <p style="color:#64748b; font-size:14px; margin:0;">
-                    {{ $faculty->nama ?? 'Fakultas Teknik dan Teknologi Kemaritiman' }} ({{ $faculty->kode ?? 'FTTK' }}) — Pengelolaan MKWU, MKWF, Ruangan, Laboratorium, dan Penjadwalan Kuliah Bebas Bentrok
+                    {{ $faculty->nama ?? 'Fakultas Teknik dan Teknologi Kemaritiman' }} ({{ $faculty->kode ?? 'FTTK' }}) — Pengelolaan MKWU, MKWF, Auditorium, Data Dosen, dan Penjadwalan Kuliah Bebas Bentrok
                 </p>
             </div>
 
-            {{-- 6 KPI Cards dengan Ikon Siluet Minimalis --}}
+            {{-- 4 KPI Cards Fokus Fakultas --}}
             <div class="stats-grid" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap:16px; margin-bottom:28px;">
                 <a href="{{ route('fakultas.mkwu') }}" class="stat-card" style="text-decoration:none; color:inherit;">
                     <div class="stat-icon mkwu-icon">
@@ -61,62 +61,32 @@
                     </div>
                 </a>
 
-                <a href="{{ route('fakultas.rooms.index') }}" class="stat-card" style="text-decoration:none; color:inherit;">
+                <a href="{{ route('fakultas.auditoriums.index') }}" class="stat-card" style="text-decoration:none; color:inherit;">
                     <div class="stat-icon ruangan-icon">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
-                            <polyline points="9 22 9 12 15 12 15 22"></polyline>
+                            <path d="M3 21h18"></path>
+                            <path d="M5 21V7l7-4 7 4v14"></path>
+                            <path d="M9 21v-6h6v6"></path>
                         </svg>
                     </div>
                     <div class="stat-content">
-                        <div class="stat-label">Total Ruangan</div>
-                        <div class="stat-value">{{ $stats['total_rooms'] }}</div>
+                        <div class="stat-label">Total Auditorium</div>
+                        <div class="stat-value">{{ $stats['total_auditoriums'] ?? 0 }}</div>
                     </div>
                 </a>
 
-                <a href="{{ route('fakultas.laboratories.index') }}" class="stat-card" style="text-decoration:none; color:inherit;">
-                    <div class="stat-icon lab-icon">
+                <a href="{{ route('fakultas.penjadwalan', ['tab' => 'jadwal']) }}" class="stat-card" style="text-decoration:none; color:inherit;">
+                    <div class="stat-icon aktif-icon">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M10 2v7.31"></path>
-                            <path d="M14 9.3V1.99"></path>
-                            <path d="M8.5 2h7"></path>
-                            <path d="M14 9.3a6.5 6.5 0 1 1-4 0"></path>
+                            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                            <line x1="16" y1="2" x2="16" y2="6"></line>
+                            <line x1="8" y1="2" x2="8" y2="6"></line>
+                            <line x1="3" y1="10" x2="21" y2="10"></line>
                         </svg>
                     </div>
                     <div class="stat-content">
-                        <div class="stat-label">Total Laboratorium</div>
-                        <div class="stat-value">{{ $stats['total_laboratories'] }}</div>
-                    </div>
-                </a>
-
-                <a href="{{ route('fakultas.allocations.rooms') }}" class="stat-card" style="text-decoration:none; color:inherit;">
-                    <div class="stat-icon prodi-icon">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <polyline points="16 3 21 3 21 8"></polyline>
-                            <line x1="4" y1="20" x2="21" y2="3"></line>
-                            <polyline points="21 16 21 21 16 21"></polyline>
-                            <line x1="15" y1="15" x2="21" y2="21"></line>
-                        </svg>
-                    </div>
-                    <div class="stat-content">
-                        <div class="stat-label">Alokasi Ruangan</div>
-                        <div class="stat-value">{{ $stats['total_room_allocations'] }}</div>
-                    </div>
-                </a>
-
-                <a href="{{ route('fakultas.allocations.laboratories') }}" class="stat-card" style="text-decoration:none; color:inherit;">
-                    <div class="stat-icon fakultas-icon">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <circle cx="18" cy="5" r="3"></circle>
-                            <circle cx="6" cy="12" r="3"></circle>
-                            <circle cx="18" cy="19" r="3"></circle>
-                            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
-                            <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
-                        </svg>
-                    </div>
-                    <div class="stat-content">
-                        <div class="stat-label">Alokasi Laboratorium</div>
-                        <div class="stat-value">{{ $stats['total_lab_allocations'] }}</div>
+                        <div class="stat-label">Jadwal Fakultas</div>
+                        <div class="stat-value">{{ $stats['total_jadwal_fakultas'] ?? 0 }}</div>
                     </div>
                 </a>
             </div>

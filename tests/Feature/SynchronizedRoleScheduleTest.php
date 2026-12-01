@@ -245,17 +245,8 @@ class SynchronizedRoleScheduleTest extends TestCase
         $responseProdi->assertSee('SM');
     }
 
-    public function test_jurusan_dashboard_displays_kode_dosen_in_data_dosen_table(): void
+    public function test_jurusan_dashboard_is_streamlined_without_data_dosen_or_penjadwalan(): void
     {
-        Dosen::query()->delete();
-        $dosen = Dosen::create([
-            'nidn' => '0011223344',
-            'nama' => 'Prof. Dr. Ir. Budi Santoso, M.Kom.',
-            'inisial' => 'BS',
-            'email' => 'budi@kampus.ac.id',
-            'jabatan' => 'Ketua',
-        ]);
-
         $userJurusan = User::create([
             'nama' => 'Admin Jurusan IT',
             'email' => 'jurusan_it@test.com',
@@ -265,9 +256,8 @@ class SynchronizedRoleScheduleTest extends TestCase
 
         $response = $this->actingAs($userJurusan)->get(route('jurusan.dashboard'));
         $response->assertOk();
-        $response->assertSee('Kode Dosen');
-        $response->assertSee('BS');
-        $response->assertSee('Prof. Dr. Ir. Budi Santoso, M.Kom.');
+        $response->assertSee('Monitoring Jadwal');
+        $response->assertDontSee('Data Dosen');
         // Penjadwalan should not exist in Jurusan navigation
         $response->assertDontSee('<span>Penjadwalan</span>', false);
     }

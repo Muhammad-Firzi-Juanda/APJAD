@@ -49,7 +49,7 @@ class FakultasAllocationController extends Controller
             ->get();
 
         $activeRooms = Room::where('faculty_id', $facultyId)
-            ->where('status', 'ACTIVE')
+            ->where('is_active', true)
             ->orderBy('id')
             ->get();
 
@@ -82,7 +82,7 @@ class FakultasAllocationController extends Controller
         $facultyId = $this->getFacultyId();
 
         $validated = $request->validate([
-            'room_id' => 'required|exists:rooms,id',
+            'room_id' => 'required|exists:ruangan,id',
             'study_program_id' => 'nullable|required_without:study_program_ids|exists:prodi,id',
             'study_program_ids' => 'nullable|required_without:study_program_id|array|min:1',
             'study_program_ids.*' => 'integer|exists:prodi,id',
@@ -150,9 +150,11 @@ class FakultasAllocationController extends Controller
             ])->withInput();
         }
 
-        $targetRedirect = ($validated['redirect_to'] ?? '') === 'allocations_page'
-            ? redirect()->route('fakultas.allocations.rooms')
-            : redirect()->route('fakultas.rooms.index', ['tab' => 'alokasi']);
+        $targetRedirect = match ($validated['redirect_to'] ?? '') {
+            'allocations_page' => redirect()->route('fakultas.allocations.rooms'),
+            'unified_rooms' => redirect()->route('fakultas.rooms.index'),
+            default => redirect()->route('fakultas.rooms.index', ['tab' => 'alokasi']),
+        };
 
         $prodiLabel = implode(', ', $createdNames);
 
@@ -172,9 +174,11 @@ class FakultasAllocationController extends Controller
         $prodiName = $allocation->studyProgram->nama ?? 'Prodi';
         $allocation->delete();
 
-        $targetRedirect = $request->input('redirect_to') === 'allocations_page'
-            ? redirect()->route('fakultas.allocations.rooms')
-            : redirect()->route('fakultas.rooms.index', ['tab' => 'alokasi']);
+        $targetRedirect = match ($request->input('redirect_to')) {
+            'allocations_page' => redirect()->route('fakultas.allocations.rooms'),
+            'unified_rooms' => redirect()->route('fakultas.rooms.index'),
+            default => redirect()->route('fakultas.rooms.index', ['tab' => 'alokasi']),
+        };
 
         return $targetRedirect->with('flash_success', "Alokasi {$roomName} untuk {$prodiName} berhasil dihapus.");
     }
@@ -294,9 +298,11 @@ class FakultasAllocationController extends Controller
             ])->withInput();
         }
 
-        $targetRedirect = ($validated['redirect_to'] ?? '') === 'allocations_page'
-            ? redirect()->route('fakultas.allocations.laboratories')
-            : redirect()->route('fakultas.laboratories.index', ['tab' => 'alokasi']);
+        $targetRedirect = match ($validated['redirect_to'] ?? '') {
+            'allocations_page' => redirect()->route('fakultas.allocations.laboratories'),
+            'unified_rooms' => redirect()->route('fakultas.rooms.index'),
+            default => redirect()->route('fakultas.laboratories.index', ['tab' => 'alokasi']),
+        };
 
         $prodiLabel = implode(', ', $createdNames);
 
@@ -316,9 +322,11 @@ class FakultasAllocationController extends Controller
         $prodiName = $allocation->studyProgram->nama ?? 'Prodi';
         $allocation->delete();
 
-        $targetRedirect = $request->input('redirect_to') === 'allocations_page'
-            ? redirect()->route('fakultas.allocations.laboratories')
-            : redirect()->route('fakultas.laboratories.index', ['tab' => 'alokasi']);
+        $targetRedirect = match ($request->input('redirect_to')) {
+            'allocations_page' => redirect()->route('fakultas.allocations.laboratories'),
+            'unified_rooms' => redirect()->route('fakultas.rooms.index'),
+            default => redirect()->route('fakultas.laboratories.index', ['tab' => 'alokasi']),
+        };
 
         return $targetRedirect->with('flash_success', "Alokasi {$labName} untuk {$prodiName} berhasil dihapus.");
     }

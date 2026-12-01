@@ -51,14 +51,14 @@ class MataKuliahImportTest extends TestCase
         $response->assertRedirect();
         $response->assertSessionHas('flash_success');
 
-        $this->assertDatabaseHas('mata_kuliah_details', [
+        $this->assertDatabaseHas('mata_kuliah', [
             'kode_mk' => 'TIF101',
             'nama_mk' => 'Pemrograman Web',
             'sks' => 3,
             'semester' => 3,
         ]);
 
-        $this->assertDatabaseHas('mata_kuliah_details', [
+        $this->assertDatabaseHas('mata_kuliah', [
             'kode_mk' => 'TIF102',
             'nama_mk' => 'Kalkulus',
             'sks' => 2,
@@ -86,7 +86,7 @@ class MataKuliahImportTest extends TestCase
         $response->assertRedirect();
         $response->assertSessionHas('flash_success');
 
-        $this->assertDatabaseHas('mata_kuliah_details', [
+        $this->assertDatabaseHas('mata_kuliah', [
             'kode_mk' => 'TIF301',
             'nama_mk' => 'Kecerdasan Buatan',
             'sks' => 3,
@@ -95,7 +95,7 @@ class MataKuliahImportTest extends TestCase
             'prodi' => 'Informatika',
         ]);
 
-        $this->assertDatabaseHas('mata_kuliah_details', [
+        $this->assertDatabaseHas('mata_kuliah', [
             'kode_mk' => 'TIF302',
             'nama_mk' => 'Jaringan Komputer',
             'sks' => 3,
@@ -119,7 +119,7 @@ class MataKuliahImportTest extends TestCase
         $response->assertRedirect();
         $response->assertSessionHas('flash_success');
 
-        $this->assertDatabaseHas('mata_kuliah_details', [
+        $this->assertDatabaseHas('mata_kuliah', [
             'kode_mk' => 'MK-101',
             'nama_mk' => 'Pengantar Teknologi Informasi',
             'sks' => 3,
@@ -144,7 +144,7 @@ class MataKuliahImportTest extends TestCase
         $response->assertRedirect();
         $response->assertSessionHas('flash_success');
 
-        $this->assertDatabaseHas('mata_kuliah_details', [
+        $this->assertDatabaseHas('mata_kuliah', [
             'kode_mk' => 'TIF201',
             'nama_mk' => 'Struktur Data',
             'sks' => 3,
@@ -198,7 +198,7 @@ class MataKuliahImportTest extends TestCase
         $response->assertRedirect();
         $response->assertSessionHas('flash_success');
 
-        $this->assertDatabaseHas('mata_kuliah_details', [
+        $this->assertDatabaseHas('mata_kuliah', [
             'kode_mk' => 'UNV101-A',
             'nama_mk' => 'Pendidikan Agama Islam (Edited)',
             'sks' => 2,
@@ -206,7 +206,7 @@ class MataKuliahImportTest extends TestCase
             'kategori' => 'MK Universitas',
         ]);
 
-        $this->assertDatabaseHas('mata_kuliah_details', [
+        $this->assertDatabaseHas('mata_kuliah', [
             'kode_mk' => 'FST101-B',
             'nama_mk' => 'Kalkulus I (Edited)',
             'sks' => 3,
@@ -231,17 +231,54 @@ class MataKuliahImportTest extends TestCase
         $response->assertRedirect(route('fakultas.mkwu'));
         $response->assertSessionHas('flash_success');
 
-        $this->assertDatabaseHas('courses', [
-            'code' => 'UNV999',
-            'name' => 'Kewarganegaraan Digital',
-        ]);
-
-        $this->assertDatabaseHas('mata_kuliah_details', [
+        $this->assertDatabaseHas('mata_kuliah', [
             'kode_mk' => 'UNV999',
             'nama_mk' => 'Kewarganegaraan Digital',
             'sks' => 2,
             'semester' => 1,
             'kategori' => 'MK Universitas',
         ]);
+    }
+
+    public function test_importing_praktikum_type_does_not_misclassify_as_pilihan(): void
+    {
+        $csv = "kode_mk,nama_mk,sks,semester,kelas,tipe,prodi,kapasitas_per_kelas\n"
+            ."INF201,Praktikum Sistem Basis Data,1,2,A,Praktikum,Teknik Informatika,35\n"
+            ."INF501,Kecerdasan Buatan,3,5,A,Pilihan,Teknik Informatika,35\n"
+            ."INF601,Pengolahan Citra (Pilihan),3,6,A,Teori,Teknik Informatika,35\n";
+
+        $path = tempnam(sys_get_temp_dir(), 'mk_prak_').'.csv';
+        file_put_contents($path, $csv);
+
+        try {
+            $importer = app(\App\Services\MataKuliahImportService::class);
+            $result = $importer->import($path);
+
+            $this->assertSame(3, $result['created']);
+
+            $this->assertDatabaseHas('mata_kuliah', [
+                'kode_mk' => 'INF201-A',
+                'nama_mk' => 'Praktikum Sistem Basis Data',
+                'tipe' => 'Wajib',
+                'butuh_lab' => 1,
+            ]);
+
+            $this->assertDatabaseHas('mata_kuliah', [
+                'kode_mk' => 'INF501-A',
+                'nama_mk' => 'Kecerdasan Buatan',
+                'tipe' => 'Pilihan',
+                'butuh_lab' => 0,
+            ]);
+
+            $this->assertDatabaseHas('mata_kuliah', [
+                'kode_mk' => 'INF601-A',
+                'nama_mk' => 'Pengolahan Citra (Pilihan)',
+                'tipe' => 'Pilihan',
+                'kategori' => 'MK Prodi Pilihan',
+                'butuh_lab' => 0,
+            ]);
+        } finally {
+            @unlink($path);
+        }
     }
 }

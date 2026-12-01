@@ -583,6 +583,7 @@ class GeneticSchedulerService extends SchedulerService
                 $mutatedTersimpan[$idxToMutate]['slot'] = $candidateSlot;
                 $newEval = $this->hitungFitnessKomprehensif($mutatedTersimpan);
 
+<<<<<<< HEAD
                 if ($newEval['total'] > $bestFitness) {
                     $bestFitness = $newEval['total'];
                     $tersimpan = $mutatedTersimpan;
@@ -590,6 +591,27 @@ class GeneticSchedulerService extends SchedulerService
                     $bestState['evaluasi'] = $newEval;
                 }
             }
+=======
+            // Bonus efisiensi jika dosen pengampu (Ketua/Anggota) mengajar berurutan atau jeda singkat
+            $dosenIds = $this->dosenList($mk);
+            foreach ($dosenIds as $dId) {
+                $jadwalHariSama = array_filter(
+                    $this->pakaiDosen[$dId] ?? [],
+                    fn ($p) => $p['hari'] === $slot['hari'] && ! ($p['mulai'] === $slot['mulai'] && $p['selesai'] === $slot['selesai'])
+                );
+                foreach ($jadwalHariSama as $jh) {
+                    $gap = $slot['mulai'] >= $jh['selesai']
+                        ? $slot['mulai'] - $jh['selesai']
+                        : ($jh['mulai'] >= $slot['selesai'] ? $jh['mulai'] - $slot['selesai'] : 0);
+                    if ($gap <= 60) {
+                        $itemScore += 1;
+                        break 2;
+                    }
+                }
+            }
+
+            $totalScore += min(10, $itemScore);
+>>>>>>> f6f968c (Update project)
         }
 
         return $bestState;

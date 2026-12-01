@@ -44,10 +44,29 @@ class FakultasDashboardController extends Controller
         $facultyId = $this->getFacultyId();
         $faculty = Fakultas::findOrFail($facultyId);
 
-        // KPI / Ringkasan sesuai Prompt4 Section 11
+        $totalJadwalFakultas = Jadwal::where('is_active', true)
+            ->whereHas('rombel.mataKuliah', function ($q) {
+                $q->whereIn('kategori', ['MK Universitas', 'MK Fakultas'])
+                    ->orWhere('kode_mk', 'like', 'UNV%')
+                    ->orWhere('kode_mk', 'like', 'FST%')
+                    ->orWhere('prodi', 'like', '%Universitas%')
+                    ->orWhere('prodi', 'like', '%Fakultas%');
+            })
+            ->count();
+
+        $totalAuditoriums = \App\Models\Ruangan::whereIn('tipe', ['Auditorium', 'Aula'])
+            ->where(function ($q) use ($facultyId) {
+                $q->where('faculty_id', $facultyId)
+                    ->orWhereNull('faculty_id');
+            })
+            ->count();
+
+        // KPI / Ringkasan Fakultas (MKWU, MKWF, Auditorium, Jadwal Fakultas)
         $stats = [
             'total_mkwu' => Course::where('faculty_id', $facultyId)->mkwu()->count(),
             'total_mkwf' => Course::where('faculty_id', $facultyId)->mkwf()->count(),
+            'total_auditoriums' => $totalAuditoriums,
+            'total_jadwal_fakultas' => $totalJadwalFakultas,
             'total_rooms' => Room::where('faculty_id', $facultyId)->count(),
             'total_laboratories' => Laboratory::where('faculty_id', $facultyId)->count(),
             'total_room_allocations' => StudyProgramRoom::whereHas('room', fn ($q) => $q->where('faculty_id', $facultyId))->count(),
@@ -61,7 +80,7 @@ class FakultasDashboardController extends Controller
             ->where('faculty_id', $facultyId)
             ->mkwu()
             ->orderBy('semester')
-            ->orderBy('code')
+            ->orderBy('kode_mk')
             ->limit(5)
             ->get();
 
@@ -69,7 +88,7 @@ class FakultasDashboardController extends Controller
             ->where('faculty_id', $facultyId)
             ->mkwf()
             ->orderBy('semester')
-            ->orderBy('code')
+            ->orderBy('kode_mk')
             ->limit(5)
             ->get();
 

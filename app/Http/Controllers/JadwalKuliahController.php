@@ -2,33 +2,27 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Fakultas;
-use App\Models\MataKuliah;
-use App\Models\Prodi;
-use Illuminate\View\View;
+use App\Enums\UserRole;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Auth;
 
 class JadwalKuliahController extends Controller
 {
-    public function index(): View
+    /**
+     * Redirect route legacy /jadwal-kuliah ke halaman penjadwalan resmi sesuai role.
+     */
+    public function index(): RedirectResponse
     {
-        $fakultas = Fakultas::all();
-        $prodi = Prodi::with('fakultas')->get();
-        $mataKuliahFakultas = MataKuliah::where('tipe', 'Fakultas')->get();
+        $user = Auth::user();
 
-        $prodiInformatika = Prodi::where('nama', 'like', '%Informatika%')->first();
-        $mataKuliahProdi = $prodiInformatika
-            ? MataKuliah::where('tipe', 'Prodi')->where('level_id', $prodiInformatika->id)->get()
-            : MataKuliah::where('tipe', 'Prodi')->get();
+        if ($user?->role === UserRole::PRODI) {
+            return redirect()->route('prodi.penjadwalan', ['tab' => 'jadwal']);
+        }
 
-        $semesterGanjil = [1, 3, 5, 7];
+        if ($user?->role === UserRole::JURUSAN) {
+            return redirect()->route('jurusan.jadwal');
+        }
 
-        return view('jadwal-kuliah.index', compact(
-            'fakultas',
-            'prodi',
-            'mataKuliahFakultas',
-            'mataKuliahProdi',
-            'prodiInformatika',
-            'semesterGanjil'
-        ));
+        return redirect()->route('fakultas.penjadwalan', ['tab' => 'jadwal']);
     }
 }

@@ -1,27 +1,29 @@
 {{--
     smart-sidebar.blade.php
     Memilih sidebar yang tepat berdasarkan role user yang sedang login.
-    Variabel $active & $activeFakultas harus di-pass oleh view pemanggil.
+    Variabel $active, $activeFakultas, dan opsional $activeAdmin dapat di-pass oleh view pemanggil.
     --}}
 @php
     $sidebarRole = Auth::user()->role ?? null;
     $sidebarActiveFakultas = $activeFakultas ?? $active ?? 'dashboard';
 
-    // Map active key untuk sidebar Admin:
-    // Halaman-halaman fakultas yang diakses Admin perlu active key Admin yang tepat
     $adminActiveMap = [
-        'mkwu'                     => 'mk-fakultas',
-        'mkwf'                     => 'mk-fakultas',
-        'penjadwalan'              => 'jadwal-fakultas',
-        'penjadwalan-prodi'        => 'penjadwalan',
+        'mkwu'                     => 'fakultas-mkwu',
+        'mkwf'                     => 'fakultas-mkwf',
+        'mk-dosen'                 => 'fakultas-dosen',
+        'penjadwalan'              => 'fakultas-penjadwalan',
+        'rooms'                    => 'fakultas-rooms',
+        'laboratories'             => 'fakultas-rooms',
+        'allocations_rooms'        => 'fakultas-rooms',
+        'allocations_laboratories' => 'fakultas-rooms',
+        'auditoriums'              => 'fakultas-auditoriums',
+        'mk-prodi'                 => 'prodi-courses',
+        'resources'                => 'prodi-resources',
+        'penjadwalan-prodi'        => 'prodi-penjadwalan',
         'dashboard'                => 'dashboard',
-        'rooms'                    => 'dashboard',
-        'laboratories'             => 'dashboard',
-        'allocations_rooms'        => 'dashboard',
-        'allocations_laboratories' => 'dashboard',
     ];
     $aktiveFakulKey = $activeFakultas ?? $active ?? 'dashboard';
-    $sidebarActiveAdmin = $adminActiveMap[$aktiveFakulKey] ?? ($active ?? 'dashboard');
+    $sidebarActiveAdmin = $activeAdmin ?? ($adminActiveMap[$aktiveFakulKey] ?? ($active ?? 'dashboard'));
 @endphp
 
 @if ($sidebarRole === \App\Enums\UserRole::ADMIN || $sidebarRole === \App\Enums\UserRole::SUPER_ADMIN)

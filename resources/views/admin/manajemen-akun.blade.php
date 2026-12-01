@@ -50,11 +50,12 @@
 
             <div style="display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 20px; flex-wrap: wrap;">
                 <div style="flex: 1; min-width: 280px;">
-                    <h1 class="page-title" style="margin-bottom: 4px;">Manajemen Akun Pengguna</h1>
+                    <h1 class="page-title" style="margin-bottom: 4px;">{{ $pageTitle ?? 'Manajemen Akun Pengguna' }}</h1>
                     <p style="color: #64748b; font-size: 0.95rem; margin: 0;">
-                        Kelola seluruh akun pengguna operasional (Fakultas, Jurusan, dan Program Studi).
+                        {{ $pageDescription ?? 'Kelola seluruh akun pengguna operasional (Fakultas, Jurusan, dan Program Studi).' }}
                     </p>
                 </div>
+                @if($canCreateAccount ?? false)
                 <div style="display: flex; gap: 10px; align-items: center; flex-shrink: 0;">
                     <a href="{{ route('manajemen-akun.template-excel') }}" style="display: inline-flex; align-items: center; gap: 7px; border: 1px solid #cbd5e1; background: #ffffff; color: #334155; padding: 9px 14px; border-radius: 8px; font-weight: 600; font-size: 0.86rem; text-decoration: none;">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -81,6 +82,7 @@
                         <span>Tambah Akun Manual</span>
                     </button>
                 </div>
+                @endif
             </div>
 
             <!-- Role Category Navigation Filter Tabs -->
@@ -590,7 +592,7 @@
                 <div class="modal-form-row">
                     <label for="edit_role">Role Akun</label>
                     <div class="modal-input-container">
-                        <select id="edit_role" name="role" required onchange="handleRoleScopeVisibility('edit')">
+                        <select id="edit_role" name="role" required onchange="handleRoleSelectChange('edit')">
                             @foreach (['Fakultas', 'Jurusan', 'Prodi'] as $roleOption)
                                 <option value="{{ $roleOption }}" {{ $pageRole === $roleOption ? 'selected' : '' }}>{{ $roleOption }}</option>
                             @endforeach
@@ -916,6 +918,24 @@ function handleJabatanChange(prefix) {
     handleRoleScopeVisibility(prefix);
 }
 
+function handleRoleSelectChange(prefix) {
+    const roleEl = document.getElementById(prefix + '_role');
+    const jabatanEl = document.getElementById(prefix + '_jabatan');
+    if (roleEl && jabatanEl) {
+        const currentRole = roleEl.value;
+        const currentJabatanRole = JABATAN_ROLE_MAP[jabatanEl.value] || '';
+        if (jabatanEl.value && currentJabatanRole !== currentRole) {
+            const defaultJabatanByRole = {
+                'Fakultas': 'Dekan',
+                'Jurusan': 'Ketua Jurusan',
+                'Prodi': 'Ketua Program Studi'
+            };
+            jabatanEl.value = defaultJabatanByRole[currentRole] || '';
+        }
+    }
+    handleRoleScopeVisibility(prefix);
+}
+
 function handleRoleScopeVisibility(prefix) {
     const roleEl = document.getElementById(prefix + '_role');
     if (!roleEl) return;
@@ -986,6 +1006,7 @@ function handleProdiSelectChange(prefix) {
     }
 }
 
+@if($canCreateAccount ?? false)
 function openCreateModal() {
     const createJabatan = document.getElementById('create_jabatan');
     if (createJabatan) {
@@ -994,6 +1015,7 @@ function openCreateModal() {
     handleJabatanChange('create');
     openModal('modalTambah');
 }
+@endif
 
 function filterJurusanDropdown(prefix) {
     const fakultasEl = document.getElementById(prefix + '_fakultas_id');

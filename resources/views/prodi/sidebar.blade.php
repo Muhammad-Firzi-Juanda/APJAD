@@ -1,8 +1,79 @@
 @php
     $currentActive = $active ?? 'dashboard';
+    $isProdiCoursesGroup = in_array($currentActive, ['mk-prodi', 'mk', 'mk-dosen', 'dosen'], true);
+
+    $sidebarCatatanPendingCount = isset($catatanPendingCount) ? (int) $catatanPendingCount : null;
+    if ($sidebarCatatanPendingCount === null && Auth::check() && Auth::user()->prodi_id) {
+        $sidebarCatatanPendingCount = \App\Models\CatatanEvaluasiJadwal::where('prodi_id', Auth::user()->prodi_id)
+            ->whereIn('status', [
+                \App\Models\CatatanEvaluasiJadwal::STATUS_MENUNGGU,
+                \App\Models\CatatanEvaluasiJadwal::STATUS_DITINJAU,
+            ])
+            ->count();
+    }
 @endphp
 
 <style>
+    .sidebar-group {
+        margin-top: 6px;
+    }
+    .sidebar-group-toggle {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 11px 16px;
+        background: transparent;
+        border: none;
+        border-radius: 10px;
+        color: rgba(255, 255, 255, 0.85);
+        font-size: 13px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        cursor: pointer;
+        transition: background 0.2s ease, color 0.2s ease;
+        text-align: left;
+    }
+    .sidebar-group-toggle:hover {
+        background: rgba(255, 255, 255, 0.1);
+        color: #ffffff;
+    }
+    .sidebar-group-toggle.open {
+        color: #ffffff;
+        background: rgba(255, 255, 255, 0.08);
+    }
+    .sidebar-group-toggle .group-label {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+    .sidebar-group-toggle .chevron-icon {
+        width: 16px;
+        height: 16px;
+        transition: transform 0.22s ease;
+        opacity: 0.85;
+    }
+    .sidebar-group-toggle.open .chevron-icon {
+        transform: rotate(180deg);
+    }
+    .sidebar-group-items {
+        display: none;
+        flex-direction: column;
+        gap: 4px;
+        padding: 6px 0 6px 12px;
+        margin-left: 14px;
+        margin-top: 4px;
+        border-left: 1.5px solid rgba(255, 255, 255, 0.22);
+    }
+    .sidebar-group-items.show {
+        display: flex;
+    }
+    .sidebar-group-items .sidebar-link {
+        padding: 9px 14px;
+        font-size: 13.5px;
+    }
+
     /* Top-right User Badge Dropdown */
     .admin-header .user-badge {
         position: relative;
@@ -84,11 +155,11 @@
         <div class="sidebar-brand">
             <h2>APJAD</h2>
             <span class="sidebar-role-badge" style="font-size:10px; color:#38bdf8; text-transform:uppercase; letter-spacing:1px; margin-top:2px;">
-                Admin Prodi ({{ Auth::user()->prodi->kode ?? 'PRODI' }})
+                Prodi ({{ Auth::user()->prodi->kode ?? 'PRODI' }})
             </span>
         </div>
         <nav class="sidebar-nav">
-            <a href="{{ route('prodi.dashboard') }}" class="sidebar-link {{ $currentActive === 'dashboard' ? 'active' : '' }}" onclick="if(typeof showSection === 'function') { showSection(event, 'section-dashboard', this); }">
+            <a href="{{ route('prodi.dashboard') }}" class="sidebar-link {{ $currentActive === 'dashboard' ? 'active' : '' }}">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <rect x="3" y="3" width="7" height="7"></rect>
                     <rect x="14" y="3" width="7" height="7"></rect>
@@ -98,40 +169,56 @@
                 <span>Dashboard</span>
             </a>
 
-            <a href="{{ route('prodi.dashboard') }}#section-dosen" class="sidebar-link {{ $currentActive === 'dosen' ? 'active' : '' }}" onclick="if(typeof showSection === 'function') { showSection(event, 'section-dosen', this); }">
+            {{-- Collapsible Group: Mata Kuliah Prodi (serupa Fakultas) --}}
+            <div class="sidebar-group">
+                <button type="button"
+                        class="sidebar-group-toggle {{ $isProdiCoursesGroup ? 'open' : '' }}"
+                        onclick="toggleProdiSidebarGroup('groupCoursesProdi', this)">
+                    <span class="group-label">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+                            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+                        </svg>
+                        <span>Mata Kuliah Prodi</span>
+                    </span>
+                    <svg class="chevron-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="6 9 12 15 18 9"></polyline>
+                    </svg>
+                </button>
+
+                <div id="groupCoursesProdi" class="sidebar-group-items {{ $isProdiCoursesGroup ? 'show' : '' }}">
+                    <a href="{{ route('prodi.courses.index') }}" class="sidebar-link {{ in_array($currentActive, ['mk-prodi', 'mk'], true) ? 'active' : '' }}">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+                            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+                        </svg>
+                        <span>Mata Kuliah Prodi</span>
+                    </a>
+
+                    <a href="{{ route('admin.dosen.index') }}" class="sidebar-link {{ in_array($currentActive, ['mk-dosen', 'dosen'], true) ? 'active' : '' }}">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                            <circle cx="12" cy="7" r="4"></circle>
+                        </svg>
+                        <span>Data Dosen</span>
+                    </a>
+                </div>
+            </div>
+
+            <a href="{{ route('prodi.resources.index') }}" class="sidebar-link {{ $currentActive === 'resources' ? 'active' : '' }}">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-                    <circle cx="12" cy="7" r="4"></circle>
+                    <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+                    <polyline points="9 22 9 12 15 12 15 22"></polyline>
                 </svg>
-                <span>Data Dosen</span>
+                <span>Ruangan &amp; Laboratorium</span>
             </a>
 
-            <a href="{{ route('prodi.dashboard') }}#section-mk" class="sidebar-link {{ $currentActive === 'mk' ? 'active' : '' }}" onclick="if(typeof showSection === 'function') { showSection(event, 'section-mk', this); }">
+            <a href="{{ route('prodi.penjadwalan') }}" class="sidebar-link {{ $currentActive === 'penjadwalan' ? 'active' : '' }}">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
-                    <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <polyline points="12 6 12 12 16 14"></polyline>
                 </svg>
-                <span>Mata Kuliah</span>
-            </a>
-
-            <a href="{{ route('prodi.dashboard') }}#section-rombel" class="sidebar-link {{ $currentActive === 'rombel' ? 'active' : '' }}" onclick="if(typeof showSection === 'function') { showSection(event, 'section-rombel', this); }">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
-                    <circle cx="9" cy="7" r="4"></circle>
-                    <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
-                    <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
-                </svg>
-                <span>Rombel</span>
-            </a>
-
-            <a href="{{ route('prodi.dashboard') }}#section-jadwal" class="sidebar-link {{ $currentActive === 'jadwal' ? 'active' : '' }}" onclick="if(typeof showSection === 'function') { showSection(event, 'section-jadwal', this); }">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-                    <line x1="16" y1="2" x2="16" y2="6"></line>
-                    <line x1="8" y1="2" x2="8" y2="6"></line>
-                    <line x1="3" y1="10" x2="21" y2="10"></line>
-                </svg>
-                <span>Jadwal Kuliah</span>
+                <span>Penjadwalan Kuliah</span>
             </a>
 
             <a href="{{ route('prodi.dashboard') }}#section-catatan" class="sidebar-link {{ $currentActive === 'catatan' ? 'active' : '' }}" onclick="if(typeof showSection === 'function') { showSection(event, 'section-catatan', this); }">
@@ -140,16 +227,9 @@
                     <line x1="9" y1="10" x2="15" y2="10"></line>
                 </svg>
                 <span>Catatan Jurusan</span>
-                @if(!empty($catatanPendingCount) && $catatanPendingCount > 0)
-                    <span style="margin-left:auto; background:#f59e0b; color:#fff; font-size:10px; font-weight:700; padding:1px 6px; border-radius:10px;">{{ $catatanPendingCount }}</span>
+                @if(!empty($sidebarCatatanPendingCount) && $sidebarCatatanPendingCount > 0)
+                    <span style="margin-left:auto; background:#f59e0b; color:#fff; font-size:10px; font-weight:700; padding:1px 6px; border-radius:10px;">{{ $sidebarCatatanPendingCount }}</span>
                 @endif
-            </a>
-
-            <a href="{{ route('penjadwalan.index') }}" class="sidebar-link {{ $currentActive === 'penjadwalan' ? 'active' : '' }}">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-                </svg>
-                <span>Penjadwalan Otomatis</span>
             </a>
         </nav>
     </div>
@@ -160,6 +240,13 @@
 </aside>
 
 <script>
+function toggleProdiSidebarGroup(groupId, btn) {
+    const el = document.getElementById(groupId);
+    if (!el) return;
+    const isOpen = el.classList.toggle('show');
+    if (btn) btn.classList.toggle('open', isOpen);
+}
+
 document.addEventListener('DOMContentLoaded', function () {
     const badge = document.querySelector('.admin-header .user-badge');
     if (!badge || badge.dataset.dropdownInitialized === 'true') return;
@@ -227,4 +314,3 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 });
 </script>
-

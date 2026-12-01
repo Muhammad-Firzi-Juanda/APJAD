@@ -15,6 +15,7 @@ use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
+use Illuminate\Validation\ValidationException;
 
 class JurusanMonitoringService
 {
@@ -25,16 +26,25 @@ class JurusanMonitoringService
     {
         if (in_array($user->role, [UserRole::ADMIN, UserRole::SUPER_ADMIN], true)) {
             if ($requestedJurusanId) {
-                return Jurusan::with('prodi')->findOrFail($requestedJurusanId);
+                session(['admin_active_jurusan_id' => $requestedJurusanId]);
+
+                return Jurusan::with(['prodi', 'fakultas'])->findOrFail($requestedJurusanId);
             }
 
-            return Jurusan::with('prodi')->orderBy('id')->firstOrFail();
+            if (session('admin_active_jurusan_id')) {
+                $fromSession = Jurusan::with(['prodi', 'fakultas'])->find((int) session('admin_active_jurusan_id'));
+                if ($fromSession) {
+                    return $fromSession;
+                }
+            }
+
+            return Jurusan::with(['prodi', 'fakultas'])->orderBy('id')->firstOrFail();
         }
 
         if ($user->role === UserRole::JURUSAN) {
             $jurusanId = $user->jurusan_id ?? Jurusan::orderBy('id')->value('id');
             if ($jurusanId) {
-                return Jurusan::with('prodi')->findOrFail($jurusanId);
+                return Jurusan::with(['prodi', 'fakultas'])->findOrFail($jurusanId);
             }
 
             // Fallback aman jika database belum terisi master jurusan (e.g. pengujian unit terisolasi)
@@ -77,7 +87,7 @@ class JurusanMonitoringService
     }
 
     /**
-     * Menghasilkan variasi nama/alias string prodi untuk pencocokan data pada tabel lama.
+     * Menghasilkan variasi nama/alias string prodi untuk pencocokan data pada tabel mata_kuliah.
      *
      * @return list<string>
      */
@@ -123,11 +133,106 @@ class JurusanMonitoringService
     }
 
     /**
-     * Statistik ringkasan komprehensif Jurusan.
+     * Mengumpulkan ID dosen aktif yang berafiliasi dengan alias prodi tertentu,
+     * baik melalui kolom `dosens.prodi` maupun melalui penugasan mengajar pada
+     * MataKuliahDetail atau Jadwal aktif milik prodi tersebut.
+     *
+     * @param  list<string>  $aliases
+     * @return list<int>
+     */
+    public function getDosenIdsForProdiAliases(array $aliases): array
+    {
+        if (empty($aliases)) {
+            return [];
+        }
+
+        $directIds = Dosen::whereIn('prodi', $aliases)
+            ->where('is_active', true)
+            ->pluck('id')
+            ->all();
+
+        $mkRows = MataKuliahDetail::whereIn('prodi', $aliases)
+            ->where('is_active', true)
+            ->get(['dosen_ketua_id', 'dosen_anggota_id', 'dosen_anggota_2_id', 'dosen_anggota_3_id']);
+
+        $mkDosenIds = [];
+        foreach ($mkRows as $mk) {
+            foreach (['dosen_ketua_id', 'dosen_anggota_id', 'dosen_anggota_2_id', 'dosen_anggota_3_id'] as $col) {
+                if (! empty($mk->{$col})) {
+                    $mkDosenIds[] = (int) $mk->{$col};
+                }
+            }
+        }
+
+        $jadwalRows = Jadwal::whereHas('rombel.mataKuliah', fn ($q) => $q->whereIn('prodi', $aliases))
+            ->where('is_active', true)
+            ->get(['dosen_id', 'dosen_anggota_1_id', 'dosen_anggota_2_id', 'dosen_anggota_3_id']);
+
+        $jadwalDosenIds = [];
+        foreach ($jadwalRows as $j) {
+            foreach (['dosen_id', 'dosen_anggota_1_id', 'dosen_anggota_2_id', 'dosen_anggota_3_id'] as $col) {
+                if (! empty($j->{$col})) {
+                    $jadwalDosenIds[] = (int) $j->{$col};
+                }
+            }
+        }
+
+        $candidateIds = array_values(array_unique(array_merge($directIds, $mkDosenIds, $jadwalDosenIds)));
+        if (empty($candidateIds)) {
+            return [];
+        }
+
+        return Dosen::whereIn('id', $candidateIds)
+            ->where('is_active', true)
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+    }
+
+    /**
+     * Daftar dosen aktif yang berafiliasi atau mengampu mata kuliah pada jurusan ini.
+     *
+     * @return EloquentCollection<int, Dosen>
+     */
+    public function getDosensInJurusan(Jurusan $jurusan): EloquentCollection
+    {
+        $allAliases = $this->getAllProdiAliasesInJurusan($jurusan);
+        $dosenIds = $this->getDosenIdsForProdiAliases($allAliases);
+
+        if (empty($dosenIds)) {
+            return new EloquentCollection();
+        }
+
+        return Dosen::whereIn('id', $dosenIds)
+            ->where('is_active', true)
+            ->orderBy('nama')
+            ->get();
+    }
+
+    /**
+     * Query dasar untuk jadwal Fakultas (MKWU Universitas & MKWF Fakultas).
+     */
+    protected function applyFakultasScope($query): void
+    {
+        $query->whereHas('rombel.mataKuliah', function ($q) {
+            $q->whereIn('kategori', ['MK Universitas', 'MK Fakultas'])
+                ->orWhere('kode_mk', 'like', 'UNV%')
+                ->orWhere('kode_mk', 'like', 'FST%')
+                ->orWhere('prodi', 'like', '%Universitas%')
+                ->orWhere('prodi', 'like', '%Fakultas%');
+        });
+    }
+
+    /**
+     * Statistik ringkasan komprehensif Jurusan (termasuk jadwal Prodi & jadwal Fakultas).
      */
     public function getJurusanStats(Jurusan $jurusan): array
     {
         $prodis = $this->getProdiList($jurusan);
+
+        $fakultasJadwalQuery = Jadwal::where('is_active', true);
+        $this->applyFakultasScope($fakultasJadwalQuery);
+        $totalJadwalFakultas = $fakultasJadwalQuery->count();
 
         if ($prodis->isEmpty()) {
             return [
@@ -136,6 +241,7 @@ class JurusanMonitoringService
                 'total_mata_kuliah' => 0,
                 'total_rombel' => 0,
                 'total_jadwal' => 0,
+                'total_jadwal_fakultas' => $totalJadwalFakultas,
                 'total_catatan' => 0,
                 'total_catatan_pending' => 0,
                 'total_bentrok_potensial' => 0,
@@ -145,7 +251,7 @@ class JurusanMonitoringService
 
         $allAliases = $this->getAllProdiAliasesInJurusan($jurusan);
 
-        $totalDosen = Dosen::whereIn('prodi', $allAliases)->where('is_active', true)->count();
+        $totalDosen = count($this->getDosenIdsForProdiAliases($allAliases));
         $totalMataKuliah = MataKuliahDetail::whereIn('prodi', $allAliases)->where('is_active', true)->count();
         $totalRombel = Rombel::whereHas('mataKuliah', fn ($q) => $q->whereIn('prodi', $allAliases))->count();
         $totalJadwal = Jadwal::whereHas('rombel.mataKuliah', fn ($q) => $q->whereIn('prodi', $allAliases))
@@ -165,7 +271,7 @@ class JurusanMonitoringService
         $prodiSummaries = [];
         foreach ($prodis as $p) {
             $pAliases = $this->getProdiAliases($p);
-            $pDosen = Dosen::whereIn('prodi', $pAliases)->where('is_active', true)->count();
+            $pDosen = count($this->getDosenIdsForProdiAliases($pAliases));
             $pMk = MataKuliahDetail::whereIn('prodi', $pAliases)->where('is_active', true)->count();
             $pRombel = Rombel::whereHas('mataKuliah', fn ($q) => $q->whereIn('prodi', $pAliases))->count();
             $pJadwal = Jadwal::whereHas('rombel.mataKuliah', fn ($q) => $q->whereIn('prodi', $pAliases))
@@ -193,6 +299,7 @@ class JurusanMonitoringService
             'total_mata_kuliah' => $totalMataKuliah,
             'total_rombel' => $totalRombel,
             'total_jadwal' => $totalJadwal,
+            'total_jadwal_fakultas' => $totalJadwalFakultas,
             'total_catatan' => $totalCatatan,
             'total_catatan_pending' => $totalCatatanPending,
             'total_bentrok_potensial' => count($conflicts),
@@ -201,7 +308,7 @@ class JurusanMonitoringService
     }
 
     /**
-     * Mengambil daftar jadwal terfilter pada lingkup Jurusan.
+     * Mengambil daftar jadwal PRODI terfilter pada lingkup Jurusan.
      */
     public function getFilteredJadwals(Jurusan $jurusan, array $filters = []): Collection
     {
@@ -224,6 +331,9 @@ class JurusanMonitoringService
         $query = Jadwal::with([
             'rombel.mataKuliah',
             'dosen',
+            'dosenAnggota1',
+            'dosenAnggota2',
+            'dosenAnggota3',
             'ruangan',
             'laboratory',
             'catatanEvaluasi' => fn ($q) => $q->where('jurusan_id', $jurusan->id),
@@ -243,8 +353,18 @@ class JurusanMonitoringService
             $query->whereHas('rombel.mataKuliah', fn ($q) => $q->where('semester', $semester));
         }
 
+        if (! empty($filters['tipe_mk']) && in_array($filters['tipe_mk'], ['Wajib', 'Pilihan'], true)) {
+            $query->whereHas('rombel.mataKuliah', fn ($q) => $q->where('tipe', $filters['tipe_mk']));
+        }
+
         if (! empty($filters['dosen_id']) && $filters['dosen_id'] !== 'all') {
-            $query->where('dosen_id', (int) $filters['dosen_id']);
+            $dId = (int) $filters['dosen_id'];
+            $query->where(function ($q) use ($dId) {
+                $q->where('dosen_id', $dId)
+                    ->orWhere('dosen_anggota_1_id', $dId)
+                    ->orWhere('dosen_anggota_2_id', $dId)
+                    ->orWhere('dosen_anggota_3_id', $dId);
+            });
         }
 
         if (! empty($filters['q'])) {
@@ -261,64 +381,165 @@ class JurusanMonitoringService
         }
 
         return $query
-            ->orderByRaw("CASE hari WHEN 'Senin' THEN 1 WHEN 'Selasa' THEN 2 WHEN 'Rabu' THEN 3 WHEN 'Kamis' THEN 4 WHEN 'Jumat' THEN 5 ELSE 6 END")
+            ->orderByRaw("CASE hari WHEN 'Senin' THEN 1 WHEN 'Selasa' THEN 2 WHEN 'Rabu' THEN 3 WHEN 'Kamis' THEN 4 WHEN 'Jumat' THEN 5 WHEN 'Sabtu' THEN 6 ELSE 7 END")
             ->orderBy('jam_mulai')
             ->get();
     }
 
     /**
-     * Deteksi potensi jadwal bentrok dosen lintas-prodi atau lintas-rombel di dalam jurusan.
+     * Mengambil daftar jadwal FAKULTAS (MKWU Universitas & MKWF Fakultas) terfilter.
+     */
+    public function getFilteredFakultasJadwals(Jurusan $jurusan, array $filters = []): Collection
+    {
+        $query = Jadwal::with([
+            'rombel.mataKuliah',
+            'dosen',
+            'dosenAnggota1',
+            'dosenAnggota2',
+            'dosenAnggota3',
+            'ruangan',
+            'laboratory',
+        ])->where('is_active', true);
+
+        $this->applyFakultasScope($query);
+
+        if (! empty($filters['kategori']) && $filters['kategori'] !== 'all') {
+            if ($filters['kategori'] === 'UNV') {
+                $query->whereHas('rombel.mataKuliah', function ($q) {
+                    $q->where('kategori', 'MK Universitas')
+                        ->orWhere('kode_mk', 'like', 'UNV%')
+                        ->orWhere('prodi', 'like', '%Universitas%');
+                });
+            } elseif ($filters['kategori'] === 'FST') {
+                $query->whereHas('rombel.mataKuliah', function ($q) {
+                    $q->where('kategori', 'MK Fakultas')
+                        ->orWhere('kode_mk', 'like', 'FST%')
+                        ->orWhere('prodi', 'like', '%Fakultas%');
+                });
+            }
+        }
+
+        if (! empty($filters['hari']) && $filters['hari'] !== 'all') {
+            $query->where('hari', $filters['hari']);
+        }
+
+        if (! empty($filters['semester']) && $filters['semester'] !== 'all') {
+            $semester = (int) $filters['semester'];
+            $query->whereHas('rombel.mataKuliah', fn ($q) => $q->where('semester', $semester));
+        }
+
+        if (! empty($filters['q'])) {
+            $keyword = trim($filters['q']);
+            $query->where(function ($q) use ($keyword) {
+                $q->whereHas('rombel.mataKuliah', function ($sub) use ($keyword) {
+                    $sub->where('nama_mk', 'like', "%{$keyword}%")
+                        ->orWhere('kode_mk', 'like', "%{$keyword}%");
+                })->orWhereHas('dosen', function ($sub) use ($keyword) {
+                    $sub->where('nama', 'like', "%{$keyword}%")
+                        ->orWhere('inisial', 'like', "%{$keyword}%");
+                });
+            });
+        }
+
+        return $query
+            ->orderByRaw("CASE hari WHEN 'Senin' THEN 1 WHEN 'Selasa' THEN 2 WHEN 'Rabu' THEN 3 WHEN 'Kamis' THEN 4 WHEN 'Jumat' THEN 5 WHEN 'Sabtu' THEN 6 ELSE 7 END")
+            ->orderBy('jam_mulai')
+            ->get();
+    }
+
+    /**
+     * Deteksi potensi jadwal bentrok dosen lintas-prodi maupun antara Prodi & Fakultas
+     * untuk seluruh dosen pengampu (Ketua & Anggota).
      *
      * @return list<array<string, mixed>>
      */
     public function detectCrossProdiConflicts(Jurusan $jurusan): array
     {
+        $prodis = $this->getProdiList($jurusan);
         $allAliases = $this->getAllProdiAliasesInJurusan($jurusan);
         if (empty($allAliases)) {
             return [];
         }
 
-        $jadwals = Jadwal::with(['rombel.mataKuliah', 'dosen', 'ruangan'])
+        $prodiJadwals = Jadwal::with(['rombel.mataKuliah', 'dosen', 'dosenAnggota1', 'dosenAnggota2', 'dosenAnggota3', 'ruangan'])
             ->whereHas('rombel.mataKuliah', fn ($q) => $q->whereIn('prodi', $allAliases))
             ->where('is_active', true)
-            ->whereNotNull('dosen_id')
-            ->orderBy('hari')
-            ->orderBy('jam_mulai')
             ->get();
 
-        $conflicts = [];
-        $grouped = $jadwals->groupBy(fn ($j) => $j->hari.'_'.$j->dosen_id);
+        $fakultasJadwals = $this->getFilteredFakultasJadwals($jurusan);
 
-        foreach ($grouped as $key => $items) {
-            if ($items->count() < 2) {
+        $allJadwals = $prodiJadwals->concat($fakultasJadwals)->unique('id')->values();
+        $prodiJadwalIds = $prodiJadwals->pluck('id')->flip()->all();
+
+        // Kumpulkan slot per (hari + dosen_id)
+        $byDosenDay = [];
+        foreach ($allJadwals as $j) {
+            $dosenMembers = array_filter([
+                $j->dosen,
+                $j->dosenAnggota1,
+                $j->dosenAnggota2,
+                $j->dosenAnggota3,
+            ]);
+            foreach ($dosenMembers as $d) {
+                $key = $j->hari.'_'.$d->id;
+                $byDosenDay[$key]['dosen'] = $d;
+                $byDosenDay[$key]['items'][$j->id] = $j;
+            }
+        }
+
+        $conflicts = [];
+        $seenPairs = [];
+
+        foreach ($byDosenDay as $bucket) {
+            $items = array_values($bucket['items'] ?? []);
+            if (count($items) < 2) {
                 continue;
             }
 
-            // Periksa setiap pasangan jadwal pada dosen dan hari yang sama
-            $count = $items->count();
+            $dosenObj = $bucket['dosen'];
+            $count = count($items);
             for ($i = 0; $i < $count; $i++) {
                 for ($k = $i + 1; $k < $count; $k++) {
                     $j1 = $items[$i];
                     $j2 = $items[$k];
+
+                    // Minimal salah satu jadwal harus milik Prodi di jurusan ini (abaikan konflik murni antar MK Fakultas)
+                    if (! isset($prodiJadwalIds[$j1->id]) && ! isset($prodiJadwalIds[$j2->id])) {
+                        continue;
+                    }
+
+                    // Pastikan $j1 adalah jadwal milik Prodi di jurusan ini agar tombol "Beri Catatan ke Prodi" akurat
+                    if (! isset($prodiJadwalIds[$j1->id]) && isset($prodiJadwalIds[$j2->id])) {
+                        [$j1, $j2] = [$j2, $j1];
+                    }
+
+                    $pairKey = min($j1->id, $j2->id).'_'.max($j1->id, $j2->id).'_'.$dosenObj->id;
+                    if (isset($seenPairs[$pairKey])) {
+                        continue;
+                    }
 
                     $mulai1 = Carbon::parse($j1->jam_mulai)->format('H:i');
                     $selesai1 = Carbon::parse($j1->jam_selesai)->format('H:i');
                     $mulai2 = Carbon::parse($j2->jam_mulai)->format('H:i');
                     $selesai2 = Carbon::parse($j2->jam_selesai)->format('H:i');
 
-                    // Cek overlap waktu
                     if ($mulai1 < $selesai2 && $selesai1 > $mulai2) {
-                        $prodi1 = $j1->rombel?->mataKuliah?->prodi ?? 'Prodi A';
-                        $prodi2 = $j2->rombel?->mataKuliah?->prodi ?? 'Prodi B';
+                        $seenPairs[$pairKey] = true;
+                        $prodi1 = $j1->rombel?->mataKuliah?->prodi ?? 'Prodi';
+                        $prodi2 = $j2->rombel?->mataKuliah?->prodi ?? 'Fakultas';
+                        $matchedProdi = $prodis->first(function (Prodi $p) use ($prodi1) {
+                            return in_array($prodi1, $this->getProdiAliases($p), true);
+                        });
 
                         $conflicts[] = [
-                            'dosen' => $j1->dosen,
+                            'dosen' => $dosenObj,
                             'hari' => $j1->hari,
                             'jadwal_1' => $j1,
                             'jadwal_2' => $j2,
                             'prodi_1' => $prodi1,
+                            'prodi_1_id' => $matchedProdi?->id ?? ($prodis->first()?->id ?? 1),
                             'prodi_2' => $prodi2,
-                            'pesan' => "Dosen {$j1->dosen?->nama} memiliki jam mengajar tumpang-tindih pada hari {$j1->hari}: [{$mulai1}-{$selesai1}] di {$prodi1} vs [{$mulai2}-{$selesai2}] di {$prodi2}.",
+                            'pesan' => "Dosen {$dosenObj->nama} memiliki jam mengajar tumpang-tindih pada hari {$j1->hari}: [{$mulai1}-{$selesai1}] di {$prodi1} vs [{$mulai2}-{$selesai2}] di {$prodi2}.",
                         ];
                     }
                 }
@@ -344,7 +565,9 @@ class JurusanMonitoringService
                 ->exists();
 
             if (! $jadwalExists) {
-                abort(422, 'Jadwal yang dipilih tidak valid atau bukan milik Program Studi terkait.');
+                throw ValidationException::withMessages([
+                    'jadwal_id' => ['Jadwal yang dipilih tidak valid atau bukan milik Program Studi terkait.'],
+                ]);
             }
         }
 

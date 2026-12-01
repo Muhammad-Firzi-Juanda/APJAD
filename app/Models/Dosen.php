@@ -170,4 +170,54 @@ class Dosen extends Model
     {
         return $query->where('is_active', true);
     }
+
+    /**
+     * Cari dosen aktif berdasarkan Kode Dosen (inisial) atau Nama Dosen.
+     * Digunakan sebagai acuan saat import Excel (tidak membuat dosen baru otomatis).
+     */
+    public static function findByCodeOrName(?string $value): ?self
+    {
+        if ($value === null || trim($value) === '') {
+            return null;
+        }
+
+        $trimmed = trim($value);
+
+        if (ctype_digit($trimmed)) {
+            $byId = self::where('is_active', true)->find((int) $trimmed);
+            if ($byId) {
+                return $byId;
+            }
+        }
+
+        // 1. Cocokkan persis dengan Kode Dosen (inisial), case-insensitive
+        $upper = strtoupper($trimmed);
+        $byCode = self::where('is_active', true)
+            ->whereRaw('UPPER(TRIM(inisial)) = ?', [$upper])
+            ->first();
+        if ($byCode) {
+            return $byCode;
+        }
+
+        // 2. Cocokkan persis dengan Nama Dosen, case-insensitive
+        $lower = strtolower($trimmed);
+        $byExactName = self::where('is_active', true)
+            ->whereRaw('LOWER(TRIM(nama)) = ?', [$lower])
+            ->first();
+        if ($byExactName) {
+            return $byExactName;
+        }
+
+        // 3. Pencarian sebagian nama jika panjang >= 5 karakter
+        if (strlen($trimmed) >= 5) {
+            $byPartialName = self::where('is_active', true)
+                ->where('nama', 'like', '%'.$trimmed.'%')
+                ->first();
+            if ($byPartialName) {
+                return $byPartialName;
+            }
+        }
+
+        return null;
+    }
 }

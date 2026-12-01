@@ -176,9 +176,9 @@ Aplikasi dapat diakses melalui browser pada `http://127.0.0.1:8000`.
 | :--- | :--- | :--- |
 | **Super Admin** | `admin@siwalan.com` | `admin123` |
 | **Admin Akun** | `admin@apjad.com` | `admin123` |
-| **Admin Fakultas** | `bdarell@gmail.com` | `password123` |
-| **Admin Jurusan** | `randtian@gmail.com` | `password123` |
-| **Admin Prodi (TI)** | `prodi@apjad.com` | `password123` |
+| **Admin Fakultas** | `bdarell@gmail.com` | `admin123` |
+| **Admin Jurusan** | `randtian@gmail.com` | `admin123` |
+| **Admin Prodi (TI)** | `prodi@apjad.com` | `admin123` |
 
 ---
 

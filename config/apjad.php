@@ -13,14 +13,14 @@ return [
     */
 
     'super_admin' => [
-        'name' => env('SUPER_ADMIN_NAME', 'Super Admin'),
-        'email' => env('SUPER_ADMIN_EMAIL', 'admin@siwalan.com'),
+        'name' => env('SUPER_ADMIN_NAME', 'Pak Suharto'),
+        'email' => env('SUPER_ADMIN_EMAIL', 'adminS@apjad.com'),
         'password' => env('SUPER_ADMIN_PASSWORD', 'admin123'),
     ],
 
     'admin' => [
-        'name' => env('ADMIN_NAME', 'Admin Akun'),
-        'email' => env('ADMIN_EMAIL', 'admin@apjad.com'),
+        'name' => env('ADMIN_NAME', 'Pak Sukarno'),
+        'email' => env('ADMIN_EMAIL', 'adminA@apjad.com'),
         'password' => env('ADMIN_PASSWORD', 'admin123'),
     ],
 ];

@@ -18,7 +18,12 @@ class PenjadwalanDestroyAllTest extends TestCase
         $this->seed();
     }
 
-    private function superAdmin(): User
+    private function adminUser(): User
+    {
+        return User::where('role', 'Admin')->firstOrFail();
+    }
+
+    private function fakultasUser(): User
     {
         return User::where('role', 'Fakultas')->firstOrFail();
     }
@@ -37,9 +42,9 @@ class PenjadwalanDestroyAllTest extends TestCase
             'is_active' => true,
         ]);
 
-        $this->assertDatabaseHas('mata_kuliah_details', ['kode_mk' => 'TEST999']);
+        $this->assertDatabaseHas('mata_kuliah', ['kode_mk' => 'TEST999']);
 
-        $response = $this->actingAs($this->superAdmin())
+        $response = $this->actingAs($this->adminUser())
             ->delete(route('penjadwalan.destroy-all'), [
                 'scope' => 'all',
             ]);
@@ -47,8 +52,46 @@ class PenjadwalanDestroyAllTest extends TestCase
         $response->assertRedirect(route('penjadwalan.index'));
         $response->assertSessionHas('flash_success');
 
-        $this->assertDatabaseMissing('mata_kuliah_details', ['kode_mk' => 'TEST999']);
+        $this->assertDatabaseMissing('mata_kuliah', ['kode_mk' => 'TEST999']);
         $this->assertEquals(0, MataKuliahDetail::count());
+    }
+
+    public function test_fakultas_destroy_all_does_not_delete_prodi_courses(): void
+    {
+        MataKuliahDetail::create([
+            'kode_mk' => 'INF-SAFE-1',
+            'nama_mk' => 'Algoritma Prodi Aman',
+            'sks' => 3,
+            'semester' => 1,
+            'tipe' => 'Wajib',
+            'kategori' => 'MK Prodi',
+            'prodi' => 'Teknik Informatika',
+            'jumlah_kelas' => 1,
+            'kapasitas_per_kelas' => 40,
+            'is_active' => true,
+        ]);
+
+        MataKuliahDetail::create([
+            'kode_mk' => 'UNV-DEL-1',
+            'nama_mk' => 'MKWU Sementara',
+            'sks' => 2,
+            'semester' => 1,
+            'tipe' => 'Wajib',
+            'kategori' => 'MK Universitas',
+            'prodi' => 'Universitas',
+            'jumlah_kelas' => 1,
+            'kapasitas_per_kelas' => 40,
+            'is_active' => true,
+        ]);
+
+        $response = $this->actingAs($this->fakultasUser())
+            ->delete(route('penjadwalan.destroy-all'), [
+                'scope' => 'all',
+            ]);
+
+        $response->assertRedirect(route('penjadwalan.index'));
+        $this->assertDatabaseHas('mata_kuliah', ['kode_mk' => 'INF-SAFE-1']);
+        $this->assertDatabaseMissing('mata_kuliah', ['kode_mk' => 'UNV-DEL-1']);
     }
 
     public function test_can_destroy_only_generated_schedules(): void
@@ -79,7 +122,7 @@ class PenjadwalanDestroyAllTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        $ruanganId = DB::table('ruangans')->insertGetId([
+        $ruanganId = DB::table('ruangan')->insertGetId([
             'kode' => 'R101',
             'nama' => 'Ruang 101',
             'kapasitas' => 45,
@@ -112,7 +155,7 @@ class PenjadwalanDestroyAllTest extends TestCase
 
         $this->assertEquals(1, DB::table('jadwals')->count());
 
-        $response = $this->actingAs($this->superAdmin())
+        $response = $this->actingAs($this->adminUser())
             ->delete(route('penjadwalan.destroy-all'), [
                 'scope' => 'jadwal_only',
             ]);
@@ -122,6 +165,6 @@ class PenjadwalanDestroyAllTest extends TestCase
 
         // Jadwal & rombel terhapus, tetapi mata kuliah tetap ada
         $this->assertEquals(0, DB::table('jadwals')->count());
-        $this->assertDatabaseHas('mata_kuliah_details', ['kode_mk' => 'TEST888']);
+        $this->assertDatabaseHas('mata_kuliah', ['kode_mk' => 'TEST888']);
     }
 }

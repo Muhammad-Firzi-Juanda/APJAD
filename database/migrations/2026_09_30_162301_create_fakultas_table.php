@@ -16,6 +16,7 @@ return new class extends Migration
             $table->string('nama', 100);
             $table->string('kode', 20)->nullable();
             $table->string('dekan', 100)->nullable();
+            $table->string('status', 20)->default('ACTIVE')->index();
             $table->timestamps();
         });
     }

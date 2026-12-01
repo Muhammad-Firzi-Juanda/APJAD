@@ -19,7 +19,7 @@ class UserManagementTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const SUPER_ADMIN_EMAIL = 'admin@siwalan.com';
+    private const SUPER_ADMIN_EMAIL = 'adminS@apjad.com';
 
     private const SUPER_ADMIN_PASSWORD = 'admin123';
 
@@ -36,22 +36,22 @@ class UserManagementTest extends TestCase
 
     private function adminAkun(): User
     {
-        return User::where('email', 'admin@apjad.com')->firstOrFail();
+        return User::where('email', 'adminA@apjad.com')->firstOrFail();
     }
 
     private function fakultas(): User
     {
-        return User::where('email', 'bdarell@gmail.com')->firstOrFail();
+        return User::where('email', 'adminF@apjad.com')->firstOrFail();
     }
 
     private function jurusan(): User
     {
-        return User::where('email', 'randtian@gmail.com')->firstOrFail();
+        return User::where('email', 'adminJ@apjad.com')->firstOrFail();
     }
 
     private function prodi(): User
     {
-        return User::where('email', 'prodi@apjad.com')->firstOrFail();
+        return User::where('email', 'adminP@apjad.com')->firstOrFail();
     }
 
     public function test_guest_is_redirected_to_login(): void
@@ -160,37 +160,37 @@ class UserManagementTest extends TestCase
         $respSuperAdmin = $this->actingAs($admin)->get('/manajemen-akun/super-admin');
         $respSuperAdmin->assertOk();
         $respSuperAdmin->assertSee('Akun Super Admin');
-        $respSuperAdmin->assertSee('admin@siwalan.com');
+        $respSuperAdmin->assertSee('adminS@apjad.com');
 
         // Halaman Manajemen Akun Fakultas (Super Admin)
         $respFakultas = $this->actingAs($superAdmin)->get('/manajemen-akun/fakultas');
         $respFakultas->assertStatus(200);
         $respFakultas->assertSee('Manajemen Akun Fakultas');
-        $respFakultas->assertSee('bdarell@gmail.com');
-        $respFakultas->assertDontSee('randtian@gmail.com');
+        $respFakultas->assertSee('adminF@apjad.com');
+        $respFakultas->assertDontSee('adminJ@apjad.com');
 
         // Halaman Manajemen Akun Jurusan (Super Admin)
         $respJurusan = $this->actingAs($superAdmin)->get('/manajemen-akun/jurusan');
         $respJurusan->assertStatus(200);
         $respJurusan->assertSee('Manajemen Akun Jurusan');
-        $respJurusan->assertSee('randtian@gmail.com');
-        $respJurusan->assertDontSee('prodi@apjad.com');
+        $respJurusan->assertSee('adminJ@apjad.com');
+        $respJurusan->assertDontSee('adminP@apjad.com');
 
         // Halaman Manajemen Akun Prodi (Super Admin)
         $respProdi = $this->actingAs($superAdmin)->get('/manajemen-akun/prodi');
         $respProdi->assertStatus(200);
         $respProdi->assertSee('Manajemen Akun Program Studi');
-        $respProdi->assertSee('prodi@apjad.com');
-        $respProdi->assertDontSee('bdarell@gmail.com');
+        $respProdi->assertSee('adminP@apjad.com');
+        $respProdi->assertDontSee('adminF@apjad.com');
     }
 
     public function test_manajemen_akun_search_filter(): void
     {
-        $response = $this->actingAs($this->superAdmin())->get('/manajemen-akun/fakultas?search=bdarell');
+        $response = $this->actingAs($this->superAdmin())->get('/manajemen-akun/fakultas?search=adminF');
 
         $response->assertStatus(200);
-        $response->assertSee('bdarell@gmail.com');
-        $response->assertDontSee('randtian@gmail.com');
+        $response->assertSee('adminF@apjad.com');
+        $response->assertDontSee('adminJ@apjad.com');
     }
 
     // =========================================================================
@@ -323,12 +323,12 @@ class UserManagementTest extends TestCase
     {
         $admin = $this->adminAkun();
         $fakultas = Fakultas::firstOrFail();
-        $jurusan = Jurusan::where('kode', 'TEI')->firstOrFail();
-        $prodi = Prodi::where('kode', 'TE')->firstOrFail();
+        $jurusan = Jurusan::where('kode', 'TIM')->firstOrFail();
+        $prodi = Prodi::where('kode', 'TP')->firstOrFail();
 
         $response = $this->actingAs($admin)->post('/users', [
-            'nama' => 'Kaprodi TE Baru',
-            'email' => 'kaprodite@apjad.com',
+            'nama' => 'Kaprodi TP Baru',
+            'email' => 'kaproditp@apjad.com',
             'nuptk' => '99887766',
             'no_hp' => '081234567890',
             'jabatan' => 'Ketua Program Studi',
@@ -342,7 +342,7 @@ class UserManagementTest extends TestCase
         $response->assertRedirect();
         $response->assertSessionHas('flash_success');
         $this->assertDatabaseHas('users', [
-            'email' => 'kaprodite@apjad.com',
+            'email' => 'kaproditp@apjad.com',
             'nuptk' => '99887766',
             'no_hp' => '081234567890',
             'jabatan' => 'Ketua Program Studi',
@@ -388,7 +388,7 @@ class UserManagementTest extends TestCase
     public function test_admin_can_toggle_user_status_and_block_deactivated_user(): void
     {
         $admin = $this->adminAkun();
-        $target = User::where('email', 'randtian@gmail.com')->firstOrFail();
+        $target = User::where('email', 'adminJ@apjad.com')->firstOrFail();
 
         $response = $this->actingAs($admin)->post("/users/{$target->id}/toggle-status");
         $response->assertRedirect();
@@ -397,7 +397,7 @@ class UserManagementTest extends TestCase
 
         auth()->logout();
         $loginResp = $this->post('/login', [
-            'email' => 'randtian@gmail.com',
+            'email' => 'adminJ@apjad.com',
             'password' => 'password123',
         ]);
         $loginResp->assertSessionHas('flash_error');
@@ -410,7 +410,7 @@ class UserManagementTest extends TestCase
     public function test_admin_can_reset_password_and_delete_operational_user(): void
     {
         $admin = $this->adminAkun();
-        $target = User::where('email', 'bdarell@gmail.com')->firstOrFail();
+        $target = User::where('email', 'adminF@apjad.com')->firstOrFail();
 
         $response = $this->actingAs($admin)->post("/users/{$target->id}/reset-password", [
             'new_password' => 'rahasia123',
@@ -518,8 +518,8 @@ class UserManagementTest extends TestCase
     {
         $superAdmin = $this->superAdmin();
         $fakultas = Fakultas::firstOrFail();
-        $jurusan = Jurusan::where('kode', 'TEI')->firstOrFail();
-        $prodiTE = Prodi::where('kode', 'TE')->firstOrFail();
+        $jurusan = Jurusan::where('kode', 'TIM')->firstOrFail();
+        $prodiTP = Prodi::where('kode', 'TP')->firstOrFail();
 
         $failResp = $this->actingAs($superAdmin)->post('/users', [
             'nama' => 'Admin Prodi Tanpa Prodi',
@@ -534,10 +534,10 @@ class UserManagementTest extends TestCase
         $failResp->assertSessionHasErrors('prodi_id');
 
         $okResp = $this->actingAs($superAdmin)->post('/users', [
-            'nama' => 'Admin Prodi TE Baru',
+            'nama' => 'Admin Prodi TP Baru',
             'email' => 'prodibaru@apjad.com',
             'jabatan' => 'Ketua Program Studi',
-            'prodi_id' => $prodiTE->id,
+            'prodi_id' => $prodiTP->id,
             'password' => 'password123',
             'password_confirmation' => 'password123',
         ]);
@@ -550,7 +550,7 @@ class UserManagementTest extends TestCase
             'role' => UserRole::PRODI,
             'fakultas_id' => $fakultas->id,
             'jurusan_id' => $jurusan->id,
-            'prodi_id' => $prodiTE->id,
+            'prodi_id' => $prodiTP->id,
             'status' => 'aktif',
         ]);
     }
@@ -577,17 +577,17 @@ class UserManagementTest extends TestCase
         $this->assertEquals($origJurusanId, $fresh->jurusan_id);
         $this->assertEquals($origProdiId, $fresh->prodi_id);
 
-        $prodiTE = Prodi::where('kode', 'TE')->firstOrFail();
+        $prodiTP = Prodi::where('kode', 'TP')->firstOrFail();
         $responseScope = $this->actingAs($admin)->put("/users/{$target->id}", [
-            'nama' => 'Admin Prodi TE Updated',
+            'nama' => 'Admin Prodi TP Updated',
             'email' => $target->email,
             'role' => UserRole::PRODI,
-            'fakultas_id' => $prodiTE->fakultas_id,
-            'jurusan_id' => $prodiTE->jurusan_id,
-            'prodi_id' => $prodiTE->id,
+            'fakultas_id' => $prodiTP->fakultas_id,
+            'jurusan_id' => $prodiTP->jurusan_id,
+            'prodi_id' => $prodiTP->id,
         ]);
         $responseScope->assertRedirect();
-        $this->assertEquals($prodiTE->id, $target->fresh()->prodi_id);
+        $this->assertEquals($prodiTP->id, $target->fresh()->prodi_id);
     }
 
     public function test_super_admin_and_admin_sidebars_and_action_buttons_follow_fix_md(): void

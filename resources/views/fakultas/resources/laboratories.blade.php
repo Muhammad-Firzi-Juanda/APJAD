@@ -1,4 +1,4 @@
-@extends('layouts.app')
+ @extends('layouts.app')
 
 @section('title', 'APJAD - Laboratorium Fakultas')
 
@@ -91,7 +91,8 @@
                         <thead>
                             <tr style="background:#f8fafc; text-align:left; border-bottom:1px solid #e2e8f0;">
                                 <th style="padding:12px 16px;">Nama Laboratorium</th>
-                                <th style="padding:12px 16px;">Jenis / Tipe Lab</th>
+                                <th style="padding:12px 16px;">Jenis Praktikum</th>
+                                <th style="padding:12px 16px;">Lingkup Lab</th>
                                 <th style="padding:12px 16px;">Kapasitas (PC/Peserta)</th>
                                 <th style="padding:12px 16px;">Alokasi Prodi</th>
                                 <th style="padding:12px 16px;">Status</th>
@@ -103,9 +104,24 @@
                                 <tr style="border-bottom:1px solid #f1f5f9;">
                                     <td style="padding:12px 16px; font-weight:700; color:#1e293b;">{{ $l->name }}</td>
                                     <td style="padding:12px 16px;">
-                                        <span style="display:inline-block; padding:2px 8px; border-radius:4px; font-size:11px; font-weight:600; background:#f3e8ff; color:#7e22ce;">
-                                            {{ $l->lab_type }}
-                                        </span>
+                                        @if(!empty($l->lab_type))
+                                            <span style="display:inline-block; padding:2px 8px; border-radius:4px; font-size:11px; font-weight:600; background:#f3e8ff; color:#7e22ce;">
+                                                {{ $l->lab_type }}
+                                            </span>
+                                        @else
+                                            <span style="color:#94a3b8; font-size:11.5px; font-style:italic;">Belum ditentukan</span>
+                                        @endif
+                                    </td>
+                                    <td style="padding:12px 16px;">
+                                        @if($l->isFakultasScope())
+                                            <span style="display:inline-block; padding:2px 8px; border-radius:4px; font-size:11px; font-weight:700; background:#e0f2fe; color:#0369a1;">
+                                                Lab Fakultas (Semua Prodi)
+                                            </span>
+                                        @else
+                                            <span style="display:inline-block; padding:2px 8px; border-radius:4px; font-size:11px; font-weight:700; background:#faf5ff; color:#6b21a8; border:1px solid #e9d5ff;">
+                                                Lab Prodi {{ $l->targetProdi ? '• '.$l->targetProdi->nama : '' }}
+                                            </span>
+                                        @endif
                                     </td>
                                     <td style="padding:12px 16px; font-weight:600;">
                                         {{ $l->capacity }} Peserta
@@ -141,7 +157,9 @@
                                                 data-id="{{ $l->id }}"
                                                 data-name="{{ $l->name }}"
                                                 data-capacity="{{ $l->capacity }}"
-                                                data-lab-type="{{ $l->lab_type }}"
+                                                data-lab-type="{{ $l->lab_type ?? '' }}"
+                                                data-scope="{{ $l->scope ?? 'PRODI' }}"
+                                                data-target-prodi-id="{{ $l->target_prodi_id ?? '' }}"
                                                 data-status="{{ $l->status }}"
                                                 onclick="openEditLabFromBtn(this)">
                                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="16" height="16">
@@ -208,9 +226,37 @@
                 </div>
 
                 <div class="modal-form-row">
-                    <label>Jenis / Tipe Lab <span style="color:#ef4444;">*</span></label>
+                    <label>Jenis Praktikum (Boleh Kosong)</label>
+                    <div class="modal-input-container" style="flex-direction:column; align-items:flex-start; gap:4px; width:100%;">
+                        <select name="lab_type" id="add_lab_type_select" style="width:100%;">
+                            <option value="">-- Belum Ditentukan / Kosongkan --</option>
+                            @foreach(($practicumTypes ?? []) as $pt)
+                                <option value="{{ $pt }}">{{ $pt }}</option>
+                            @endforeach
+                        </select>
+                        <small style="color:#64748b; font-size:11px;">Pilihan ditarik otomatis dari Jenis Praktikum pada data Mata Kuliah. Jika belum ada, kosongkan dulu lalu tambahkan di menu Mata Kuliah.</small>
+                    </div>
+                </div>
+
+                <div class="modal-form-row">
+                    <label>Kepemilikan / Lingkup Lab</label>
                     <div class="modal-input-container">
-                        <input type="text" name="lab_type" placeholder="Contoh: Komputer, Elektronika, Jaringan..." required>
+                        <select name="scope" id="add_lab_scope" onchange="toggleFakultasLabScope('add')" style="width:100%;">
+                            <option value="PRODI">Lab Program Studi (Diklaim Prodi Sesuai Peruntukan)</option>
+                            <option value="FAKULTAS">Lab Fakultas (Dapat Digunakan Seluruh Prodi)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="modal-form-row" id="add_lab_target_prodi_row">
+                    <label>Peruntukan Prodi</label>
+                    <div class="modal-input-container">
+                        <select name="target_prodi_id" id="add_lab_target_prodi" style="width:100%;">
+                            <option value="">-- Umum Prodi (Bebas Diklaim Prodi Mana Saja) --</option>
+                            @foreach($prodis as $p)
+                                <option value="{{ $p->id }}">{{ $p->kode }} - {{ $p->nama }}</option>
+                            @endforeach
+                        </select>
                     </div>
                 </div>
 
@@ -260,9 +306,37 @@
                 </div>
 
                 <div class="modal-form-row">
-                    <label>Jenis / Tipe Lab <span style="color:#ef4444;">*</span></label>
+                    <label>Jenis Praktikum (Boleh Kosong)</label>
+                    <div class="modal-input-container" style="flex-direction:column; align-items:flex-start; gap:4px; width:100%;">
+                        <select id="edit_lab_type" name="lab_type" style="width:100%;">
+                            <option value="">-- Belum Ditentukan / Kosongkan --</option>
+                            @foreach(($practicumTypes ?? []) as $pt)
+                                <option value="{{ $pt }}">{{ $pt }}</option>
+                            @endforeach
+                        </select>
+                        <small style="color:#64748b; font-size:11px;">Pilihan ditarik otomatis dari Jenis Praktikum pada data Mata Kuliah.</small>
+                    </div>
+                </div>
+
+                <div class="modal-form-row">
+                    <label>Kepemilikan / Lingkup Lab</label>
                     <div class="modal-input-container">
-                        <input type="text" id="edit_lab_type" name="lab_type" required>
+                        <select name="scope" id="edit_lab_scope" onchange="toggleFakultasLabScope('edit')" style="width:100%;">
+                            <option value="PRODI">Lab Program Studi (Diklaim Prodi Sesuai Peruntukan)</option>
+                            <option value="FAKULTAS">Lab Fakultas (Dapat Digunakan Seluruh Prodi)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="modal-form-row" id="edit_lab_target_prodi_row">
+                    <label>Peruntukan Prodi</label>
+                    <div class="modal-input-container">
+                        <select name="target_prodi_id" id="edit_lab_target_prodi" style="width:100%;">
+                            <option value="">-- Umum Prodi (Bebas Diklaim Prodi Mana Saja) --</option>
+                            @foreach($prodis as $p)
+                                <option value="{{ $p->id }}">{{ $p->kode }} - {{ $p->nama }}</option>
+                            @endforeach
+                        </select>
                     </div>
                 </div>
 
@@ -346,11 +420,45 @@ function closeModal(modalId) {
     }
 }
 
+function toggleFakultasLabScope(prefix) {
+    const sel = document.getElementById(prefix + '_lab_scope');
+    const row = document.getElementById(prefix + '_lab_target_prodi_row');
+    if (!sel || !row) return;
+    row.style.display = sel.value === 'FAKULTAS' ? 'none' : '';
+}
+
 function openEditModal(lab) {
     document.getElementById('formEditLab').action = `/fakultas/laboratorium/${lab.id}`;
     document.getElementById('edit_lab_name').value = lab.name;
     document.getElementById('edit_lab_capacity').value = lab.capacity;
-    document.getElementById('edit_lab_type').value = lab.lab_type;
+
+    const typeSelect = document.getElementById('edit_lab_type');
+    const rawType = lab.lab_type || '';
+    if (typeSelect) {
+        Array.from(typeSelect.querySelectorAll('option[data-temp="1"]')).forEach(o => o.remove());
+        if (!rawType) {
+            typeSelect.value = '';
+        } else {
+            const hasOption = Array.from(typeSelect.options).some(opt => opt.value === rawType);
+            if (!hasOption) {
+                const tempOpt = document.createElement('option');
+                tempOpt.value = rawType;
+                tempOpt.textContent = rawType + ' (Data sebelumnya)';
+                tempOpt.setAttribute('data-temp', '1');
+                typeSelect.appendChild(tempOpt);
+            }
+            typeSelect.value = rawType;
+        }
+    }
+
+    if (document.getElementById('edit_lab_scope')) {
+        document.getElementById('edit_lab_scope').value = lab.scope || 'PRODI';
+    }
+    if (document.getElementById('edit_lab_target_prodi')) {
+        document.getElementById('edit_lab_target_prodi').value = lab.target_prodi_id || '';
+    }
+    toggleFakultasLabScope('edit');
+
     document.getElementById('edit_lab_status').value = lab.status;
     openModal('modalEditLab');
 }
@@ -361,6 +469,8 @@ function openEditLabFromBtn(btn) {
         name: btn.dataset.name || '',
         capacity: btn.dataset.capacity || '',
         lab_type: btn.dataset.labType || '',
+        scope: btn.dataset.scope || 'PRODI',
+        target_prodi_id: btn.dataset.targetProdiId || '',
         status: btn.dataset.status || 'ACTIVE'
     });
 }

@@ -1007,7 +1007,11 @@
                         </button>
 
                         <button type="button" onclick="toggleElement('rulesInfoBox')" style="background:none; border:none; color:#64748b; font-size:13px; cursor:pointer; text-decoration:underline;">
+<<<<<<< HEAD
                             Lihat Aturan Penjadwalan &#9662;
+=======
+                            Lihat Aturan Penjadwalan Ã¢â€“Â¾
+>>>>>>> f6f968c (Update project)
                         </button>
                     </div>
 
@@ -1028,13 +1032,12 @@
             <div class="tabs-container">
                 <div class="tabs-header">
                     <button type="button" class="tab-btn active" data-tab="tab-jadwal" onclick="showTab('tab-jadwal', this)">Jadwal Semester</button>
-                    <button type="button" class="tab-btn" data-tab="tab-input" onclick="showTab('tab-input', this)">Data Mata Kuliah</button>
-                    <button type="button" class="tab-btn" data-tab="tab-ruangan" onclick="showTab('tab-ruangan', this)">Manajemen Ruangan</button>
                     @if (! empty($logGenerate))
                         <button type="button" class="tab-btn" data-tab="tab-log" onclick="showTab('tab-log', this)">Log &amp; Diagnosa</button>
                     @endif
                 </div>
 
+<<<<<<< HEAD
                 {{-- ============ INPUT MATA KULIAH ============ --}}
                 <div class="tab-content" id="tab-input">
                     <div class="tab-header">
@@ -1305,6 +1308,8 @@
                     </table>
                 </div>
 
+=======
+>>>>>>> f6f968c (Update project)
                 @if (! empty($logGenerate))
                     {{-- ============ TAB LOG & DIAGNOSA ============ --}}
                     <div class="tab-content" id="tab-log">
@@ -2057,6 +2062,7 @@
     </div>
 </div>
 
+<<<<<<< HEAD
 {{-- ============ MODAL INPUT/EDIT RUANGAN ============ --}}
 <div class="modal-backdrop" id="modalRuangan">
     <div class="modal-window">
@@ -2151,6 +2157,8 @@
         </div>
     </div>
 </div>
+=======
+>>>>>>> f6f968c (Update project)
 
 {{-- ============ MODAL EDIT PROFILE ============ --}}
 <div class="modal-backdrop" id="modalEditProfile">
@@ -2572,6 +2580,7 @@ function openTambahMk() {
     openModal('modalMk');
 }
 
+<<<<<<< HEAD
 // Modal Tambah & Edit Ruangan
 function openTambahRuangan() {
     const form = document.getElementById('formRuangan');
@@ -2610,6 +2619,8 @@ function konfirmasiHapusRuangan(event, kode) {
     }
     return true;
 }
+=======
+>>>>>>> f6f968c (Update project)
 
 function openEditMk(mk) {
     const form = document.getElementById('formMk');
@@ -2734,8 +2745,8 @@ function renderInteractivePreview() {
                 <td style="padding:4px;"><input type="text" id="edit_dosen_${index}" value="${item.dosen_ketua || ''}" placeholder="Dosen Pengampu" style="width:100%; padding:3px 6px; font-size:11.5px; border:1px solid #cbd5e1; border-radius:4px;"></td>
                 <td style="padding:4px; text-align:center;"><span style="background:#fef08a; color:#854d0e; padding:2px 6px; border-radius:4px; font-size:11px;">Edit</span></td>
                 <td style="padding:4px; text-align:center; white-space:nowrap;">
-                    <button type="button" onclick="savePreviewItem(${index})" style="background:#16a34a; color:#fff; border:none; padding:4px 8px; border-radius:4px; font-size:11px; font-weight:700; cursor:pointer;" title="Simpan Perubahan">âœ“</button>
-                    <button type="button" onclick="cancelPreviewItem(${index})" style="background:#e2e8f0; color:#475569; border:none; padding:4px 8px; border-radius:4px; font-size:11px; font-weight:700; cursor:pointer; margin-left:3px;" title="Batal">âœ•</button>
+                    <button type="button" onclick="savePreviewItem(${index})" style="background:#16a34a; color:#fff; border:none; padding:4px 8px; border-radius:4px; font-size:11px; font-weight:700; cursor:pointer;" title="Simpan Perubahan">Ã¢Å“â€œ</button>
+                    <button type="button" onclick="cancelPreviewItem(${index})" style="background:#e2e8f0; color:#475569; border:none; padding:4px 8px; border-radius:4px; font-size:11px; font-weight:700; cursor:pointer; margin-left:3px;" title="Batal">Ã¢Å“â€¢</button>
                 </td>
             `;
         } else {

@@ -27,6 +27,7 @@ class MataKuliahImportService
         'jumlah_kelas' => ['label' => 'Jumlah Kelas', 'required' => false],
         'kapasitas_per_kelas' => ['label' => 'Kapasitas per Kelas', 'required' => false],
         'butuh_lab' => ['label' => 'Kebutuhan Laboratorium', 'required' => false],
+        'jenis_praktikum' => ['label' => 'Jenis Praktikum', 'required' => false],
     ];
 
     public const HEADERS = [
@@ -42,6 +43,7 @@ class MataKuliahImportService
         'jumlah_kelas',
         'kapasitas_per_kelas',
         'butuh_lab',
+        'jenis_praktikum',
     ];
 
     protected array $aliases = [
@@ -105,6 +107,11 @@ class MataKuliahImportService
             'butuh_lab', 'butuh lab', 'lab', 'laboratorium', 'perlu lab', 'need_lab',
             'praktikum', 'ada praktikum', 'butuh praktikum', 'lab.',
         ],
+        'jenis_praktikum' => [
+            'jenis_praktikum', 'jenis praktikum', 'tipe_praktikum', 'tipe praktikum',
+            'jenis_lab', 'jenis lab', 'tipe_lab', 'tipe lab', 'lab_type', 'praktikum_type',
+            'kategori_praktikum', 'kategori praktikum',
+        ],
     ];
 
     public function templatePath(): string
@@ -117,12 +124,12 @@ class MataKuliahImportService
         $sheet->fromArray([$headers], null, 'A1');
 
         $sheet->fromArray([
-            ['UNV101', 'Pendidikan Agama Islam', 2, 1, 'A', 'Wajib', 'Universitas', 'Dr. H. Ahmad Fauzi, M.Ag', '', 2, 40, 'Tidak'],
-            ['UNV102', 'Pendidikan Pancasila', 2, 1, 'A', 'Wajib', 'Universitas', 'Drs. Bambang Wijaya, M.Pd', '', 2, 40, 'Tidak'],
-            ['FST101', 'Kalkulus I', 3, 1, 'A', 'Wajib', 'Fakultas', 'Dr. Ir. Hendra Gunawan, M.Si', '', 2, 40, 'Tidak'],
-            ['TIF101', 'Algoritma dan Pemrograman', 3, 1, 'A', 'Wajib', 'Teknik Informatika', 'Budi Santoso, M.Kom', 'Siti Aminah, M.Kom', 2, 35, 'Ya'],
-            ['TIF102', 'Kecerdasan Buatan', 3, 5, 'A', 'Pilihan', 'Teknik Informatika', 'Budi Santoso, M.Kom', '', 1, 30, 'Tidak'],
-            ['EEL101', 'Dasar Rangkaian Listrik', 3, 1, 'A', 'Wajib', 'Teknik Elektro', 'Ir. Dedi Supriyadi, M.T', '', 2, 35, 'Ya'],
+            ['UNV101', 'Pendidikan Agama Islam', 2, 1, 'A', 'Wajib', 'Universitas', 'Dr. H. Ahmad Fauzi, M.Ag', '', 2, 40, 'Tidak', ''],
+            ['UNV102', 'Pendidikan Pancasila', 2, 1, 'A', 'Wajib', 'Universitas', 'Drs. Bambang Wijaya, M.Pd', '', 2, 40, 'Tidak', ''],
+            ['FST101', 'Kalkulus I', 3, 1, 'A', 'Wajib', 'Fakultas', 'Dr. Ir. Hendra Gunawan, M.Si', '', 2, 40, 'Tidak', ''],
+            ['TIF101', 'Algoritma dan Pemrograman', 3, 1, 'A', 'Wajib', 'Teknik Informatika', 'Budi Santoso, M.Kom', 'Siti Aminah, M.Kom', 2, 35, 'Ya', 'Komputer'],
+            ['TIF102', 'Kecerdasan Buatan', 3, 5, 'A', 'Pilihan', 'Teknik Informatika', 'Budi Santoso, M.Kom', '', 1, 30, 'Tidak', ''],
+            ['EEL101', 'Dasar Rangkaian Listrik', 3, 1, 'A', 'Wajib', 'Teknik Elektro', 'Ir. Dedi Supriyadi, M.T', '', 2, 35, 'Ya', 'Elektro'],
         ], null, 'A2');
 
         // Style header row
@@ -137,10 +144,10 @@ class MataKuliahImportService
                 'vertical' => Alignment::VERTICAL_CENTER,
             ],
         ];
-        $sheet->getStyle('A1:L1')->applyFromArray($headerStyle);
+        $sheet->getStyle('A1:M1')->applyFromArray($headerStyle);
         $sheet->getRowDimension(1)->setRowHeight(24);
 
-        foreach (range('A', 'L') as $col) {
+        foreach (range('A', 'M') as $col) {
             $sheet->getColumnDimension($col)->setAutoSize(true);
         }
 
@@ -527,14 +534,25 @@ class MataKuliahImportService
             }
         }
 
-        // Cache nama dosen yang sudah ada di database untuk deteksi dosen baru
-        $existingDosenNames = Dosen::pluck('nama')
-            ->map(fn ($n) => strtolower(trim($n)))
-            ->toArray();
+        // Cache data dosen aktif (berdasarkan Kode Dosen / inisial & Nama) sebagai acuan import
+        $activeDosens = Dosen::where('is_active', true)->get();
+        $dosenByCode = [];
+        $dosenByName = [];
+        foreach ($activeDosens as $d) {
+            $rawInisial = strtoupper(trim((string) $d->getRawOriginal('inisial')));
+            if ($rawInisial !== '') {
+                $dosenByCode[$rawInisial] = $d->nama;
+            }
+            $computedInisial = strtoupper(trim((string) $d->inisial));
+            if ($computedInisial !== '' && ! isset($dosenByCode[$computedInisial])) {
+                $dosenByCode[$computedInisial] = $d->nama;
+            }
+            $dosenByName[strtolower(trim($d->nama))] = $d->nama;
+        }
 
         // Cache mata kuliah yang sudah ada di database (untuk deteksi kode beda tapi nama sama)
-        $existingMks = MataKuliah::all()->keyBy('kode');
         $existingDetails = MataKuliahDetail::all()->keyBy('kode_mk');
+        $existingMks = $existingDetails;
 
         // Hitung jumlah kemunculan kode_mk
         $kodeMkCounts = [];
@@ -626,12 +644,32 @@ class MataKuliahImportService
                 }
             }
 
-            // Terjemahkan kode inisial dosen pengampu ke nama lengkap dosen jika ada di tabel referensi
-            if (! empty($data['dosen_ketua']) && isset($lecturerMap[$data['dosen_ketua']])) {
-                $data['dosen_ketua'] = $lecturerMap[$data['dosen_ketua']];
+            // Terjemahkan kode dosen (singkatan/inisial) dari Data Dosen ke nama lengkap otomatis
+            if (! empty($data['dosen_ketua'])) {
+                $rawKetua = trim((string) $data['dosen_ketua']);
+                $upperKetua = strtoupper($rawKetua);
+                $lowerKetua = strtolower($rawKetua);
+                if (isset($dosenByCode[$upperKetua])) {
+                    $data['dosen_ketua'] = $dosenByCode[$upperKetua];
+                } elseif (isset($dosenByName[$lowerKetua])) {
+                    $data['dosen_ketua'] = $dosenByName[$lowerKetua];
+                } elseif (isset($lecturerMap[$rawKetua])) {
+                    $mapped = $lecturerMap[$rawKetua];
+                    $data['dosen_ketua'] = $dosenByCode[strtoupper($mapped)] ?? $dosenByName[strtolower($mapped)] ?? $mapped;
+                }
             }
-            if (! empty($data['dosen_anggota']) && isset($lecturerMap[$data['dosen_anggota']])) {
-                $data['dosen_anggota'] = $lecturerMap[$data['dosen_anggota']];
+            if (! empty($data['dosen_anggota'])) {
+                $rawAnggota = trim((string) $data['dosen_anggota']);
+                $upperAnggota = strtoupper($rawAnggota);
+                $lowerAnggota = strtolower($rawAnggota);
+                if (isset($dosenByCode[$upperAnggota])) {
+                    $data['dosen_anggota'] = $dosenByCode[$upperAnggota];
+                } elseif (isset($dosenByName[$lowerAnggota])) {
+                    $data['dosen_anggota'] = $dosenByName[$lowerAnggota];
+                } elseif (isset($lecturerMap[$rawAnggota])) {
+                    $mapped = $lecturerMap[$rawAnggota];
+                    $data['dosen_anggota'] = $dosenByCode[strtoupper($mapped)] ?? $dosenByName[strtolower($mapped)] ?? $mapped;
+                }
             }
 
             // Jika kode_mk kosong tapi nama_mk ada, buat kode otomatis
@@ -640,12 +678,20 @@ class MataKuliahImportService
             }
 
             $baseKode = preg_replace('/-[A-Za-z0-9]+$/', '', $data['kode_mk']);
-            $kelasAsli = null;
-            if (isset($data['kelas']) && $data['kelas'] !== null && trim((string) $data['kelas']) !== '') {
-                $kelasAsli = strtoupper(trim((string) $data['kelas']));
-                $fullKodeMk = $baseKode.'-'.$kelasAsli;
+            $rawKelasStr = isset($data['kelas']) && $data['kelas'] !== null ? strtoupper(trim((string) $data['kelas'])) : '';
+            $jumlahKelasRow = max(1, min(10, (int) ($data['jumlah_kelas'] ?? 1)));
+            $isMultiRowSameKode = ! empty($data['kode_mk']) && (($kodeMkCounts[$data['kode_mk']] ?? 0) > 1);
+
+            // Tentukan daftar kelas yang akan dipecah menjadi baris MK terpisah
+            if ($rawKelasStr !== '' && str_contains($rawKelasStr, ',')) {
+                $classTargets = array_values(array_filter(array_map('trim', explode(',', $rawKelasStr))));
+            } elseif ($rawKelasStr !== '') {
+                $classTargets = [$rawKelasStr];
+            } elseif (! $isMultiRowSameKode && $jumlahKelasRow > 1) {
+                // Jika 1 baris Excel punya jumlah_kelas > 1 (misal 3) dan kelas kosong, otomatis pecah jadi A, B, C
+                $classTargets = array_slice(range('A', 'Z'), 0, $jumlahKelasRow);
             } else {
-                $fullKodeMk = $data['kode_mk'];
+                $classTargets = [null];
             }
 
             $kategori = $this->classifyKategori($baseKode, $data['tipe'] ?? 'Wajib', $data['nama_mk'] ?? '', $data['prodi'] ?? '');
@@ -655,77 +701,82 @@ class MataKuliahImportService
                 $prodis[] = $data['prodi'];
             }
 
-            // Evaluasi status dan anomali
-            $status = 'dikenali';
-            $catatan = [];
+            foreach ($classTargets as $kelasAsli) {
+                $fullKodeMk = $kelasAsli !== null ? $baseKode.'-'.$kelasAsli : $data['kode_mk'];
 
-            // 1. Cek Duplikat
-            if (isset($seenInFile[$fullKodeMk])) {
-                $status = 'duplikat';
-                $catatan[] = "Duplikat di baris {$seenInFile[$fullKodeMk]} pada file ini.";
-            } elseif ($existingDetails->has($fullKodeMk)) {
-                $catatan[] = 'Data penawaran kelas ini sudah ada di database (akan diperbarui).';
-            }
-            $seenInFile[$fullKodeMk] = $line;
+                // Evaluasi status dan anomali
+                $status = 'dikenali';
+                $catatan = [];
 
-            // 2. Cek Nama Sama Tapi Kode Berbeda
-            $normNamaKey = strtolower(trim($data['nama_mk']));
-            if (isset($nameToCodeMap[$normNamaKey]) && $nameToCodeMap[$normNamaKey] !== $baseKode) {
-                $status = ($status === 'duplikat') ? 'duplikat' : 'perlu_verifikasi';
-                $catatan[] = "Nama MK sama dengan kode berbeda: {$baseKode} vs {$nameToCodeMap[$normNamaKey]}.";
-            } else {
-                $nameToCodeMap[$normNamaKey] = $baseKode;
-            }
+                // 1. Cek Duplikat
+                if (isset($seenInFile[$fullKodeMk])) {
+                    $status = 'duplikat';
+                    $catatan[] = "Duplikat di baris {$seenInFile[$fullKodeMk]} pada file ini.";
+                } elseif ($existingDetails->has($fullKodeMk)) {
+                    $catatan[] = 'Data penawaran kelas ini sudah ada di database (akan diperbarui).';
+                }
+                $seenInFile[$fullKodeMk] = $line;
 
-            // 3. Cek Dosen Terdaftar
-            if (! empty($data['dosen_ketua']) && ! in_array(strtolower(trim($data['dosen_ketua'])), $existingDosenNames, true)) {
-                $catatan[] = "Dosen ketua '{$data['dosen_ketua']}' belum terdaftar (akan otomatis dibuatkan).";
-                $counts['dosen_baru']++;
-            }
-            if (! empty($data['dosen_anggota']) && ! in_array(strtolower(trim($data['dosen_anggota'])), $existingDosenNames, true)) {
-                $catatan[] = "Dosen anggota '{$data['dosen_anggota']}' belum terdaftar (akan otomatis dibuatkan).";
-            }
+                // 2. Cek Nama Sama Tapi Kode Berbeda
+                $normNamaKey = strtolower(trim($data['nama_mk']));
+                if (isset($nameToCodeMap[$normNamaKey]) && $nameToCodeMap[$normNamaKey] !== $baseKode) {
+                    $status = ($status === 'duplikat') ? 'duplikat' : 'perlu_verifikasi';
+                    $catatan[] = "Nama MK sama dengan kode berbeda: {$baseKode} vs {$nameToCodeMap[$normNamaKey]}.";
+                } else {
+                    $nameToCodeMap[$normNamaKey] = $baseKode;
+                }
 
-            // 4. Cek Semester & Prodi
-            if (empty($data['semester']) || (int) $data['semester'] < 1 || (int) $data['semester'] > 8) {
-                $status = 'perlu_verifikasi';
-                $catatan[] = 'Semester tidak valid atau tidak terdeteksi.';
-            }
-            if (empty($data['prodi'])) {
-                $status = 'perlu_verifikasi';
-                $catatan[] = 'Program studi tidak terdeteksi.';
-            }
+                // 3. Cek Dosen Terdaftar di Data Dosen
+                if (! empty($data['dosen_ketua']) && ! isset($dosenByName[strtolower(trim($data['dosen_ketua']))])) {
+                    $catatan[] = "Dosen ketua '{$data['dosen_ketua']}' tidak ditemukan di Data Dosen (tambahkan dulu di menu Data Dosen).";
+                    $counts['dosen_baru']++;
+                }
+                if (! empty($data['dosen_anggota']) && ! isset($dosenByName[strtolower(trim($data['dosen_anggota']))])) {
+                    $catatan[] = "Dosen anggota '{$data['dosen_anggota']}' tidak ditemukan di Data Dosen (tambahkan dulu di menu Data Dosen).";
+                }
 
-            $counts['total']++;
-            if ($status === 'dikenali') {
-                $counts['dikenali']++;
-            } elseif ($status === 'duplikat') {
-                $counts['duplikat']++;
-            } else {
-                $counts['perlu_verifikasi']++;
-            }
+                // 4. Cek Semester & Prodi
+                if (empty($data['semester']) || (int) $data['semester'] < 1 || (int) $data['semester'] > 8) {
+                    $status = 'perlu_verifikasi';
+                    $catatan[] = 'Semester tidak valid atau tidak terdeteksi.';
+                }
+                if (empty($data['prodi'])) {
+                    $status = 'perlu_verifikasi';
+                    $catatan[] = 'Program studi tidak terdeteksi.';
+                }
 
-            $items[] = [
-                'row_index' => $line,
-                'kode_mk' => $fullKodeMk,
-                'kode_induk' => $baseKode,
-                'nama_mk' => $data['nama_mk'],
-                'sks' => (int) $data['sks'],
-                'semester' => (int) $data['semester'],
-                'kelas' => $kelasAsli,
-                'tipe' => $data['tipe'],
-                'kategori' => $kategori,
-                'prodi' => $data['prodi'],
-                'pemilik' => $pemilik,
-                'dosen_ketua' => $data['dosen_ketua'] ?? null,
-                'dosen_anggota' => $data['dosen_anggota'] ?? null,
-                'jumlah_kelas' => 1,
-                'kapasitas_per_kelas' => $data['kapasitas_per_kelas'] ?? 40,
-                'butuh_lab' => (bool) ($data['butuh_lab'] ?? false),
-                'tanpa_ruangan' => (bool) ($data['tanpa_ruangan'] ?? false),
-                'status' => $status,
-                'catatan' => $catatan,
-            ];
+                $counts['total']++;
+                if ($status === 'dikenali') {
+                    $counts['dikenali']++;
+                } elseif ($status === 'duplikat') {
+                    $counts['duplikat']++;
+                } else {
+                    $counts['perlu_verifikasi']++;
+                }
+
+                $items[] = [
+                    'row_index' => $line,
+                    'kode_mk' => $fullKodeMk,
+                    'kode_induk' => $baseKode,
+                    'nama_mk' => $data['nama_mk'],
+                    'sks' => (int) $data['sks'],
+                    'semester' => (int) $data['semester'],
+                    'kelas' => $kelasAsli,
+                    'tipe' => $data['tipe'],
+                    'kategori' => $kategori,
+                    'prodi' => $data['prodi'],
+                    'pemilik' => $pemilik,
+                    'dosen_ketua' => $data['dosen_ketua'] ?? null,
+                    'dosen_anggota' => $data['dosen_anggota'] ?? null,
+                    'jumlah_kelas' => 1,
+                    'kapasitas_per_kelas' => $data['kapasitas_per_kelas'] ?? 40,
+                    'butuh_lab' => (bool) ($data['butuh_lab'] ?? false),
+                    'jenis_praktikum' => ! empty($data['butuh_lab']) ? ($data['jenis_praktikum'] ?? null) : null,
+                    'tanpa_ruangan' => (bool) ($data['tanpa_ruangan'] ?? false),
+                    'status' => $status,
+                    'catatan' => $catatan,
+                ];
+            }
         }
 
         return [
@@ -847,6 +898,7 @@ class MataKuliahImportService
                 $fullKode = $baseKode.'-'.$kelas;
             }
 
+<<<<<<< HEAD
             if ($forceProdi) {
                 $existingDetail = MataKuliahDetail::where('kode_mk', $fullKode)->first();
                 if ($existingDetail) {
@@ -884,6 +936,9 @@ class MataKuliahImportService
             }
 
             // 2. Resolve Dosen Pengampu
+=======
+            // Resolve Dosen Pengampu
+>>>>>>> f6f968c (Update project)
             $dosenKetuaId = $this->resolveDosen($item['dosen_ketua'] ?? null, $prodi);
             $dosenAnggotaId = $this->resolveDosen($item['dosen_anggota'] ?? null, $prodi);
 
@@ -892,7 +947,6 @@ class MataKuliahImportService
             }
 
             $payload = [
-                'master_mk_id' => $masterMk->id,
                 'nama_mk' => $namaMk,
                 'sks' => $sks,
                 'semester' => $semester,
@@ -905,6 +959,7 @@ class MataKuliahImportService
                 'jumlah_kelas' => 1,
                 'kapasitas_per_kelas' => isset($item['kapasitas_per_kelas']) ? max(10, min(200, (int) $item['kapasitas_per_kelas'])) : 40,
                 'butuh_lab' => (bool) ($item['butuh_lab'] ?? false),
+                'jenis_praktikum' => ! empty($item['butuh_lab']) ? (trim((string) ($item['jenis_praktikum'] ?? '')) ?: null) : null,
                 'tanpa_ruangan' => (bool) ($item['tanpa_ruangan'] ?? false),
                 'status_verifikasi' => $item['status'] ?? 'dikenali',
                 'status_tawar' => true,
@@ -996,12 +1051,14 @@ class MataKuliahImportService
             $data['semester'] = 1;
         }
 
-        // Normalisasi Tipe
+        // Normalisasi Tipe (Wajib vs Pilihan — JANGAN samakan 'Praktikum'/'Practicum' dengan 'Pilihan'!)
         if (! empty($data['tipe'])) {
             $tipeRaw = strtolower(trim((string) $data['tipe']));
-            if (str_starts_with($tipeRaw, 'p') || str_contains($tipeRaw, 'pilih')) {
+            if (preg_match('/(praktikum|practicum|teori|theory|lab|laboratorium)/i', $tipeRaw)) {
+                $data['tipe'] = $defaultTipe;
+            } elseif ($tipeRaw === 'p' || str_contains($tipeRaw, 'pilih') || str_contains($tipeRaw, 'elective') || str_contains($tipeRaw, 'opsional')) {
                 $data['tipe'] = 'Pilihan';
-            } elseif (str_starts_with($tipeRaw, 'w') || str_contains($tipeRaw, 'wajib')) {
+            } elseif ($tipeRaw === 'w' || str_contains($tipeRaw, 'wajib')) {
                 $data['tipe'] = 'Wajib';
             } else {
                 $data['tipe'] = $defaultTipe;
@@ -1010,13 +1067,18 @@ class MataKuliahImportService
             $data['tipe'] = $defaultTipe;
         }
 
+        // Jika nama MK secara eksplisit mencantumkan kata "Pilihan" (misal: "Pengolahan Citra (Pilihan)"), set tipe = Pilihan
+        if (preg_match('/\bpilihan\b/i', $rawNama)) {
+            $data['tipe'] = 'Pilihan';
+        }
+
         // Normalisasi Prodi
         if (empty($data['prodi'])) {
             $data['prodi'] = $defaultProdi;
         }
 
-        // Normalisasi Jumlah Kelas (mengutamakan total kemunculan baris kode_mk pada sheet jika ada kelas paralel)
-        if (! empty($data['kode_mk']) && isset($kodeMkCounts[$data['kode_mk']])) {
+        // Normalisasi Jumlah Kelas (jika kode_mk muncul di beberapa baris, gunakan jumlah barisnya; jika 1 baris, hormati angka di kolom jumlah_kelas)
+        if (! empty($data['kode_mk']) && ($kodeMkCounts[$data['kode_mk']] ?? 0) > 1) {
             $data['jumlah_kelas'] = max(1, min(10, $kodeMkCounts[$data['kode_mk']]));
         } elseif (isset($data['jumlah_kelas']) && $data['jumlah_kelas'] !== null && trim((string) $data['jumlah_kelas']) !== '') {
             $jkDigits = preg_replace('/[^0-9]/', '', (string) $data['jumlah_kelas']);
@@ -1033,14 +1095,35 @@ class MataKuliahImportService
             $data['kapasitas_per_kelas'] = 40;
         }
 
-        // Deteksi Kebutuhan Laboratorium secara cerdas dari kolom tipe/jenis atau nama mata kuliah
+        // Deteksi Kebutuhan Laboratorium & Jenis Praktikum secara cerdas
         $rawTipeOrJenis = (string) ($row[$headerMap['tipe'] ?? -1] ?? ($data['tipe'] ?? ''));
+<<<<<<< HEAD
         $isKerjaPraktek = (bool) preg_match('/kerja\s*prakt[ie]k|\b(kp|pkl)\b/i', $rawNama);
         $isPraktikum = (bool) (preg_match('/(praktikum|lab|laboratorium)/i', $rawTipeOrJenis) || (! $isKerjaPraktek && preg_match('/\b(praktikum|praktek)\b/i', $rawNama)));
         $data['butuh_lab'] = $isPraktikum || $this->toBool($data['butuh_lab'] ?? null);
+=======
+        $rawButuhLab = trim((string) ($data['butuh_lab'] ?? ''));
+        $rawJenisPraktikum = trim((string) ($data['jenis_praktikum'] ?? ''));
+        $ignoredPracticumTokens = ['', '-', 'tidak', 'no', 'false', '0', 'teori', 'theory', 'ya', 'yes', 'true', '1', 'praktikum', 'practicum', 'lab', 'laboratorium'];
+>>>>>>> f6f968c (Update project)
 
-        // Deteksi Mata Kuliah Tanpa Ruangan Fisik (Skripsi, KKN, Kerja Praktik, Magang)
-        $isTanpaRuangan = (bool) preg_match('/(skripsi|tugas\s*akhir|kukerta|kkn|kerja\s*praktek|kerja\s*praktik|magang|seminar\s*proposal)/i', $rawNama);
+        if ($rawJenisPraktikum === '' && ! in_array(mb_strtolower($rawButuhLab), $ignoredPracticumTokens, true)) {
+            $rawJenisPraktikum = $rawButuhLab;
+        }
+        $cleanJenisPraktikum = in_array(mb_strtolower($rawJenisPraktikum), $ignoredPracticumTokens, true)
+            ? null
+            : $rawJenisPraktikum;
+
+        $isPraktikum = (bool) (
+            $cleanJenisPraktikum !== null
+            || preg_match('/(praktikum|lab|laboratorium)/i', $rawTipeOrJenis)
+            || preg_match('/praktikum/i', $rawNama)
+        );
+        $data['butuh_lab'] = $isPraktikum || $this->toBool($data['butuh_lab'] ?? null);
+        $data['jenis_praktikum'] = $data['butuh_lab'] ? $cleanJenisPraktikum : null;
+
+        // Deteksi Mata Kuliah Tanpa Ruangan Fisik / Dikecualikan dari Generate Jadwal (Ulang, KP, Skripsi, Kukerta/KKN, PPS / Proyek Pengembangan Sistem, Magang)
+        $isTanpaRuangan = (bool) preg_match('/\b(skripsi|tugas\s*akhir|kukerta|kkn|kuliah\s*kerja\s*nyata|kerja\s*praktek|kerja\s*praktik|kp|pps|proyek\s*pengembangan\s*sistem|projek\s*pengembangan\s*sistem|magang|seminar\s*proposal)\b/i', $rawNama);
         $data['tanpa_ruangan'] = $isTanpaRuangan || $this->toBool($data['tanpa_ruangan'] ?? null);
 
         return $data;
@@ -1093,41 +1176,8 @@ class MataKuliahImportService
             return null;
         }
 
-        $value = trim((string) $value);
-
-        if (ctype_digit($value)) {
-            $dosen = Dosen::find((int) $value);
-            if ($dosen) {
-                return $dosen->id;
-            }
-        }
-
-        $dosen = Dosen::where('nama', $value)->first();
-        if ($dosen) {
-            return $dosen->id;
-        }
-
-        // Pencarian sebagian hanya jika panjang nama minimal 5 karakter agar inisial/kode dosen tidak bertabrakan
-        if (strlen($value) >= 5) {
-            $dosen = Dosen::where('nama', 'like', '%'.$value.'%')->first();
-            if ($dosen) {
-                return $dosen->id;
-            }
-        }
-
-        if ($dosen) {
-            return $dosen->id;
-        }
-
-        $created = Dosen::create([
-            'nama' => $value,
-            'inisial' => Dosen::generateInisialFromName($value),
-            'jabatan' => 'Ketua & Anggota',
-            'prodi' => $prodi,
-            'is_active' => true,
-        ]);
-
-        return $created->id;
+        // Hanya tautkan ke dosen yang sudah terdaftar di Data Dosen (cocokkan Kode Dosen / inisial atau Nama)
+        return Dosen::findByCodeOrName((string) $value)?->id;
     }
 
     protected function toBool($value): bool

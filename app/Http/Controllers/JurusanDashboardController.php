@@ -3,11 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\CatatanEvaluasiJadwal;
-use App\Models\Dosen;
-use App\Models\Jadwal;
-use App\Models\MataKuliahDetail;
-use App\Models\Prodi;
-use App\Models\Rombel;
 use App\Services\JurusanMonitoringService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -34,8 +29,9 @@ class JurusanDashboardController extends Controller
 
         $stats = $this->monitoringService->getJurusanStats($jurusan);
         $prodis = $this->monitoringService->getProdiList($jurusan);
-        $allAliases = $this->monitoringService->getAllProdiAliasesInJurusan($jurusan);
+        $conflicts = $this->monitoringService->detectCrossProdiConflicts($jurusan);
 
+<<<<<<< HEAD
         // Fallback untuk lingkungan pengujian unit terisolasi (jika prodi dibuat tanpa jurusan_id)
         if (empty($allAliases)) {
             $prodisInFaculty = Prodi::where('fakultas_id', $jurusan->fakultas_id)->get();
@@ -97,24 +93,26 @@ class JurusanDashboardController extends Controller
         }
 
         $hariList = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+=======
+        $recentCatatan = CatatanEvaluasiJadwal::with(['prodi', 'jadwal.rombel.mataKuliah', 'pengirim', 'penanggap'])
+            ->where('jurusan_id', $jurusan->id)
+            ->latest()
+            ->limit(5)
+            ->get();
+>>>>>>> f6f968c (Update project)
 
         return view('jurusan.dashboard', compact(
             'jurusan',
             'stats',
             'prodis',
-            'dosens',
-            'mataKuliahs',
-            'rombels',
-            'jadwals',
-            'perHari',
-            'hariList',
             'conflicts',
             'recentCatatan'
         ));
     }
 
     /**
-     * Halaman Monitoring Jadwal Terpadu Jurusan.
+     * Halaman Monitoring Jadwal Terpadu Jurusan:
+     * Menampilkan 2 jadwal hasil generate — (1) Jadwal Prodi di bawah Jurusan & (2) Jadwal Fakultas (MKWU & MKWF).
      */
     public function jadwal(Request $request): View
     {
@@ -125,36 +123,90 @@ class JurusanDashboardController extends Controller
         );
 
         $prodis = $this->monitoringService->getProdiList($jurusan);
-        $allAliases = $this->monitoringService->getAllProdiAliasesInJurusan($jurusan);
 
-        $filters = [
+        $activeTab = $request->query('tab') === 'fakultas'
+            || ($request->filled('kategori') && ! $request->filled('prodi_id'))
+            ? 'fakultas'
+            : 'prodi';
+
+        $prodiFilters = [
             'prodi_id' => $request->query('prodi_id'),
-            'hari' => $request->query('hari'),
-            'semester' => $request->query('semester'),
+            'hari' => $activeTab === 'prodi' ? $request->query('hari') : null,
+            'semester' => $activeTab === 'prodi' ? $request->query('semester') : null,
+            'tipe_mk' => $request->query('tipe_mk'),
             'dosen_id' => $request->query('dosen_id'),
-            'q' => $request->query('q'),
+            'q' => $activeTab === 'prodi' ? $request->query('q') : null,
         ];
 
-        $jadwals = $this->monitoringService->getFilteredJadwals($jurusan, $filters);
-        $perHari = $jadwals->groupBy('hari');
+        $fakultasFilters = [
+            'kategori' => $request->query('kategori'),
+            'hari' => $activeTab === 'fakultas' ? $request->query('hari') : null,
+            'semester' => $activeTab === 'fakultas' ? $request->query('semester') : null,
+            'q' => $activeTab === 'fakultas' ? $request->query('q') : null,
+        ];
 
-        $dosens = empty($allAliases)
-            ? collect()
-            : Dosen::whereIn('prodi', $allAliases)->where('is_active', true)->orderBy('nama')->get();
+        $jadwalsProdi = $this->monitoringService->getFilteredJadwals($jurusan, $prodiFilters);
+        $jadwalsFakultas = $this->monitoringService->getFilteredFakultasJadwals($jurusan, $fakultasFilters);
+
+        $jadwalsProdiPerSemester = $jadwalsProdi
+            ->groupBy(fn ($j) => (int) ($j->rombel->mataKuliah->semester ?? 1))
+            ->sortKeys();
+
+        $jadwalsFakultasPerSemester = $jadwalsFakultas
+            ->groupBy(fn ($j) => (int) ($j->rombel->mataKuliah->semester ?? 1))
+            ->sortKeys();
+
+        $dosens = $this->monitoringService->getDosensInJurusan($jurusan);
 
         $conflicts = $this->monitoringService->detectCrossProdiConflicts($jurusan);
+<<<<<<< HEAD
         $hariList = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+=======
+
+        $baseHari = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'];
+        $hariListProdi = $baseHari;
+        if ($jadwalsProdi->contains(fn ($j) => $j->hari === 'Sabtu')) {
+            $hariListProdi[] = 'Sabtu';
+        }
+        if (! empty($prodiFilters['hari']) && in_array($prodiFilters['hari'], $hariListProdi, true)) {
+            $hariListProdi = [$prodiFilters['hari']];
+        }
+
+        $hariListFakultas = $baseHari;
+        if ($jadwalsFakultas->contains(fn ($j) => $j->hari === 'Sabtu')) {
+            $hariListFakultas[] = 'Sabtu';
+        }
+        if (! empty($fakultasFilters['hari']) && in_array($fakultasFilters['hari'], $hariListFakultas, true)) {
+            $hariListFakultas = [$fakultasFilters['hari']];
+        }
+
+        $defaultTahun = date('Y').'/'.(date('Y') + 1);
+        $fakultasMeta = cache()->get('fakultas_jadwal_meta_'.($jurusan->fakultas_id ?? 1), [
+            'judul' => "{$defaultTahun} Ganjil",
+        ]);
+        $firstProdiId = $prodis->first()?->id;
+        $prodiMeta = $firstProdiId
+            ? cache()->get("prodi_jadwal_meta_{$firstProdiId}", ['judul' => "{$defaultTahun} Ganjil"])
+            : ['judul' => "{$defaultTahun} Ganjil"];
+>>>>>>> f6f968c (Update project)
 
         $listKategori = CatatanEvaluasiJadwal::listKategori();
 
         return view('jurusan.jadwal', compact(
             'jurusan',
             'prodis',
-            'jadwals',
-            'perHari',
-            'hariList',
+            'activeTab',
+            'jadwalsProdi',
+            'jadwalsProdiPerSemester',
+            'jadwalsFakultas',
+            'jadwalsFakultasPerSemester',
+            'hariListProdi',
+            'hariListFakultas',
+            'prodiMeta',
+            'fakultasMeta',
             'dosens',
-            'filters',
+            'prodiFilters',
+            'fakultasFilters',
             'conflicts',
             'listKategori'
         ));
@@ -190,8 +242,16 @@ class JurusanDashboardController extends Controller
 
         $catatanList = $query->latest()->get();
 
-        // Jadwal aktif untuk pilihan dropdown di modal pembuatan catatan
+        // Jadwal aktif Prodi untuk pilihan dropdown di modal pembuatan catatan
         $jadwalOptions = $this->monitoringService->getFilteredJadwals($jurusan);
+        $jadwalProdiMap = [];
+        foreach ($jadwalOptions as $jo) {
+            $mkProdiName = $jo->rombel?->mataKuliah?->prodi;
+            $matched = $prodis->first(fn ($p) => in_array($mkProdiName, $this->monitoringService->getProdiAliases($p), true));
+            if ($matched) {
+                $jadwalProdiMap[$jo->id] = $matched->id;
+            }
+        }
 
         $listKategori = CatatanEvaluasiJadwal::listKategori();
         $listStatus = CatatanEvaluasiJadwal::listStatus();
@@ -201,6 +261,7 @@ class JurusanDashboardController extends Controller
             'prodis',
             'catatanList',
             'jadwalOptions',
+            'jadwalProdiMap',
             'listKategori',
             'listStatus'
         ));
@@ -225,44 +286,5 @@ class JurusanDashboardController extends Controller
         $this->monitoringService->storeCatatan($jurusan, $user, $validated);
 
         return redirect()->back()->with('flash_success', 'Catatan evaluasi berhasil dikirim ke Admin Program Studi.');
-    }
-
-    /**
-     * Halaman Laporan & Rekapitulasi Jurusan.
-     */
-    public function laporan(Request $request): View
-    {
-        $user = Auth::user();
-        $jurusan = $this->monitoringService->resolveJurusan(
-            $user,
-            $request->filled('jurusan_id') ? (int) $request->jurusan_id : null
-        );
-
-        $stats = $this->monitoringService->getJurusanStats($jurusan);
-        $prodis = $this->monitoringService->getProdiList($jurusan);
-        $allAliases = $this->monitoringService->getAllProdiAliasesInJurusan($jurusan);
-
-        $jadwals = $this->monitoringService->getFilteredJadwals($jurusan);
-        $conflicts = $this->monitoringService->detectCrossProdiConflicts($jurusan);
-
-        $dosens = empty($allAliases)
-            ? collect()
-            : Dosen::whereIn('prodi', $allAliases)->where('is_active', true)->orderBy('nama')->get();
-
-        $catatanSelesai = CatatanEvaluasiJadwal::where('jurusan_id', $jurusan->id)
-            ->where('status', CatatanEvaluasiJadwal::STATUS_SELESAI)
-            ->count();
-        $catatanTotal = CatatanEvaluasiJadwal::where('jurusan_id', $jurusan->id)->count();
-
-        return view('jurusan.laporan', compact(
-            'jurusan',
-            'stats',
-            'prodis',
-            'jadwals',
-            'conflicts',
-            'dosens',
-            'catatanSelesai',
-            'catatanTotal'
-        ));
     }
 }

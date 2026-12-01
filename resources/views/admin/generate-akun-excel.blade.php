@@ -84,7 +84,7 @@
                     <a href="{{ route('manajemen-akun.riwayat-generate') }}" style="display: inline-flex; align-items: center; gap: 7px; border: 1px solid #bae6fd; background: #f8fafc; color: #0860be; padding: 9px 14px; border-radius: 8px; font-weight: 600; font-size: 0.86rem; text-decoration: none;">
                         <span>Riwayat Generate Akun</span>
                     </a>
-                    <a href="{{ route('manajemen-akun.daftar') }}" class="btn-primary" style="display: inline-flex; align-items: center; gap: 7px; border: none; background: #0860be; color: #ffffff; padding: 9px 16px; border-radius: 8px; font-weight: 600; font-size: 0.86rem; text-decoration: none;">
+                    <a href="{{ route('manajemen-akun') }}" class="btn-primary" style="display: inline-flex; align-items: center; gap: 7px; border: none; background: #0860be; color: #ffffff; padding: 9px 16px; border-radius: 8px; font-weight: 600; font-size: 0.86rem; text-decoration: none;">
                         <span>&larr; Kembali ke Manajemen Akun</span>
                     </a>
                 </div>

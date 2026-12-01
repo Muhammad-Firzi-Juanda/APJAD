@@ -46,18 +46,10 @@
                     </p>
                 </div>
                 <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-                    <a href="{{ route('fakultas.courses.template', ['category' => 'UNV']) }}" style="display:inline-flex; align-items:center; gap:6px; background:#fff; color:#0369a1; border:1px solid #bae6fd; padding:9px 14px; border-radius:6px; font-weight:600; text-decoration:none; font-size:13px;" download>
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                        <span>Unduh Template</span>
-                    </a>
-                    <button type="button" onclick="openModal('modalImportMk')" style="display:inline-flex; align-items:center; gap:6px; background:#16a34a; color:#fff; border:none; padding:9px 14px; border-radius:6px; font-weight:600; cursor:pointer; font-size:13px; box-shadow:0 2px 6px rgba(22,163,74,0.25);">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
-                        <span>Import Excel</span>
+                    <button type="button" onclick="openModal('modalImportTimDosen')" style="display:inline-flex; align-items:center; gap:6px; background:#0f766e; color:#fff; border:none; padding:9px 14px; border-radius:6px; font-weight:600; cursor:pointer; font-size:13px; box-shadow:0 2px 6px rgba(15,118,110,0.25);">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                        <span>Import Tim Dosen</span>
                     </button>
-                    <a href="{{ route('fakultas.penjadwalan') }}" style="display:inline-flex; align-items:center; gap:6px; background:#7c3aed; color:#fff; text-decoration:none; padding:9px 14px; border-radius:6px; font-weight:600; font-size:13px; box-shadow:0 2px 6px rgba(124,58,237,0.25);">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-                        <span>Generate Jadwal</span>
-                    </a>
                     <button type="button" onclick="openModal('modalAddCourse')" style="display:inline-flex; align-items:center; gap:6px; background:#2563eb; color:#fff; padding:9px 16px; border-radius:6px; border:none; font-weight:600; cursor:pointer; font-size:13px; box-shadow:0 2px 6px rgba(37,99,235,0.25);">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                         <span>Tambah MKWU</span>
@@ -70,6 +62,13 @@
                 <form action="{{ route('fakultas.mkwu') }}" method="GET" style="display:flex; flex-wrap:wrap; gap:12px; align-items:center;">
                     <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari kode atau nama..." style="padding:8px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:13px; min-width:220px;">
                     
+                    <select name="prodi_id" style="padding:8px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:13px;">
+                        <option value="">Semua Program Studi</option>
+                        @foreach($prodis as $p)
+                            <option value="{{ $p->id }}" {{ (string) request('prodi_id') === (string) $p->id ? 'selected' : '' }}>{{ $p->nama }}</option>
+                        @endforeach
+                    </select>
+
                     <select name="semester" style="padding:8px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:13px;">
                         <option value="">Semua Semester</option>
                         @for($s = 1; $s <= 8; $s++)
@@ -100,10 +99,16 @@
                     <span id="selectedCountBadge" style="background:#2563eb; color:#fff; border-radius:12px; padding:2px 8px; font-size:11px;">0</span>
                     <span>data MKWU dipilih</span>
                 </div>
-                <button type="button" onclick="submitBulkDelete()" style="background:#ef4444; color:#fff; border:none; padding:7px 14px; border-radius:6px; font-size:12px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-                    <span>Hapus Terpilih</span>
-                </button>
+                <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                    <button type="button" onclick="openMergeModal()" style="background:#4f46e5; color:#fff; border:none; padding:7px 14px; border-radius:6px; font-size:12px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                        <span>Gabung Kelas Lintas Prodi</span>
+                    </button>
+                    <button type="button" onclick="submitBulkDelete()" style="background:#ef4444; color:#fff; border:none; padding:7px 14px; border-radius:6px; font-size:12px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                        <span>Hapus Terpilih</span>
+                    </button>
+                </div>
             </div>
 
             {{-- Form Tersembunyi Bulk Delete --}}
@@ -124,8 +129,9 @@
                                 </th>
                                 <th style="padding:12px 16px;">Kode</th>
                                 <th style="padding:12px 16px;">Nama Mata Kuliah</th>
-                                <th style="padding:12px 16px;">SKS</th>
-                                <th style="padding:12px 16px;">Semester</th>
+                                <th style="padding:12px 16px;">SKS / Sem</th>
+                                <th style="padding:12px 16px;">Kelas &amp; Kapasitas</th>
+                                <th style="padding:12px 16px;">Tim Dosen</th>
                                 <th style="padding:12px 16px;">Jenis</th>
                                 <th style="padding:12px 16px;">Status</th>
                                 <th style="padding:12px 16px; text-align:right;">Aksi</th>
@@ -133,17 +139,81 @@
                         </thead>
                         <tbody>
                             @forelse($courses as $c)
+                                @php
+                                    $detail = $courseDetails[$c->id] ?? $c;
+                                    $jumlahKelasVal = max(1, (int) ($detail->jumlah_kelas ?? 1));
+                                    $kelasVal = ! empty($detail?->kelas)
+                                        ? $detail->kelas
+                                        : implode(', ', array_slice(range('A', 'Z'), 0, $jumlahKelasVal));
+                                    $kapasitasVal = $detail->kapasitas_per_kelas ?? 40;
+                                    $prodiQuotasVal = $c->getNormalizedProdiQuotas();
+                                    $prodiSummaryVal = $c->prodi_quota_summary;
+                                    $rowAnggotaNames = collect([
+                                        $detail?->dosenAnggota?->nama,
+                                        $detail?->dosenAnggota2?->nama,
+                                        $detail?->dosenAnggota3?->nama,
+                                    ])->filter()->values()->implode('|');
+                                @endphp
                                 <tr style="border-bottom:1px solid #f1f5f9;">
                                     <td style="padding:12px 14px; text-align:center;">
-                                        <input type="checkbox" class="course-checkbox" value="{{ $c->id }}" onchange="updateBatchActionBar()" style="cursor:pointer; width:16px; height:16px;">
+                                        <input type="checkbox" class="course-checkbox" value="{{ $c->id }}"
+                                            data-code="{{ preg_replace('/-[A-Z]$/', '', $c->code) }}"
+                                            data-name="{{ $c->name }}"
+                                            data-sks="{{ $c->sks }}"
+                                            data-kelas="{{ $kelasVal }}"
+                                            data-kapasitas="{{ $kapasitasVal }}"
+                                            data-dosen-ketua-id="{{ $detail->dosen_ketua_id ?? '' }}"
+                                            data-dosen-ketua-nama="{{ $detail->dosenKetua->nama ?? 'Belum diatur' }}"
+                                            data-dosen-anggota-names="{{ $rowAnggotaNames }}"
+                                            data-prodi-quotas="{{ json_encode($prodiQuotasVal) }}"
+                                            onchange="updateBatchActionBar()" style="cursor:pointer; width:16px; height:16px;">
                                     </td>
-                                    <td style="padding:12px 16px; font-weight:700; color:#1e293b;">{{ $c->code }}</td>
-                                    <td style="padding:12px 16px;">{{ $c->name }}</td>
-                                    <td style="padding:12px 16px;">{{ $c->sks }}</td>
-                                    <td style="padding:12px 16px;">Semester {{ $c->semester }}</td>
+                                    <td style="padding:12px 16px; font-weight:700; color:#1e293b;">{{ preg_replace('/-[A-Z]$/', '', $c->code) }}</td>
+                                    <td style="padding:12px 16px; font-weight:600; color:#0f172a;">
+                                        {{ $c->name }}
+                                        @if(count($prodiQuotasVal) > 1)
+                                            <div style="margin-top:4px; display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+                                                <span style="background:#eef2ff; color:#4f46e5; border:1px solid #c7d2fe; padding:1px 7px; border-radius:10px; font-size:10.5px; font-weight:700;">Gabungan {{ count($prodiQuotasVal) }} Prodi</span>
+                                                <span style="font-size:11px; color:#475569; font-weight:500;">{{ $prodiSummaryVal }}</span>
+                                            </div>
+                                        @elseif(count($prodiQuotasVal) === 1)
+                                            <div style="margin-top:4px; display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+                                                <span style="background:#f0f9ff; color:#0369a1; border:1px solid #bae6fd; padding:1px 7px; border-radius:10px; font-size:10.5px; font-weight:700;">{{ $prodiQuotasVal[0]['prodi_nama'] }}</span>
+                                            </div>
+                                        @endif
+                                    </td>
+                                    <td style="padding:12px 16px; white-space:nowrap;">
+                                        <span style="font-weight:700; color:#0f172a;">{{ $c->sks }} SKS</span>
+                                        <span style="color:#64748b; font-size:12px; display:block;">Semester {{ $c->semester }}</span>
+                                    </td>
+                                    <td style="padding:12px 16px; white-space:nowrap;">
+                                        <span style="display:inline-block; padding:2px 8px; border-radius:4px; font-size:11px; font-weight:700; background:#eff6ff; color:#1d4ed8;">Kelas {{ $kelasVal }}</span>
+                                        <span style="color:#64748b; font-size:11.5px; display:block; margin-top:2px;">{{ $kapasitasVal }} kursi</span>
+                                    </td>
+                                    <td style="padding:12px 16px; font-size:12px; color:#334155;">
+                                        @if($detail && $detail->dosenKetua)
+                                            <div style="font-weight:600; color:#0f172a;">Ketua: {{ $detail->dosenKetua->nama }}</div>
+                                            @php
+                                                $anggotaNames = collect([
+                                                    $detail->dosenAnggota?->nama,
+                                                    $detail->dosenAnggota2?->nama,
+                                                    $detail->dosenAnggota3?->nama,
+                                                ])->filter()->values();
+                                            @endphp
+                                            @if($anggotaNames->isNotEmpty())
+                                                <div style="color:#64748b; font-size:11.5px; margin-top:2px;">Anggota: {{ $anggotaNames->implode(', ') }}</div>
+                                            @endif
+                                        @else
+                                            <span style="color:#94a3b8; font-style:italic;">Belum diatur</span>
+                                        @endif
+                                    </td>
                                     <td style="padding:12px 16px;">
                                         <span style="display:inline-block; padding:2px 8px; border-radius:4px; font-size:11px; font-weight:600; background:{{ $c->type === 'THEORY' ? '#e0e7ff; color:#3730a3' : '#fef3c7; color:#92400e' }};">
-                                            {{ $c->type === 'THEORY' ? 'Teori' : 'Praktikum' }}
+                                            @if($c->type === 'THEORY')
+                                                Teori
+                                            @else
+                                                Praktikum{{ !empty($c->jenis_praktikum) ? ' (' . $c->jenis_praktikum . ')' : '' }}
+                                            @endif
                                         </span>
                                     </td>
                                     <td style="padding:12px 16px;">
@@ -167,7 +237,15 @@
                                                 data-sks="{{ $c->sks }}"
                                                 data-semester="{{ $c->semester }}"
                                                 data-type="{{ $c->type }}"
+                                                data-jenis-praktikum="{{ $c->jenis_praktikum ?? '' }}"
                                                 data-status="{{ $c->status }}"
+                                                data-kelas="{{ $kelasVal }}"
+                                                data-kapasitas="{{ $kapasitasVal }}"
+                                                data-prodi-quotas="{{ json_encode($prodiQuotasVal) }}"
+                                                data-dosen-ketua="{{ $detail->dosen_ketua_id ?? '' }}"
+                                                data-dosen-anggota1="{{ $detail->dosen_anggota_id ?? '' }}"
+                                                data-dosen-anggota2="{{ $detail->dosen_anggota_2_id ?? '' }}"
+                                                data-dosen-anggota3="{{ $detail->dosen_anggota_3_id ?? '' }}"
                                                 onclick="openEditModalFromBtn(this)">
                                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="16" height="16">
                                                     <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
@@ -189,7 +267,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="8" style="padding:24px; text-align:center; color:#94a3b8;">
+                                    <td colspan="9" style="padding:24px; text-align:center; color:#94a3b8;">
                                         Tidak ada data MKWU yang sesuai.
                                     </td>
                                 </tr>
@@ -213,7 +291,7 @@
 
 {{-- MODAL TAMBAH MKWU --}}
 <div id="modalAddCourse" class="modal-backdrop">
-    <div class="modal-window">
+    <div class="modal-window" style="max-width: 640px;">
         <div class="modal-header-blue">
             <h3>Tambah MKWU Baru</h3>
         </div>
@@ -237,7 +315,7 @@
                 </div>
 
                 <div class="modal-form-row">
-                    <label>SKS & Semester <span style="color:#ef4444;">*</span></label>
+                    <label>SKS &amp; Semester <span style="color:#ef4444;">*</span></label>
                     <div class="modal-input-container" style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
                         <div>
                             <input type="number" name="sks" min="1" max="6" value="2" required placeholder="SKS">
@@ -251,12 +329,103 @@
                 </div>
 
                 <div class="modal-form-row">
+                    <label>Kelas &amp; Kapasitas</label>
+                    <div class="modal-input-container" style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                        <div>
+                            <input type="text" name="kelas" value="A" placeholder="Contoh: A atau A, B" style="text-transform:uppercase;">
+                            <span style="font-size:11px; color:#64748b;">Kelas Paralel (mis: A, B)</span>
+                        </div>
+                        <div>
+                            <input type="number" id="add_kapasitas" name="kapasitas_per_kelas" min="1" max="500" value="40" placeholder="40" oninput="updateProdiQuotaSummary('add', false)">
+                            <span style="font-size:11px; color:#64748b;">Kapasitas Kursi / Kelas</span>
+                        </div>
+                    </div>
+                </div>
+
+                @include('fakultas.courses.partials.prodi-quota-fields', ['prefix' => 'add'])
+
+                <div class="modal-form-row">
                     <label>Jenis Perkuliahan <span style="color:#ef4444;">*</span></label>
                     <div class="modal-input-container">
-                        <select name="type" required>
+                        <select name="type" id="add_type" required onchange="toggleJenisPraktikumField('add')">
                             <option value="THEORY">THEORY (Teori)</option>
                             <option value="PRACTICUM">PRACTICUM (Praktikum)</option>
                         </select>
+                    </div>
+                </div>
+
+                <div class="modal-form-row" id="add_jenis_praktikum_row" style="display:none;">
+                    <label>Jenis Praktikum</label>
+                    <div class="modal-input-container">
+                        <input type="text" name="jenis_praktikum" id="add_jenis_praktikum" placeholder="Contoh: Komputer, Elektro, BLK (opsional)">
+                    </div>
+                </div>
+
+                {{-- Tim Dosen Pengampu --}}
+                <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:14px; margin:14px 0;">
+                    <div style="font-size:13px; font-weight:700; color:#1e293b; margin-bottom:10px; display:flex; align-items:center; justify-content:space-between;">
+                        <span>Tim Dosen Pengampu</span>
+                        <span style="font-size:11px; font-weight:600; color:#0369a1; background:#e0f2fe; padding:2px 8px; border-radius:4px;">1 Ketua + Anggota</span>
+                    </div>
+
+                    <div class="modal-form-row" style="align-items:flex-start; margin-bottom:10px;">
+                        <label style="padding-top:8px;">Dosen Ketua</label>
+                        <div class="modal-input-container" style="flex-direction:column; align-items:flex-start; width:100%; gap:6px;">
+                            <select name="dosen_ketua_id" style="width:100%;">
+                                <option value="">-- Pilih Dosen Ketua --</option>
+                                @foreach($dosens as $d)
+                                    <option value="{{ $d->id }}">{{ $d->nama }} ({{ $d->inisial ? $d->inisial.' • ' : '' }}{{ $d->prodi ?? 'Dosen' }})</option>
+                                @endforeach
+                            </select>
+                            <input type="text" name="nama_dosen_ketua_baru" placeholder="Atau ketik nama dosen ketua baru..." style="width:100%; font-size:12px; padding:6px 10px;">
+                        </div>
+                    </div>
+
+                    <div class="modal-form-row" style="align-items:flex-start; margin-bottom:8px;">
+                        <label style="padding-top:8px;">Dosen Anggota 1</label>
+                        <div class="modal-input-container" style="flex-direction:column; align-items:flex-start; width:100%; gap:6px;">
+                            <select name="dosen_anggota_id" style="width:100%;">
+                                <option value="">-- Pilih Dosen Anggota 1 (Opsional) --</option>
+                                @foreach($dosens as $d)
+                                    <option value="{{ $d->id }}">{{ $d->nama }} ({{ $d->inisial ? $d->inisial.' • ' : '' }}{{ $d->prodi ?? 'Dosen' }})</option>
+                                @endforeach
+                            </select>
+                            <input type="text" name="nama_dosen_anggota_baru" placeholder="Atau ketik nama dosen anggota 1 baru..." style="width:100%; font-size:12px; padding:6px 10px;">
+                        </div>
+                    </div>
+
+                    <div id="add_extra_dosen" style="display:none; padding-top:8px; border-top:1px dashed #cbd5e1; margin-top:8px;">
+                        <div class="modal-form-row" style="align-items:flex-start; margin-bottom:10px;">
+                            <label style="padding-top:8px;">Dosen Anggota 2</label>
+                            <div class="modal-input-container" style="flex-direction:column; align-items:flex-start; width:100%; gap:6px;">
+                                <select name="dosen_anggota_2_id" style="width:100%;">
+                                    <option value="">-- Pilih Dosen Anggota 2 (Opsional) --</option>
+                                    @foreach($dosens as $d)
+                                        <option value="{{ $d->id }}">{{ $d->nama }} ({{ $d->inisial ? $d->inisial.' • ' : '' }}{{ $d->prodi ?? 'Dosen' }})</option>
+                                    @endforeach
+                                </select>
+                                <input type="text" name="nama_dosen_anggota_2_baru" placeholder="Atau ketik nama dosen anggota 2 baru..." style="width:100%; font-size:12px; padding:6px 10px;">
+                            </div>
+                        </div>
+
+                        <div class="modal-form-row" style="align-items:flex-start; margin-bottom:6px;">
+                            <label style="padding-top:8px;">Dosen Anggota 3</label>
+                            <div class="modal-input-container" style="flex-direction:column; align-items:flex-start; width:100%; gap:6px;">
+                                <select name="dosen_anggota_3_id" style="width:100%;">
+                                    <option value="">-- Pilih Dosen Anggota 3 (Opsional) --</option>
+                                    @foreach($dosens as $d)
+                                        <option value="{{ $d->id }}">{{ $d->nama }} ({{ $d->inisial ? $d->inisial.' • ' : '' }}{{ $d->prodi ?? 'Dosen' }})</option>
+                                    @endforeach
+                                </select>
+                                <input type="text" name="nama_dosen_anggota_3_baru" placeholder="Atau ketik nama dosen anggota 3 baru..." style="width:100%; font-size:12px; padding:6px 10px;">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="text-align:right; margin-top:6px;">
+                        <button type="button" onclick="toggleExtraDosen('add')" style="background:none; border:none; color:#0284c7; font-size:12px; font-weight:600; cursor:pointer;">
+                            <span id="btnToggleAddExtraDosenText">+ Tambah Anggota Tim (Hingga 4 Dosen)</span>
+                        </button>
                     </div>
                 </div>
 
@@ -281,7 +450,7 @@
 
 {{-- MODAL EDIT MKWU --}}
 <div id="modalEditCourse" class="modal-backdrop">
-    <div class="modal-window">
+    <div class="modal-window" style="max-width: 640px;">
         <div class="modal-header-blue">
             <h3>Edit MKWU</h3>
         </div>
@@ -305,7 +474,7 @@
                 </div>
 
                 <div class="modal-form-row">
-                    <label>SKS & Semester <span style="color:#ef4444;">*</span></label>
+                    <label>SKS &amp; Semester <span style="color:#ef4444;">*</span></label>
                     <div class="modal-input-container" style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
                         <div>
                             <input type="number" id="edit_sks" name="sks" min="1" max="6" required>
@@ -319,12 +488,103 @@
                 </div>
 
                 <div class="modal-form-row">
+                    <label>Kelas &amp; Kapasitas</label>
+                    <div class="modal-input-container" style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                        <div>
+                            <input type="text" id="edit_kelas" name="kelas" placeholder="Contoh: A atau A, B" style="text-transform:uppercase;">
+                            <span style="font-size:11px; color:#64748b;">Kelas Paralel (mis: A, B)</span>
+                        </div>
+                        <div>
+                            <input type="number" id="edit_kapasitas" name="kapasitas_per_kelas" min="1" max="500" placeholder="40" oninput="updateProdiQuotaSummary('edit', false)">
+                            <span style="font-size:11px; color:#64748b;">Kapasitas Kursi / Kelas</span>
+                        </div>
+                    </div>
+                </div>
+
+                @include('fakultas.courses.partials.prodi-quota-fields', ['prefix' => 'edit'])
+
+                <div class="modal-form-row">
                     <label>Jenis Perkuliahan <span style="color:#ef4444;">*</span></label>
                     <div class="modal-input-container">
-                        <select id="edit_type" name="type" required>
+                        <select id="edit_type" name="type" required onchange="toggleJenisPraktikumField('edit')">
                             <option value="THEORY">THEORY (Teori)</option>
                             <option value="PRACTICUM">PRACTICUM (Praktikum)</option>
                         </select>
+                    </div>
+                </div>
+
+                <div class="modal-form-row" id="edit_jenis_praktikum_row" style="display:none;">
+                    <label>Jenis Praktikum</label>
+                    <div class="modal-input-container">
+                        <input type="text" name="jenis_praktikum" id="edit_jenis_praktikum" placeholder="Contoh: Komputer, Elektro, BLK (opsional)">
+                    </div>
+                </div>
+
+                {{-- Tim Dosen Pengampu --}}
+                <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:14px; margin:14px 0;">
+                    <div style="font-size:13px; font-weight:700; color:#1e293b; margin-bottom:10px; display:flex; align-items:center; justify-content:space-between;">
+                        <span>Tim Dosen Pengampu</span>
+                        <span style="font-size:11px; font-weight:600; color:#0369a1; background:#e0f2fe; padding:2px 8px; border-radius:4px;">1 Ketua + Anggota</span>
+                    </div>
+
+                    <div class="modal-form-row" style="align-items:flex-start; margin-bottom:10px;">
+                        <label style="padding-top:8px;">Dosen Ketua</label>
+                        <div class="modal-input-container" style="flex-direction:column; align-items:flex-start; width:100%; gap:6px;">
+                            <select id="edit_dosen_ketua_id" name="dosen_ketua_id" style="width:100%;">
+                                <option value="">-- Pilih Dosen Ketua --</option>
+                                @foreach($dosens as $d)
+                                    <option value="{{ $d->id }}">{{ $d->nama }} ({{ $d->inisial ? $d->inisial.' • ' : '' }}{{ $d->prodi ?? 'Dosen' }})</option>
+                                @endforeach
+                            </select>
+                            <input type="text" id="edit_nama_dosen_ketua_baru" name="nama_dosen_ketua_baru" placeholder="Atau ketik nama dosen ketua baru..." style="width:100%; font-size:12px; padding:6px 10px;">
+                        </div>
+                    </div>
+
+                    <div class="modal-form-row" style="align-items:flex-start; margin-bottom:8px;">
+                        <label style="padding-top:8px;">Dosen Anggota 1</label>
+                        <div class="modal-input-container" style="flex-direction:column; align-items:flex-start; width:100%; gap:6px;">
+                            <select id="edit_dosen_anggota_id" name="dosen_anggota_id" style="width:100%;">
+                                <option value="">-- Pilih Dosen Anggota 1 (Opsional) --</option>
+                                @foreach($dosens as $d)
+                                    <option value="{{ $d->id }}">{{ $d->nama }} ({{ $d->inisial ? $d->inisial.' • ' : '' }}{{ $d->prodi ?? 'Dosen' }})</option>
+                                @endforeach
+                            </select>
+                            <input type="text" id="edit_nama_dosen_anggota_baru" name="nama_dosen_anggota_baru" placeholder="Atau ketik nama dosen anggota 1 baru..." style="width:100%; font-size:12px; padding:6px 10px;">
+                        </div>
+                    </div>
+
+                    <div id="edit_extra_dosen" style="display:none; padding-top:8px; border-top:1px dashed #cbd5e1; margin-top:8px;">
+                        <div class="modal-form-row" style="align-items:flex-start; margin-bottom:10px;">
+                            <label style="padding-top:8px;">Dosen Anggota 2</label>
+                            <div class="modal-input-container" style="flex-direction:column; align-items:flex-start; width:100%; gap:6px;">
+                                <select id="edit_dosen_anggota_2_id" name="dosen_anggota_2_id" style="width:100%;">
+                                    <option value="">-- Pilih Dosen Anggota 2 (Opsional) --</option>
+                                    @foreach($dosens as $d)
+                                        <option value="{{ $d->id }}">{{ $d->nama }} ({{ $d->inisial ? $d->inisial.' • ' : '' }}{{ $d->prodi ?? 'Dosen' }})</option>
+                                    @endforeach
+                                </select>
+                                <input type="text" id="edit_nama_dosen_anggota_2_baru" name="nama_dosen_anggota_2_baru" placeholder="Atau ketik nama dosen anggota 2 baru..." style="width:100%; font-size:12px; padding:6px 10px;">
+                            </div>
+                        </div>
+
+                        <div class="modal-form-row" style="align-items:flex-start; margin-bottom:6px;">
+                            <label style="padding-top:8px;">Dosen Anggota 3</label>
+                            <div class="modal-input-container" style="flex-direction:column; align-items:flex-start; width:100%; gap:6px;">
+                                <select id="edit_dosen_anggota_3_id" name="dosen_anggota_3_id" style="width:100%;">
+                                    <option value="">-- Pilih Dosen Anggota 3 (Opsional) --</option>
+                                    @foreach($dosens as $d)
+                                        <option value="{{ $d->id }}">{{ $d->nama }} ({{ $d->inisial ? $d->inisial.' • ' : '' }}{{ $d->prodi ?? 'Dosen' }})</option>
+                                    @endforeach
+                                </select>
+                                <input type="text" id="edit_nama_dosen_anggota_3_baru" name="nama_dosen_anggota_3_baru" placeholder="Atau ketik nama dosen anggota 3 baru..." style="width:100%; font-size:12px; padding:6px 10px;">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="text-align:right; margin-top:6px;">
+                        <button type="button" onclick="toggleExtraDosen('edit')" style="background:none; border:none; color:#0284c7; font-size:12px; font-weight:600; cursor:pointer;">
+                            <span id="btnToggleEditExtraDosenText">+ Tambah Anggota Tim (Hingga 4 Dosen)</span>
+                        </button>
                     </div>
                 </div>
 
@@ -347,92 +607,22 @@
     </div>
 </div>
 
-{{-- MODAL SMART IMPORT MKWU (EXCEL / SPREADSHEET) --}}
-<div class="modal-backdrop" id="modalImportMk">
-    <div class="modal-window" id="modalImportMkWindow" style="max-width: 650px; transition: max-width 0.3s ease;">
-        <div class="modal-header-blue">
-            <h3>Smart Import MKWU Universitas (Excel / Spreadsheet)</h3>
-        </div>
-        <div class="modal-body">
-            <form action="{{ route('fakultas.courses.import') }}" method="POST" enctype="multipart/form-data" class="modal-form" id="formImportMkwu">
-                @csrf
-                <input type="hidden" name="category_code" value="UNV">
-                <input type="hidden" name="verified_items" id="verifiedItemsInput">
-
-                <div class="modal-form-row" style="align-items: flex-start;">
-                    <label for="importFile" style="padding-top:8px;">File Spreadsheet</label>
-                    <div class="modal-input-container" style="flex-direction:column; align-items:flex-start; gap:6px; width:100%;">
-                        <input type="file" id="importFile" name="file" accept=".xlsx,.xls,.csv,.ods" style="width:100%;">
-                        <div style="display:flex; justify-content:space-between; align-items:center; width:100%; flex-wrap:wrap; gap:8px;">
-                            <span style="font-size:12px; color:#64748b;">Mendukung: Excel (.xlsx, .xls), CSV (.csv), dan ODS (.ods).</span>
-                            <a href="{{ route('fakultas.courses.template', ['category' => 'UNV']) }}" style="color:#0284c7; font-weight:600; font-size:12px; text-decoration:underline; display:inline-flex; align-items:center; gap:4px;" download>
-                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                                <span>Unduh Template MKWU (.xlsx)</span>
-                            </a>
-                        </div>
-                    </div>
-                </div>
-
-                <div id="importPreviewStatus" style="display:none; padding:12px 14px; background:#f0f9ff; border:1px solid #bae6fd; border-radius:8px; font-size:13px; margin-top:12px;"></div>
-
-                {{-- Interactive Smart Preview CRUD Table --}}
-                <div id="importPreviewContainer" style="display:none; margin-top:16px;">
-                    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap:10px; margin-bottom:14px;">
-                        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px; text-align:center;">
-                            <span style="font-size:11px; color:#64748b; font-weight:600; text-transform:uppercase;">Total Baris</span>
-                            <div id="badgeTotal" style="font-size:18px; font-weight:700; color:#1e293b; margin-top:2px;">0</div>
-                        </div>
-                        <div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; padding:10px; text-align:center;">
-                            <span style="font-size:11px; color:#166534; font-weight:600; text-transform:uppercase;">Dikenali</span>
-                            <div id="badgeDikenali" style="font-size:18px; font-weight:700; color:#15803d; margin-top:2px;">0</div>
-                        </div>
-                        <div style="background:#fefce8; border:1px solid #fef08a; border-radius:8px; padding:10px; text-align:center;">
-                            <span style="font-size:11px; color:#854d0e; font-weight:600; text-transform:uppercase;">Duplikat</span>
-                            <div id="badgeDuplikat" style="font-size:18px; font-weight:700; color:#a16207; margin-top:2px;">0</div>
-                        </div>
-                        <div style="background:#fff7ed; border:1px solid #fed7aa; border-radius:8px; padding:10px; text-align:center;">
-                            <span style="font-size:11px; color:#9a3412; font-weight:600; text-transform:uppercase;">Perlu Verifikasi</span>
-                            <div id="badgePerluVerifikasi" style="font-size:18px; font-weight:700; color:#c2410c; margin-top:2px;">0</div>
-                        </div>
-                    </div>
-
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; flex-wrap:wrap; gap:8px;">
-                        <span style="font-size:12.5px; color:#475569; font-weight:600;">
-                            Pratinjau Data (Bisa diedit/dikoreksi langsung sebelum disimpan):
-                        </span>
-                        <button type="button" onclick="tambahBarisManualPreview()" style="background:#f8fafc; color:#0369a1; border:1px solid #bae6fd; padding:5px 12px; border-radius:6px; font-size:12px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:5px;">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                            Tambah Baris
-                        </button>
-                    </div>
-
-                    <div style="max-height: 300px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 8px; margin-bottom: 12px;">
-                        <table class="data-table" style="font-size: 12px; margin: 0; width:100%;">
-                            <thead>
-                                <tr style="background:#f8fafc; position:sticky; top:0; z-index:1;">
-                                    <th style="padding:8px; width:95px;">Kode MK</th>
-                                    <th style="padding:8px;">Nama Mata Kuliah</th>
-                                    <th style="padding:8px; width:45px; text-align:center;">SKS</th>
-                                    <th style="padding:8px; width:45px; text-align:center;">Sem</th>
-                                    <th style="padding:8px; width:80px; text-align:center;">Jenis</th>
-                                    <th style="padding:8px; width:80px; text-align:center;">Aksi</th>
-                                </tr>
-                            </thead>
-                            <tbody id="previewTableBody"></tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <div class="modal-footer-buttons" style="margin-top:20px;">
-                    <button type="button" class="btn-modal-cancel" onclick="closeModal('modalImportMk')">Batal</button>
-                    <button type="submit" class="btn-modal-submit" id="btnSubmitImport">Import Sekarang</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
+@include('fakultas.courses.partials.tim-dosen-import-modal', ['categoryCode' => 'UNV', 'categoryLabel' => 'MKWU'])
 
 <script>
+function toggleJenisPraktikumField(prefix) {
+    const typeEl = document.getElementById(prefix + '_type');
+    const rowEl = document.getElementById(prefix + '_jenis_praktikum_row');
+    const inputEl = document.getElementById(prefix + '_jenis_praktikum');
+    if (!typeEl || !rowEl) return;
+    if (typeEl.value === 'PRACTICUM') {
+        rowEl.style.display = '';
+    } else {
+        rowEl.style.display = 'none';
+        if (inputEl) inputEl.value = '';
+    }
+}
+
 function openModal(modalId) {
     const el = document.getElementById(modalId);
     if (el) {
@@ -448,6 +638,19 @@ function closeModal(modalId) {
     }
 }
 
+function toggleExtraDosen(prefix) {
+    const el = document.getElementById(prefix + '_extra_dosen');
+    const textEl = document.getElementById('btnToggle' + (prefix.charAt(0).toUpperCase() + prefix.slice(1)) + 'ExtraDosenText');
+    if (!el) return;
+    if (el.style.display === 'none' || el.style.display === '') {
+        el.style.display = 'block';
+        if (textEl) textEl.textContent = '- Sembunyikan Anggota 2 & 3';
+    } else {
+        el.style.display = 'none';
+        if (textEl) textEl.textContent = '+ Tambah Anggota Tim (Hingga 4 Dosen)';
+    }
+}
+
 function openEditModal(course) {
     document.getElementById('formEditCourse').action = `/fakultas/courses/${course.id}`;
     document.getElementById('edit_code').value = course.code;
@@ -455,6 +658,44 @@ function openEditModal(course) {
     document.getElementById('edit_sks').value = course.sks;
     document.getElementById('edit_semester').value = course.semester;
     document.getElementById('edit_type').value = course.type;
+    if (document.getElementById('edit_jenis_praktikum')) {
+        document.getElementById('edit_jenis_praktikum').value = course.jenisPraktikum || '';
+    }
+    toggleJenisPraktikumField('edit');
+    if (document.getElementById('edit_kelas')) {
+        document.getElementById('edit_kelas').value = course.kelas || 'A';
+    }
+    if (document.getElementById('edit_kapasitas')) {
+        document.getElementById('edit_kapasitas').value = course.kapasitas || 40;
+    }
+    if (typeof populateEditProdiQuotas === 'function') {
+        populateEditProdiQuotas(course.prodiQuotas || []);
+    }
+    if (document.getElementById('edit_dosen_ketua_id')) {
+        document.getElementById('edit_dosen_ketua_id').value = course.dosenKetua || '';
+    }
+    if (document.getElementById('edit_dosen_anggota_id')) {
+        document.getElementById('edit_dosen_anggota_id').value = course.dosenAnggota1 || '';
+    }
+    if (document.getElementById('edit_dosen_anggota_2_id')) {
+        document.getElementById('edit_dosen_anggota_2_id').value = course.dosenAnggota2 || '';
+    }
+    if (document.getElementById('edit_dosen_anggota_3_id')) {
+        document.getElementById('edit_dosen_anggota_3_id').value = course.dosenAnggota3 || '';
+    }
+    ['edit_nama_dosen_ketua_baru', 'edit_nama_dosen_anggota_baru', 'edit_nama_dosen_anggota_2_baru', 'edit_nama_dosen_anggota_3_baru'].forEach(id => {
+        const inp = document.getElementById(id);
+        if (inp) inp.value = '';
+    });
+    const extra = document.getElementById('edit_extra_dosen');
+    const textEl = document.getElementById('btnToggleEditExtraDosenText');
+    if (course.dosenAnggota2 || course.dosenAnggota3) {
+        if (extra) extra.style.display = 'block';
+        if (textEl) textEl.textContent = '- Sembunyikan Anggota 2 & 3';
+    } else {
+        if (extra) extra.style.display = 'none';
+        if (textEl) textEl.textContent = '+ Tambah Anggota Tim (Hingga 4 Dosen)';
+    }
     if (document.getElementById('edit_status')) {
         document.getElementById('edit_status').value = course.status || 'ACTIVE';
     }
@@ -462,6 +703,8 @@ function openEditModal(course) {
 }
 
 function openEditModalFromBtn(btn) {
+    let prodiQuotas = [];
+    try { prodiQuotas = JSON.parse(btn.dataset.prodiQuotas || '[]'); } catch (e) { prodiQuotas = []; }
     openEditModal({
         id: btn.dataset.id,
         code: btn.dataset.code,
@@ -469,7 +712,15 @@ function openEditModalFromBtn(btn) {
         sks: btn.dataset.sks,
         semester: btn.dataset.semester,
         type: btn.dataset.type,
-        status: btn.dataset.status || 'ACTIVE'
+        jenisPraktikum: btn.dataset.jenisPraktikum || '',
+        status: btn.dataset.status || 'ACTIVE',
+        kelas: btn.dataset.kelas || 'A',
+        kapasitas: btn.dataset.kapasitas || 40,
+        prodiQuotas: prodiQuotas,
+        dosenKetua: btn.dataset.dosenKetua || '',
+        dosenAnggota1: btn.dataset.dosenAnggota1 || '',
+        dosenAnggota2: btn.dataset.dosenAnggota2 || '',
+        dosenAnggota3: btn.dataset.dosenAnggota3 || ''
     });
 }
 
@@ -520,231 +771,13 @@ function submitBulkDelete() {
     document.getElementById('formBulkDelete').submit();
 }
 
-// SMART PREVIEW & INLINE CRUD
-window.previewItemsList = [];
-
-function updatePreviewSummary() {
-    const badgeTotal = document.getElementById('badgeTotal');
-    const badgeDikenali = document.getElementById('badgeDikenali');
-    const badgeDuplikat = document.getElementById('badgeDuplikat');
-    const badgePerluVerifikasi = document.getElementById('badgePerluVerifikasi');
-    const verifiedInput = document.getElementById('verifiedItemsInput');
-
-    const total = window.previewItemsList.length;
-    let dikenali = 0;
-    let duplikat = 0;
-    let perluVerif = 0;
-
-    const seenCodes = new Set();
-    window.previewItemsList.forEach(item => {
-        const code = (item.kode_mk || '').trim().toUpperCase();
-        if (code && seenCodes.has(code)) {
-            duplikat++;
-        } else if (code) {
-            seenCodes.add(code);
-        }
-
-        if (!code || !item.nama_mk || !item.sks || !item.semester) {
-            perluVerif++;
-        } else {
-            dikenali++;
-        }
-    });
-
-    if (badgeTotal) badgeTotal.textContent = total;
-    if (badgeDikenali) badgeDikenali.textContent = dikenali;
-    if (badgeDuplikat) badgeDuplikat.textContent = duplikat;
-    if (badgePerluVerifikasi) badgePerluVerifikasi.textContent = perluVerif;
-
-    if (verifiedInput) {
-        verifiedInput.value = JSON.stringify(window.previewItemsList);
-    }
-}
-
-function renderInteractivePreview() {
-    const tbody = document.getElementById('previewTableBody');
-    if (!tbody) return;
-    tbody.innerHTML = '';
-
-    if (window.previewItemsList.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:16px; color:#94a3b8;">Tidak ada baris data.</td></tr>';
-        return;
-    }
-
-    window.previewItemsList.forEach((item, index) => {
-        const tr = document.createElement('tr');
-        tr.style.borderBottom = '1px solid #f1f5f9';
-
-        if (item._isEditing) {
-            tr.innerHTML = `
-                <td style="padding:6px;"><input type="text" id="edit_kode_${index}" value="${item.kode_mk || ''}" style="width:100%; padding:4px 6px; border:1px solid #cbd5e1; border-radius:4px; font-size:11px;"></td>
-                <td style="padding:6px;"><input type="text" id="edit_nama_${index}" value="${item.nama_mk || ''}" style="width:100%; padding:4px 6px; border:1px solid #cbd5e1; border-radius:4px; font-size:11px;"></td>
-                <td style="padding:6px; text-align:center;"><input type="number" id="edit_sks_${index}" value="${item.sks || 2}" min="1" max="6" style="width:40px; padding:4px; border:1px solid #cbd5e1; border-radius:4px; font-size:11px; text-align:center;"></td>
-                <td style="padding:6px; text-align:center;"><input type="number" id="edit_sem_${index}" value="${item.semester || 1}" min="1" max="8" style="width:40px; padding:4px; border:1px solid #cbd5e1; border-radius:4px; font-size:11px; text-align:center;"></td>
-                <td style="padding:6px; text-align:center;">
-                    <select id="edit_type_${index}" style="padding:4px; border:1px solid #cbd5e1; border-radius:4px; font-size:11px;">
-                        <option value="THEORY" ${item.type === 'THEORY' || !item.butuh_lab ? 'selected' : ''}>Teori</option>
-                        <option value="PRACTICUM" ${item.type === 'PRACTICUM' || item.butuh_lab ? 'selected' : ''}>Praktikum</option>
-                    </select>
-                </td>
-                <td style="padding:6px; text-align:center;">
-                    <button type="button" onclick="savePreviewItem(${index})" style="background:#16a34a; color:#fff; border:none; padding:4px 8px; border-radius:4px; font-size:11px; font-weight:700; cursor:pointer;" title="Simpan">✓</button>
-                    <button type="button" onclick="cancelPreviewItem(${index})" style="background:#e2e8f0; color:#475569; border:none; padding:4px 8px; border-radius:4px; font-size:11px; font-weight:700; cursor:pointer; margin-left:3px;" title="Batal">✕</button>
-                </td>
-            `;
-        } else {
-            const isPraktikum = (item.type === 'PRACTICUM' || item.butuh_lab === true || item.butuh_lab === 'Ya');
-            tr.innerHTML = `
-                <td style="padding:8px; font-weight:700; color:#1e293b;">${item.kode_mk || '<span style="color:#ef4444;">(Kosong)</span>'}</td>
-                <td style="padding:8px;">${item.nama_mk || '<span style="color:#ef4444;">(Kosong)</span>'}</td>
-                <td style="padding:8px; text-align:center;">${item.sks || 2}</td>
-                <td style="padding:8px; text-align:center;">${item.semester || 1}</td>
-                <td style="padding:8px; text-align:center;">
-                    <span style="display:inline-block; padding:2px 6px; border-radius:4px; font-size:10px; font-weight:600; background:${isPraktikum ? '#fef3c7; color:#92400e' : '#e0e7ff; color:#3730a3'};">
-                        ${isPraktikum ? 'Praktikum' : 'Teori'}
-                    </span>
-                </td>
-                <td style="padding:8px; text-align:center;">
-                    <button type="button" onclick="editPreviewItem(${index})" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; padding:4px 8px; border-radius:4px; font-size:11px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center;" title="Edit baris">
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
-                    </button>
-                    <button type="button" onclick="deletePreviewItem(${index})" style="background:#fef2f2; color:#dc2626; border:1px solid #fecaca; padding:4px 8px; border-radius:4px; font-size:11px; font-weight:600; cursor:pointer; margin-left:3px; display:inline-flex; align-items:center;" title="Hapus baris">
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-                    </button>
-                </td>
-            `;
-        }
-
-        tbody.appendChild(tr);
-    });
-}
-
-function editPreviewItem(index) {
-    if (window.previewItemsList[index]) {
-        window.previewItemsList[index]._isEditing = true;
-        renderInteractivePreview();
-    }
-}
-
-function cancelPreviewItem(index) {
-    if (window.previewItemsList[index]) {
-        if (window.previewItemsList[index]._isNew) {
-            window.previewItemsList.splice(index, 1);
-        } else {
-            window.previewItemsList[index]._isEditing = false;
-        }
-        updatePreviewSummary();
-        renderInteractivePreview();
-    }
-}
-
-function savePreviewItem(index) {
-    const item = window.previewItemsList[index];
-    if (!item) return;
-
-    const kodeEl = document.getElementById(`edit_kode_${index}`);
-    const namaEl = document.getElementById(`edit_nama_${index}`);
-    const sksEl = document.getElementById(`edit_sks_${index}`);
-    const semEl = document.getElementById(`edit_sem_${index}`);
-    const typeEl = document.getElementById(`edit_type_${index}`);
-
-    if (kodeEl) item.kode_mk = kodeEl.value.trim().toUpperCase();
-    if (namaEl) item.nama_mk = namaEl.value.trim();
-    if (sksEl) item.sks = parseInt(sksEl.value) || 2;
-    if (semEl) item.semester = parseInt(semEl.value) || 1;
-    if (typeEl) {
-        item.type = typeEl.value;
-        item.butuh_lab = typeEl.value === 'PRACTICUM';
-    }
-
-    item._isEditing = false;
-    delete item._isNew;
-
-    updatePreviewSummary();
-    renderInteractivePreview();
-}
-
-function deletePreviewItem(index) {
-    window.previewItemsList.splice(index, 1);
-    updatePreviewSummary();
-    renderInteractivePreview();
-}
-
-function tambahBarisManualPreview() {
-    window.previewItemsList.unshift({
-        kode_mk: 'UNV',
-        nama_mk: '',
-        sks: 2,
-        semester: 1,
-        type: 'THEORY',
-        butuh_lab: false,
-        _isEditing: true,
-        _isNew: true
-    });
-    updatePreviewSummary();
-    renderInteractivePreview();
-}
-
-// File input change handler for auto preview
-document.addEventListener('DOMContentLoaded', function () {
-    const importFileInput = document.getElementById('importFile');
-    const modalWindow = document.getElementById('modalImportMkWindow');
-    const previewContainer = document.getElementById('importPreviewContainer');
-    const previewStatus = document.getElementById('importPreviewStatus');
-
-    if (importFileInput) {
-        importFileInput.addEventListener('change', function () {
-            if (!this.files || this.files.length === 0) return;
-
-            const file = this.files[0];
-            const formData = new FormData();
-            formData.append('file', file);
-            formData.append('category_code', 'UNV');
-            formData.append('_token', '{{ csrf_token() }}');
-
-            if (previewStatus) {
-                previewStatus.style.display = 'block';
-                previewStatus.innerHTML = '<div style="display:flex; align-items:center; gap:8px; color:#0369a1;"><strong>Menganalisis file Excel...</strong> Membaca kolom dan memverifikasi data MKWU.</div>';
-            }
-            if (previewContainer) previewContainer.style.display = 'none';
-
-            fetch('{{ route('fakultas.courses.preview-import') }}', {
-                method: 'POST',
-                body: formData,
-                headers: { 'X-Requested-With': 'XMLHttpRequest' }
-            })
-            .then(res => res.json())
-            .then(res => {
-                if (res.success && res.data) {
-                    const data = res.data;
-                    if (modalWindow) modalWindow.style.maxWidth = '850px';
-                    if (previewStatus) previewStatus.style.display = 'none';
-                    if (previewContainer) previewContainer.style.display = 'block';
-
-                    window.previewItemsList = (data.items || []).map(item => ({ ...item, _isEditing: false }));
-                    updatePreviewSummary();
-                    renderInteractivePreview();
-                } else {
-                    if (previewStatus) {
-                        previewStatus.innerHTML = '<div style="color:#b91c1c;">Gagal membaca pratinjau: ' + (res.message || 'Format tidak sesuai') + '. Anda tetap bisa klik Import Sekarang.</div>';
-                    }
-                }
-            })
-            .catch(err => {
-                if (previewStatus) {
-                    previewStatus.innerHTML = '<div style="color:#64748b;">Pratinjau otomatis tidak tersedia. Silakan klik Import Sekarang langsung.</div>';
-                }
-            });
-        });
-    }
-});
-
 document.addEventListener('click', function(e) {
     if (e.target && e.target.classList.contains('modal-backdrop')) {
         closeModal(e.target.id);
     }
 });
 </script>
+@include('fakultas.courses.partials.prodi-quota-and-merge', ['categoryCode' => 'UNV'])
 @endsection
 
 

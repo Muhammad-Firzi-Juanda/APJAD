@@ -4,8 +4,13 @@ namespace Tests\Feature;
 
 use App\Enums\UserRole;
 use App\Models\CatatanEvaluasiJadwal;
+use App\Models\Dosen;
+use App\Models\Jadwal;
 use App\Models\Jurusan;
+use App\Models\MataKuliahDetail;
 use App\Models\Prodi;
+use App\Models\Rombel;
+use App\Models\Ruangan;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -67,10 +72,10 @@ class JurusanMonitoringTest extends TestCase
                 'status' => 'ACTIVE',
             ]);
 
-        $this->userProdiTi = User::where('email', 'prodi@apjad.com')->first()
+        $this->userProdiTi = User::where('email', 'adminP@apjad.com')->first()
             ?? User::create([
                 'nama' => 'Admin Prodi TI',
-                'email' => 'prodi@apjad.com',
+                'email' => 'adminP@apjad.com',
                 'password' => bcrypt('password123'),
                 'role' => UserRole::PRODI,
                 'jabatan' => 'Ketua Program Studi',
@@ -245,13 +250,241 @@ class JurusanMonitoringTest extends TestCase
         $response->assertStatus(403);
     }
 
-    public function test_admin_jurusan_can_view_laporan_rekapitulasi(): void
+    public function test_jurusan_laporan_route_is_removed_and_sidebar_is_streamlined(): void
     {
-        $response = $this->actingAs($this->userJtei)->get(route('jurusan.laporan'));
+        $this->assertFalse(\Illuminate\Support\Facades\Route::has('jurusan.laporan'));
 
-        $response->assertStatus(200);
-        $response->assertSee('Rekapitulasi Kesiapan Penjadwalan per Program Studi');
-        $response->assertSee('KEMENTERIAN PENDIDIKAN TINGGI, SAINS, DAN TEKNOLOGI');
-        $response->assertSee($this->jtei->nama);
+        $laporanRes = $this->actingAs($this->userJtei)->get('/jurusan/laporan');
+        $this->assertTrue(in_array($laporanRes->getStatusCode(), [404, 405], true));
+
+        $dashboard = $this->actingAs($this->userJtei)->get(route('jurusan.dashboard'));
+        $dashboard->assertStatus(200);
+        $dashboard->assertDontSee('Laporan Jurusan');
+        $dashboard->assertDontSee('Data Dosen');
+        $dashboard->assertSee('Monitoring Jadwal');
+        $dashboard->assertSee('Evaluasi &amp; Catatan', false);
+    }
+
+    public function test_admin_jurusan_can_view_both_prodi_and_fakultas_schedules_in_two_tabs(): void
+    {
+        $ruang = Ruangan::create([
+            'kode' => 'R-JTEI-01',
+            'nama' => 'Ruang Kuliah Terpadu 01',
+            'kapasitas' => 45,
+            'tipe' => 'Ruang Kelas',
+            'is_active' => true,
+        ]);
+
+        $dosen = Dosen::create([
+            'nama' => 'Dr. Budi Santoso',
+            'inisial' => 'BDS',
+            'jabatan' => 'Ketua & Anggota',
+            'prodi' => 'Teknik Informatika',
+            'is_active' => true,
+        ]);
+
+        // 1. Jadwal hasil generate Prodi TI
+        $mkProdi = MataKuliahDetail::create([
+            'faculty_id' => 1,
+            'kode_mk' => 'INF401',
+            'nama_mk' => 'Pemrograman Paralel',
+            'sks' => 3,
+            'semester' => 5,
+            'kelas' => 'A',
+            'tipe' => 'Wajib',
+            'kategori' => 'MK Prodi',
+            'prodi' => 'Teknik Informatika',
+            'dosen_ketua_id' => $dosen->id,
+            'jumlah_kelas' => 1,
+            'kapasitas_per_kelas' => 40,
+            'is_active' => true,
+            'status_tawar' => true,
+        ]);
+        $rombelProdi = Rombel::create([
+            'mata_kuliah_detail_id' => $mkProdi->id,
+            'kode_rombel' => 'INF401-A',
+            'nomor_rombel' => 1,
+            'kelas' => 'A',
+            'kapasitas' => 40,
+            'ruangan_id' => $ruang->id,
+            'hari' => 'Senin',
+            'jam_mulai' => '07:30',
+            'jam_selesai' => '10:00',
+            'dosen_pengampu_id' => $dosen->id,
+            'is_active' => true,
+            'is_manual' => false,
+        ]);
+        Jadwal::create([
+            'rombel_id' => $rombelProdi->id,
+            'ruangan_id' => $ruang->id,
+            'dosen_id' => $dosen->id,
+            'hari' => 'Senin',
+            'jam_mulai' => '07:30',
+            'jam_selesai' => '10:00',
+            'is_active' => true,
+            'is_manual' => false,
+        ]);
+
+        // 2. Jadwal hasil generate Fakultas (MKWU Universitas)
+        $mkFakultas = MataKuliahDetail::create([
+            'faculty_id' => 1,
+            'kode_mk' => 'UNV101',
+            'nama_mk' => 'Pendidikan Kewarganegaraan',
+            'sks' => 2,
+            'semester' => 1,
+            'kelas' => 'A',
+            'tipe' => 'Wajib',
+            'kategori' => 'MK Universitas',
+            'prodi' => 'Universitas',
+            'dosen_ketua_id' => $dosen->id,
+            'jumlah_kelas' => 1,
+            'kapasitas_per_kelas' => 40,
+            'is_active' => true,
+            'status_tawar' => true,
+        ]);
+        $rombelFakultas = Rombel::create([
+            'mata_kuliah_detail_id' => $mkFakultas->id,
+            'kode_rombel' => 'UNV101-A',
+            'nomor_rombel' => 1,
+            'kelas' => 'A',
+            'kapasitas' => 40,
+            'ruangan_id' => $ruang->id,
+            'hari' => 'Selasa',
+            'jam_mulai' => '10:00',
+            'jam_selesai' => '11:40',
+            'dosen_pengampu_id' => $dosen->id,
+            'is_active' => true,
+            'is_manual' => false,
+        ]);
+        Jadwal::create([
+            'rombel_id' => $rombelFakultas->id,
+            'ruangan_id' => $ruang->id,
+            'dosen_id' => $dosen->id,
+            'hari' => 'Selasa',
+            'jam_mulai' => '10:00',
+            'jam_selesai' => '11:40',
+            'is_active' => true,
+            'is_manual' => false,
+        ]);
+
+        $resProdiTab = $this->actingAs($this->userJtei)->get(route('jurusan.jadwal'));
+        $resProdiTab->assertOk();
+        $resProdiTab->assertSee('id="tabBtnProdi"', false);
+        $resProdiTab->assertSee('id="tabBtnFakultas"', false);
+        $resProdiTab->assertSee('Halaman Semester:');
+        $resProdiTab->assertSee('Pemrograman Paralel');
+        $resProdiTab->assertSee('Pendidikan Kewarganegaraan');
+
+        $resFakTab = $this->actingAs($this->userJtei)->get(route('jurusan.jadwal', ['tab' => 'fakultas']));
+        $resFakTab->assertOk();
+        $resFakTab->assertSee('id="panel-jadwal-fakultas" style="display:block;"', false);
+        $resFakTab->assertSee('Pendidikan Kewarganegaraan');
+    }
+
+    public function test_jurusan_monitoring_groups_parallel_classes_in_both_prodi_and_fakultas_tabs(): void
+    {
+        $ruang1 = Ruangan::create(['kode' => 'R-JTEI-1', 'nama' => 'Ruang JTEI 1', 'tipe' => 'Ruang Kelas', 'kapasitas' => 45, 'is_active' => true]);
+        $ruang2 = Ruangan::create(['kode' => 'R-JTEI-2', 'nama' => 'Ruang JTEI 2', 'tipe' => 'Ruang Kelas', 'kapasitas' => 45, 'is_active' => true]);
+        $dosen1 = Dosen::create(['inisial' => 'JD1', 'nama' => 'Dr. JTEI Satu', 'jabatan' => 'Ketua', 'prodi' => 'Teknik Informatika', 'is_active' => true]);
+        $dosen2 = Dosen::create(['inisial' => 'JD2', 'nama' => 'Dr. JTEI Dua', 'jabatan' => 'Ketua', 'prodi' => 'Teknik Informatika', 'is_active' => true]);
+
+        $mkProdi = MataKuliahDetail::create([
+            'kode_mk' => 'INF450',
+            'nama_mk' => 'Sistem Terdistribusi',
+            'sks' => 3,
+            'semester' => 5,
+            'kelas' => 'A,B',
+            'tipe' => 'Wajib',
+            'kategori' => 'MK Prodi',
+            'prodi' => 'Teknik Informatika',
+            'jumlah_kelas' => 2,
+            'kapasitas_per_kelas' => 40,
+            'is_active' => true,
+            'status_tawar' => true,
+        ]);
+
+        foreach (['A', 'B'] as $i => $k) {
+            $rombel = Rombel::create([
+                'mata_kuliah_detail_id' => $mkProdi->id,
+                'kode_rombel' => "INF450-{$k}",
+                'nomor_rombel' => $i + 1,
+                'kelas' => $k,
+                'kapasitas' => 40,
+                'ruangan_id' => $i === 0 ? $ruang1->id : $ruang2->id,
+                'hari' => 'Rabu',
+                'jam_mulai' => '07:30',
+                'jam_selesai' => '10:00',
+                'dosen_pengampu_id' => $i === 0 ? $dosen1->id : $dosen2->id,
+                'is_active' => true,
+                'is_manual' => false,
+            ]);
+            Jadwal::create([
+                'rombel_id' => $rombel->id,
+                'ruangan_id' => $i === 0 ? $ruang1->id : $ruang2->id,
+                'dosen_id' => $i === 0 ? $dosen1->id : $dosen2->id,
+                'hari' => 'Rabu',
+                'jam_mulai' => '07:30',
+                'jam_selesai' => '10:00',
+                'is_active' => true,
+                'is_manual' => false,
+            ]);
+        }
+
+        $mkFak = MataKuliahDetail::create([
+            'faculty_id' => 1,
+            'kode_mk' => 'UNV102',
+            'nama_mk' => 'Pendidikan Agama',
+            'sks' => 2,
+            'semester' => 1,
+            'kelas' => 'A,B,C,D',
+            'tipe' => 'Wajib',
+            'kategori' => 'MK Universitas',
+            'prodi' => 'Universitas',
+            'jumlah_kelas' => 4,
+            'kapasitas_per_kelas' => 40,
+            'is_active' => true,
+            'status_tawar' => true,
+        ]);
+
+        foreach (['A', 'B', 'C', 'D'] as $i => $k) {
+            $rombel = Rombel::create([
+                'mata_kuliah_detail_id' => $mkFak->id,
+                'kode_rombel' => "UNV102-{$k}",
+                'nomor_rombel' => $i + 1,
+                'kelas' => $k,
+                'kapasitas' => 40,
+                'ruangan_id' => $i % 2 === 0 ? $ruang1->id : $ruang2->id,
+                'hari' => 'Kamis',
+                'jam_mulai' => $i < 2 ? '07:30' : '10:00',
+                'jam_selesai' => $i < 2 ? '09:10' : '11:40',
+                'dosen_pengampu_id' => $i % 2 === 0 ? $dosen1->id : $dosen2->id,
+                'is_active' => true,
+                'is_manual' => false,
+            ]);
+            Jadwal::create([
+                'rombel_id' => $rombel->id,
+                'ruangan_id' => $i % 2 === 0 ? $ruang1->id : $ruang2->id,
+                'dosen_id' => $i % 2 === 0 ? $dosen1->id : $dosen2->id,
+                'hari' => 'Kamis',
+                'jam_mulai' => $i < 2 ? '07:30' : '10:00',
+                'jam_selesai' => $i < 2 ? '09:10' : '11:40',
+                'is_active' => true,
+                'is_manual' => false,
+            ]);
+        }
+
+        $resProdi = $this->actingAs($this->userJtei)
+            ->get(route('jurusan.jadwal', ['tab' => 'prodi', 'sem' => 5]))
+            ->assertOk();
+        $this->assertSame(1, substr_count($resProdi->getContent(), 'Sistem Terdistribusi - 3 SKS'));
+        $resProdi->assertSee('2 Kelas (A, B)');
+        $resProdi->assertSee('modalGroupedClass');
+
+        $resFak = $this->actingAs($this->userJtei)
+            ->get(route('jurusan.jadwal', ['tab' => 'fakultas', 'sem' => 1]))
+            ->assertOk();
+        $this->assertSame(1, substr_count($resFak->getContent(), 'Pendidikan Agama - 2 SKS'));
+        $resFak->assertSee('4 Kelas (A, B, C, D)');
+        $resFak->assertSee('groupedDiffSummary');
     }
 }

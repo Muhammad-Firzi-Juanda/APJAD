@@ -6,66 +6,100 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Room extends Model
 {
     use HasFactory;
 
-    protected $table = 'rooms';
+    /**
+     * Menggunakan 1 tabel tunggal 'ruangan' (bersama model Ruangan).
+     */
+    protected $table = 'ruangan';
 
     protected $fillable = [
         'faculty_id',
+        'kode',
+        'nama',
+        'tipe',
+        'prodi',
+        'kapasitas',
+        'gedung',
+        'lantai',
+        'is_active',
+        // Alias kompatibilitas untuk form & test Fakultas/Prodi
         'code',
         'name',
         'capacity',
         'type',
-        'status', // ACTIVE, INACTIVE
+        'status',
     ];
 
-    protected static function booted(): void
-    {
-        static::saved(function (Room $room) {
-            if (Schema::hasTable('ruangan')) {
-                // If it's a lab, ensure it is represented in laboratories, otherwise in ruangan
-                if (in_array(strtolower(trim($room->type ?? '')), ['lab', 'labor', 'laboratory'], true)) {
-                    if (Schema::hasTable('laboratories')) {
-                        DB::table('laboratories')->updateOrInsert(
-                            ['name' => $room->name],
-                            [
-                                'faculty_id' => $room->faculty_id,
-                                'code' => $room->code,
-                                'capacity' => $room->capacity,
-                                'lab_type' => 'Praktikum',
-                                'status' => $room->status ?? 'ACTIVE',
-                                'updated_at' => now(),
-                            ]
-                        );
-                    }
-                } else {
-                    DB::table('ruangan')->updateOrInsert(
-                        ['kode' => $room->code],
-                        [
-                            'faculty_id' => $room->faculty_id,
-                            'nama' => $room->name,
-                            'tipe' => $room->type ?: 'Ruang Kelas',
-                            'kapasitas' => $room->capacity,
-                            'gedung' => 'Teknik',
-                            'lantai' => '1',
-                            'is_active' => ($room->status ?? 'ACTIVE') === 'ACTIVE',
-                            'updated_at' => now(),
-                        ]
-                    );
-                }
-            }
-        });
+    protected $casts = [
+        'is_active' => 'boolean',
+    ];
 
-        static::deleted(function (Room $room) {
-            if (Schema::hasTable('ruangan')) {
-                DB::table('ruangan')->where('kode', $room->code)->delete();
-            }
-        });
+    public function getCodeAttribute(): ?string
+    {
+        return $this->attributes['kode'] ?? null;
+    }
+
+    public function setCodeAttribute(?string $value): void
+    {
+        $this->attributes['kode'] = $value !== null ? strtoupper(trim($value)) : null;
+    }
+
+    public function getNameAttribute(): ?string
+    {
+        return $this->attributes['nama'] ?? null;
+    }
+
+    public function setNameAttribute(?string $value): void
+    {
+        $this->attributes['nama'] = $value !== null ? trim($value) : '';
+    }
+
+    public function getCapacityAttribute(): int
+    {
+        return (int) ($this->attributes['kapasitas'] ?? 40);
+    }
+
+    public function setCapacityAttribute($value): void
+    {
+        $this->attributes['kapasitas'] = (int) $value;
+    }
+
+    public function getTypeAttribute(): string
+    {
+        $raw = strtolower(trim((string) ($this->attributes['tipe'] ?? 'Ruang Kelas')));
+
+        return match ($raw) {
+            'lab', 'labor', 'laboratory' => 'LABORATORY',
+            'aula', 'auditorium' => 'AUDITORIUM',
+            default => 'CLASSROOM',
+        };
+    }
+
+    public function setTypeAttribute(?string $value): void
+    {
+        $raw = strtolower(trim((string) ($value ?? '')));
+
+        $this->attributes['tipe'] = match ($raw) {
+            'lab', 'labor', 'laboratory' => 'Lab',
+            'aula', 'auditorium' => 'Aula',
+            'lainnya' => 'Lainnya',
+            default => 'Ruang Kelas',
+        };
+    }
+
+    public function getStatusAttribute(): string
+    {
+        return ! empty($this->attributes['is_active']) ? 'ACTIVE' : 'INACTIVE';
+    }
+
+    public function setStatusAttribute(?string $value): void
+    {
+        $this->attributes['is_active'] = strtoupper(trim((string) ($value ?? 'ACTIVE'))) === 'ACTIVE';
     }
 
     public function faculty(): BelongsTo
@@ -79,8 +113,13 @@ class Room extends Model
             ->withTimestamps();
     }
 
+    public function allocations(): HasMany
+    {
+        return $this->hasMany(StudyProgramRoom::class, 'room_id');
+    }
+
     public function scopeActive($query)
     {
-        return $query->where('status', 'ACTIVE');
+        return $query->where('is_active', true);
     }
 }

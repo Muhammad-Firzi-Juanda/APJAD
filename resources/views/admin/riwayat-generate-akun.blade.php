@@ -39,7 +39,7 @@
                         </svg>
                         <span>Generate Akun Excel</span>
                     </a>
-                    <a href="{{ route('manajemen-akun.daftar') }}" class="btn-primary" style="display: inline-flex; align-items: center; gap: 7px; border: none; background: #0860be; color: #ffffff; padding: 10px 16px; border-radius: 8px; font-weight: 600; font-size: 0.88rem; text-decoration: none;">
+                    <a href="{{ route('manajemen-akun') }}" class="btn-primary" style="display: inline-flex; align-items: center; gap: 7px; border: none; background: #0860be; color: #ffffff; padding: 10px 16px; border-radius: 8px; font-weight: 600; font-size: 0.88rem; text-decoration: none;">
                         <span>&larr; Kembali ke Manajemen Akun</span>
                     </a>
                 </div>

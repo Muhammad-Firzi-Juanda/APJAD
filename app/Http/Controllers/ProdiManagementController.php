@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\UserRole;
 use App\Models\CatatanEvaluasiJadwal;
 use App\Models\Dosen;
 use App\Models\Jadwal;
 use App\Models\MataKuliahDetail;
+use App\Models\Prodi;
 use App\Models\Rombel;
 use App\Models\Ruangan;
 use Illuminate\Http\RedirectResponse;
@@ -17,6 +19,36 @@ use Illuminate\View\View;
 class ProdiManagementController extends Controller
 {
     /**
+     * Resolve Prodi aktif untuk role Prodi maupun Admin global (dengan scope switcher session).
+     */
+    protected function resolveProdi(): ?Prodi
+    {
+        $user = Auth::user();
+        if ($user && $user->role === UserRole::ADMIN) {
+            if (request()->filled('prodi_id')) {
+                $requested = Prodi::find((int) request('prodi_id'));
+                if ($requested) {
+                    session(['admin_active_prodi_id' => $requested->id]);
+
+                    return $requested;
+                }
+            }
+
+            if (session('admin_active_prodi_id')) {
+                $fromSession = Prodi::find((int) session('admin_active_prodi_id'));
+                if ($fromSession) {
+                    return $fromSession;
+                }
+            }
+
+            return Prodi::where('status', 'ACTIVE')->orderBy('id')->first()
+                ?? Prodi::orderBy('id')->first();
+        }
+
+        return $user?->prodi;
+    }
+
+    /**
      * Get list of normalized prodi names and aliases.
      *
      * @return list<string>
@@ -25,7 +57,7 @@ class ProdiManagementController extends Controller
     {
         $prodiName = $prodiName ?? 'Teknik Informatika';
         $cleanName = trim(preg_replace('/^(S1|D3|D4|S2)\s+/i', '', $prodiName));
-        $names = [$prodiName, $cleanName];
+        $names = [$prodiName, $cleanName, 'S1 '.$cleanName];
         if (str_contains(strtolower($prodiName), 'informatik')) {
             $names = array_merge($names, ['Teknik Informatika', 'S1 Teknik Informatika', 'Teknik Informatik']);
         }
@@ -38,13 +70,16 @@ class ProdiManagementController extends Controller
 
     public function dosen(): View
     {
-        $user = Auth::user();
-        $prodi = $user->prodi;
+        $prodi = $this->resolveProdi();
         $prodiName = $prodi?->nama ?? 'Teknik Informatika';
         $prodiNames = $this->getProdiNames($prodiName);
 
-        $dosens = Dosen::whereIn('prodi', $prodiNames)
-            ->where('is_active', true)
+        $dosens = Dosen::where('is_active', true)
+            ->where(function ($q) use ($prodiNames) {
+                $q->whereIn('prodi', $prodiNames)
+                    ->orWhereNull('prodi')
+                    ->orWhere('prodi', '');
+            })
             ->orderBy('nama')
             ->get();
 
@@ -53,8 +88,7 @@ class ProdiManagementController extends Controller
 
     public function mataKuliah(): View
     {
-        $user = Auth::user();
-        $prodi = $user->prodi;
+        $prodi = $this->resolveProdi();
         $prodiName = $prodi?->nama ?? 'Teknik Informatika';
         $prodiNames = $this->getProdiNames($prodiName);
 
@@ -78,8 +112,7 @@ class ProdiManagementController extends Controller
 
     public function rombel(): View
     {
-        $user = Auth::user();
-        $prodi = $user->prodi;
+        $prodi = $this->resolveProdi();
         $prodiName = $prodi?->nama ?? 'Teknik Informatika';
         $prodiNames = $this->getProdiNames($prodiName);
 
@@ -95,8 +128,7 @@ class ProdiManagementController extends Controller
 
     public function jadwal(): View
     {
-        $user = Auth::user();
-        $prodi = $user->prodi;
+        $prodi = $this->resolveProdi();
         $prodiName = $prodi?->nama ?? 'Teknik Informatika';
         $prodiNames = $this->getProdiNames($prodiName);
 
@@ -124,8 +156,7 @@ class ProdiManagementController extends Controller
 
     public function storeJadwal(Request $request): RedirectResponse
     {
-        $user = Auth::user();
-        $prodi = $user->prodi;
+        $prodi = $this->resolveProdi();
         $prodiName = $prodi?->nama ?? 'Teknik Informatika';
         $prodiNames = $this->getProdiNames($prodiName);
 
@@ -134,7 +165,7 @@ class ProdiManagementController extends Controller
             'hari' => 'required|in:Senin,Selasa,Rabu,Kamis,Jumat',
             'jam_mulai' => 'required|date_format:H:i',
             'jam_selesai' => 'required|date_format:H:i|after:jam_mulai',
-            'ruangan_id' => 'required|exists:ruangans,id',
+            'ruangan_id' => 'required|exists:ruangan,id',
             'dosen_id' => 'required|exists:dosens,id',
         ], [
             'rombel_id.required' => 'Pilih rombel terlebih dahulu!',
@@ -155,9 +186,9 @@ class ProdiManagementController extends Controller
             return back()->with('flash_error', 'Rombel bukan milik prodi Anda!');
         }
 
-        // Verify dosen belongs to this prodi
+        // Verify dosen belongs to this prodi or global master dosen (prodi = null)
         $dosen = Dosen::findOrFail($validated['dosen_id']);
-        if (! in_array($dosen->prodi, $prodiNames, true)) {
+        if (! empty($dosen->prodi) && ! in_array($dosen->prodi, $prodiNames, true)) {
             return back()->with('flash_error', 'Dosen bukan milik prodi Anda!');
         }
 
@@ -226,7 +257,7 @@ class ProdiManagementController extends Controller
             'is_manual' => true,
         ]);
 
-        return redirect()->route('prodi.dashboard', ['#section-jadwal'])
+        return redirect()->to(route('prodi.dashboard').'#section-jadwal')
             ->with('flash_success', 'Jadwal berhasil ditambahkan!');
     }
 
@@ -260,6 +291,7 @@ class ProdiManagementController extends Controller
             'ditanggapi_pada' => now(),
         ]);
 
-        return redirect()->back()->with('flash_success', 'Tanggapan catatan evaluasi berhasil dikirim ke Admin Jurusan.');
+        return redirect()->to(route('prodi.dashboard').'#section-catatan')
+            ->with('flash_success', 'Tanggapan catatan evaluasi berhasil dikirim ke Admin Jurusan.');
     }
 }

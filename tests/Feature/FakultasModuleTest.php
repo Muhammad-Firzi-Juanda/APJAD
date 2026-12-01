@@ -48,15 +48,13 @@ class FakultasModuleTest extends TestCase
         $response->assertSee('Dashboard Fakultas');
         $response->assertSee('Total MKWU');
         $response->assertSee('Total MKWF');
-        $response->assertSee('Total Ruangan');
-        $response->assertSee('Total Laboratorium');
-        $response->assertSee('Alokasi Ruangan');
-        $response->assertSee('Alokasi Laboratorium');
+        $response->assertSee('Total Auditorium');
+        $response->assertSee('Jadwal Fakultas');
         // Sidebar verification
         $response->assertSee('MKWU (Universitas)');
         $response->assertSee('MKWF (Fakultas)');
-        $response->assertSee('Ruangan');
-        $response->assertSee('Laboratorium');
+        $response->assertSee('Auditorium');
+        $response->assertSee('Penjadwalan Kuliah');
     }
 
     /**
@@ -103,13 +101,13 @@ class FakultasModuleTest extends TestCase
         ]);
 
         $responseCreate->assertRedirect(route('fakultas.mkwu'));
-        $this->assertDatabaseHas('courses', [
-            'code' => 'UNV999',
-            'name' => 'Wawasan Kemaritiman Global',
+        $this->assertDatabaseHas('mata_kuliah', [
+            'kode_mk' => 'UNV999',
+            'nama_mk' => 'Wawasan Kemaritiman Global',
             'faculty_id' => $user->fakultas_id,
         ]);
 
-        $course = Course::where('code', 'UNV999')->firstOrFail();
+        $course = Course::where('kode_mk', 'UNV999')->firstOrFail();
 
         // Update MKWU
         $responseUpdate = $this->actingAs($user)->put(route('fakultas.courses.update', $course), [
@@ -122,24 +120,24 @@ class FakultasModuleTest extends TestCase
         ]);
 
         $responseUpdate->assertRedirect(route('fakultas.mkwu'));
-        $this->assertDatabaseHas('courses', [
+        $this->assertDatabaseHas('mata_kuliah', [
             'id' => $course->id,
-            'name' => 'Wawasan Kemaritiman Nusantara',
+            'nama_mk' => 'Wawasan Kemaritiman Nusantara',
             'sks' => 3,
         ]);
 
         // Toggle Status
         $responseToggle = $this->actingAs($user)->post(route('fakultas.courses.toggle-status', $course));
         $responseToggle->assertRedirect(route('fakultas.mkwu'));
-        $this->assertDatabaseHas('courses', [
+        $this->assertDatabaseHas('mata_kuliah', [
             'id' => $course->id,
-            'status' => 'INACTIVE',
+            'is_active' => false,
         ]);
 
         // Delete MKWU
         $responseDelete = $this->actingAs($user)->delete(route('fakultas.courses.destroy', $course));
         $responseDelete->assertRedirect(route('fakultas.mkwu'));
-        $this->assertDatabaseMissing('courses', [
+        $this->assertDatabaseMissing('mata_kuliah', [
             'id' => $course->id,
         ]);
     }
@@ -169,13 +167,13 @@ class FakultasModuleTest extends TestCase
         ]);
 
         $responseCreate->assertRedirect(route('fakultas.mkwf'));
-        $this->assertDatabaseHas('courses', [
-            'code' => 'FST888',
-            'name' => 'Kalkulus Lanjut',
+        $this->assertDatabaseHas('mata_kuliah', [
+            'kode_mk' => 'FST888',
+            'nama_mk' => 'Kalkulus Lanjut',
             'faculty_id' => $user->fakultas_id,
         ]);
 
-        $course = Course::where('code', 'FST888')->firstOrFail();
+        $course = Course::where('kode_mk', 'FST888')->firstOrFail();
 
         // Update MKWF
         $responseUpdate = $this->actingAs($user)->put(route('fakultas.courses.update', $course), [
@@ -188,24 +186,24 @@ class FakultasModuleTest extends TestCase
         ]);
 
         $responseUpdate->assertRedirect(route('fakultas.mkwf'));
-        $this->assertDatabaseHas('courses', [
+        $this->assertDatabaseHas('mata_kuliah', [
             'id' => $course->id,
-            'name' => 'Kalkulus Multivariabel',
+            'nama_mk' => 'Kalkulus Multivariabel',
             'sks' => 4,
         ]);
 
         // Toggle Status
         $responseToggle = $this->actingAs($user)->post(route('fakultas.courses.toggle-status', $course));
         $responseToggle->assertRedirect(route('fakultas.mkwf'));
-        $this->assertDatabaseHas('courses', [
+        $this->assertDatabaseHas('mata_kuliah', [
             'id' => $course->id,
-            'status' => 'INACTIVE',
+            'is_active' => false,
         ]);
 
         // Delete MKWF
         $responseDelete = $this->actingAs($user)->delete(route('fakultas.courses.destroy', $course));
         $responseDelete->assertRedirect(route('fakultas.mkwf'));
-        $this->assertDatabaseMissing('courses', [
+        $this->assertDatabaseMissing('mata_kuliah', [
             'id' => $course->id,
         ]);
     }
@@ -275,13 +273,13 @@ class FakultasModuleTest extends TestCase
         ]);
 
         $responseCreate->assertRedirect(route('fakultas.rooms.index'));
-        $this->assertDatabaseHas('rooms', [
-            'name' => 'Room 99 Custom',
-            'capacity' => 48,
+        $this->assertDatabaseHas('ruangan', [
+            'nama' => 'Room 99 Custom',
+            'kapasitas' => 48,
             'faculty_id' => $user->fakultas_id,
         ]);
 
-        $room = Room::where('name', 'Room 99 Custom')->firstOrFail();
+        $room = Room::where('nama', 'Room 99 Custom')->firstOrFail();
 
         // Update Room capacity (Editable capacity test)
         $responseUpdate = $this->actingAs($user)->put(route('fakultas.rooms.update', $room), [
@@ -292,23 +290,23 @@ class FakultasModuleTest extends TestCase
         ]);
 
         $responseUpdate->assertRedirect(route('fakultas.rooms.index'));
-        $this->assertDatabaseHas('rooms', [
+        $this->assertDatabaseHas('ruangan', [
             'id' => $room->id,
-            'capacity' => 55,
+            'kapasitas' => 55,
         ]);
 
         // Toggle Room Status
         $responseToggle = $this->actingAs($user)->post(route('fakultas.rooms.toggle-status', $room));
         $responseToggle->assertRedirect(route('fakultas.rooms.index'));
-        $this->assertDatabaseHas('rooms', [
+        $this->assertDatabaseHas('ruangan', [
             'id' => $room->id,
-            'status' => 'INACTIVE',
+            'is_active' => false,
         ]);
 
         // Delete Room
         $responseDelete = $this->actingAs($user)->delete(route('fakultas.rooms.destroy', $room));
         $responseDelete->assertRedirect(route('fakultas.rooms.index'));
-        $this->assertDatabaseMissing('rooms', [
+        $this->assertDatabaseMissing('ruangan', [
             'id' => $room->id,
         ]);
     }
@@ -384,7 +382,7 @@ class FakultasModuleTest extends TestCase
     public function test_fakultas_can_allocate_room_to_multiple_prodi(): void
     {
         $user = $this->fakultasUser();
-        $room = Room::where('name', 'Room 1')->firstOrFail();
+        $room = Room::where('nama', 'Room 1')->firstOrFail();
         $prodiTI = Prodi::where('kode', 'TI')->firstOrFail();
         $prodiTE = Prodi::where('kode', 'TE')->firstOrFail();
 
@@ -512,8 +510,8 @@ class FakultasModuleTest extends TestCase
         ]);
 
         $responseBulk->assertRedirect(route('fakultas.mkwu'));
-        $this->assertDatabaseMissing('courses', ['id' => $c1->id]);
-        $this->assertDatabaseMissing('courses', ['id' => $c2->id]);
+        $this->assertDatabaseMissing('mata_kuliah', ['id' => $c1->id]);
+        $this->assertDatabaseMissing('mata_kuliah', ['id' => $c2->id]);
     }
 
     /**
@@ -545,14 +543,14 @@ class FakultasModuleTest extends TestCase
         ]);
         $responseCreateLab->assertRedirect(route('fakultas.rooms.index'));
 
-        $this->assertDatabaseHas('rooms', [
-            'code' => 'LAB-NEW-01',
-            'name' => 'Laboratorium Multimedia & Game',
-            'type' => 'Labor',
-            'capacity' => 32,
+        $this->assertDatabaseHas('ruangan', [
+            'kode' => 'LAB-NEW-01',
+            'nama' => 'Laboratorium Multimedia & Game',
+            'tipe' => 'Lab',
+            'kapasitas' => 32,
         ]);
 
-        $createdLab = Room::where('code', 'LAB-NEW-01')->firstOrFail();
+        $createdLab = Room::where('kode', 'LAB-NEW-01')->firstOrFail();
         $this->assertDatabaseHas('study_program_rooms', [
             'room_id' => $createdLab->id,
             'study_program_id' => $prodiTI->id,
@@ -584,8 +582,8 @@ class FakultasModuleTest extends TestCase
         ]);
         $responseBulkDelete->assertRedirect(route('fakultas.rooms.index'));
 
-        $this->assertDatabaseMissing('rooms', ['id' => $createdLab->id]);
-        $this->assertDatabaseMissing('rooms', ['id' => $roomToDelete->id]);
+        $this->assertDatabaseMissing('ruangan', ['id' => $createdLab->id]);
+        $this->assertDatabaseMissing('ruangan', ['id' => $roomToDelete->id]);
     }
 
     /**
@@ -604,7 +602,7 @@ class FakultasModuleTest extends TestCase
         $resRoomAlloc->assertSee('Room 4');
 
         // Alokasikan Room 2 ke TI & TE sekaligus via study_program_ids[]
-        $room2 = Room::where('name', 'Room 2')->firstOrFail();
+        $room2 = Room::where('nama', 'Room 2')->firstOrFail();
         $resMultiRoom = $this->actingAs($user)->post(route('fakultas.allocations.rooms.store'), [
             'room_id' => $room2->id,
             'study_program_ids' => [$prodiTI->id, $prodiTE->id],
@@ -631,14 +629,14 @@ class FakultasModuleTest extends TestCase
     public function test_cannot_delete_room_or_lab_with_active_allocations(): void
     {
         $user = $this->fakultasUser();
-        $room4 = Room::where('name', 'Room 4')->firstOrFail();
+        $room4 = Room::where('nama', 'Room 4')->firstOrFail();
         $labTI = Laboratory::where('name', 'Lab TI')->firstOrFail();
 
         // Room 4 masih punya alokasi ke TI & TE -> tidak boleh terhapus
         $resDelRoom = $this->actingAs($user)->delete(route('fakultas.rooms.destroy', $room4));
         $resDelRoom->assertRedirect(route('fakultas.rooms.index'));
         $resDelRoom->assertSessionHas('flash_error');
-        $this->assertDatabaseHas('rooms', ['id' => $room4->id]);
+        $this->assertDatabaseHas('ruangan', ['id' => $room4->id]);
 
         // Lab TI masih punya alokasi ke TI -> tidak boleh terhapus
         $resDelLab = $this->actingAs($user)->delete(route('fakultas.laboratories.destroy', $labTI));
@@ -653,7 +651,7 @@ class FakultasModuleTest extends TestCase
     public function test_allocation_rejects_inactive_resource_inactive_prodi_and_duplicates(): void
     {
         $user = $this->fakultasUser();
-        $room3 = Room::where('name', 'Room 3')->firstOrFail();
+        $room3 = Room::where('nama', 'Room 3')->firstOrFail();
         $prodiTI = Prodi::where('kode', 'TI')->firstOrFail();
 
         // 1. Jika ruangan INACTIVE -> gagal dialokasikan
@@ -666,7 +664,7 @@ class FakultasModuleTest extends TestCase
         $room3->update(['status' => 'ACTIVE']);
 
         // 2. Duplikat alokasi Room 5 -> TI (sudah ada dari seeder) -> ditolak
-        $room5 = Room::where('name', 'Room 5')->firstOrFail();
+        $room5 = Room::where('nama', 'Room 5')->firstOrFail();
         $resDuplicate = $this->actingAs($user)->post(route('fakultas.allocations.rooms.store'), [
             'room_id' => $room5->id,
             'study_program_id' => $prodiTI->id,
@@ -720,17 +718,11 @@ class FakultasModuleTest extends TestCase
         $resImport->assertRedirect(route('fakultas.mkwu'));
         $resImport->assertSessionHas('flash_success');
 
-        // Pastikan tersimpan di courses
-        $this->assertDatabaseHas('courses', [
-            'code' => 'UNV999',
-            'name' => 'Etika Profesi Kemaritiman',
-            'faculty_id' => $user->fakultas_id,
-        ]);
-
-        // Pastikan tersinkron ke mata_kuliah_details
-        $this->assertDatabaseHas('mata_kuliah_details', [
+        // Pastikan tersimpan di tabel tunggal mata_kuliah
+        $this->assertDatabaseHas('mata_kuliah', [
             'kode_mk' => 'UNV999',
             'nama_mk' => 'Etika Profesi Kemaritiman',
+            'faculty_id' => $user->fakultas_id,
             'prodi' => 'Universitas',
             'kategori' => 'MK Universitas',
         ]);
@@ -750,9 +742,10 @@ class FakultasModuleTest extends TestCase
         $resIndex->assertSee('15:30');
         $resIndex->assertSee('Generator Jadwal Otomatis Bebas Bentrok');
 
-        // 2. Generate Jadwal dengan slot baru 15:30
+        // 2. Generate Jadwal dengan tahun ajaran & periode ganjil (1,3,5,7) + slot baru 15:30
         $resGenerate = $this->actingAs($user)->post(route('fakultas.penjadwalan.generate'), [
-            'semester_mode' => '1',
+            'tahun_ajaran' => '2025/2026',
+            'semester_mode' => 'ganjil',
             'target_mk' => 'all',
             'hari' => ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'],
             'jam_mulai' => ['07:30', '10:00', '13:00', '14:50', '15:30'],
@@ -760,6 +753,19 @@ class FakultasModuleTest extends TestCase
 
         $resGenerate->assertRedirect(route('fakultas.penjadwalan'));
         $resGenerate->assertSessionHas('flash_success');
+
+        // Pastikan judul periode otomatis 'Jadwal Kuliah 2025/2026 Ganjil' tampil pada card view
+        $this->actingAs($user)->get(route('fakultas.penjadwalan'))
+            ->assertOk()
+            ->assertSee('Jadwal Kuliah 2025/2026 Ganjil')
+            ->assertSee('modalDetailJadwal');
+
+        // Tolak mode semester tunggal (hanya boleh ganjil atau genap)
+        $this->actingAs($user)->post(route('fakultas.penjadwalan.generate'), [
+            'tahun_ajaran' => '2025/2026',
+            'semester_mode' => '1',
+            'target_mk' => 'all',
+        ])->assertSessionHasErrors('semester_mode');
 
         // 3. Test Reset / Hapus Semua Jadwal Fakultas
         $resDeleteAll = $this->actingAs($user)->delete(route('fakultas.penjadwalan.destroy-all'));
@@ -813,11 +819,13 @@ class FakultasModuleTest extends TestCase
             ['nama' => 'Dr. Budi Santoso', 'jabatan' => 'Ketua', 'prodi' => 'Fakultas', 'is_active' => true]
         );
 
-        // 1. Kunjungi halaman dan verifikasi tombol modal manual ada
+        // 1. Kunjungi halaman dan verifikasi tombol modal manual ada (tanpa import spreadsheet/template)
         $resIndex = $this->actingAs($user)->get(route('fakultas.penjadwalan'));
         $resIndex->assertOk();
-        $resIndex->assertSee('Input Jadwal Manual');
+        $resIndex->assertSee('Input Penjadwalan Manual');
         $resIndex->assertSee('modalInputManualJadwal');
+        $resIndex->assertDontSee('Import Spreadsheet');
+        $resIndex->assertDontSee('Unduh Template');
 
         // 2. Simpan jadwal manual
         $resStore = $this->actingAs($user)->post(route('fakultas.penjadwalan.manual.store'), [
@@ -855,9 +863,10 @@ class FakultasModuleTest extends TestCase
         $resAfterStore->assertSee('Manual');
         $resAfterStore->assertSee('Pendidikan Pancasila Manual');
 
-        // 3. Jalankan Generate Jadwal Otomatis untuk semester 1
+        // 3. Jalankan Generate Jadwal Otomatis untuk periode ganjil (1, 3, 5, 7)
         $resGenerate = $this->actingAs($user)->post(route('fakultas.penjadwalan.generate'), [
-            'semester_mode' => '1',
+            'tahun_ajaran' => '2025/2026',
+            'semester_mode' => 'ganjil',
             'target_mk' => 'all',
             'hari' => ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'],
             'jam_mulai' => ['07:30', '10:00', '13:00', '14:50', '15:30'],
@@ -1172,5 +1181,1106 @@ class FakultasModuleTest extends TestCase
         $this->assertEquals($dEdit->id, $jadwal->dosen_id);
         $this->assertTrue((bool) $jadwal->is_manual); // Menjadi manual!
         $this->assertTrue((bool) $jadwal->rombel->is_manual);
+    }
+
+    /**
+     * 24. Test MKWU menyimpan kelas, kapasitas, dosen ketua & anggota lalu Penjadwalan Manual cukup input Hari, Jam, Ruangan.
+     */
+    public function test_mkwu_stores_class_capacity_lecturers_and_simplified_manual_scheduling_inherits_them(): void
+    {
+        $user = $this->fakultasUser();
+
+        $ketua = Dosen::firstOrCreate(
+            ['nidn' => '55110011'],
+            ['nama' => 'Dr. Ketua MKWU', 'jabatan' => 'Ketua', 'prodi' => 'Fakultas', 'is_active' => true]
+        );
+        $anggota = Dosen::firstOrCreate(
+            ['nidn' => '55110022'],
+            ['nama' => 'Anggota MKWU, M.T.', 'jabatan' => 'Anggota', 'prodi' => 'Fakultas', 'is_active' => true]
+        );
+        $ruangan = Ruangan::firstOrCreate(
+            ['kode' => 'R-SIMPLE-1'],
+            ['nama' => 'Ruang Simple 1', 'tipe' => 'Ruang Kelas', 'kapasitas' => 60, 'is_active' => true]
+        );
+
+        // 1. Tambah MKWU lengkap dengan kelas, kapasitas, dosen ketua & anggota
+        $resCreate = $this->actingAs($user)->post(route('fakultas.courses.store'), [
+            'category_code' => 'UNV',
+            'code' => 'UNV-FULL-1',
+            'name' => 'Bahasa Indonesia Terpadu',
+            'sks' => 2,
+            'semester' => 1,
+            'type' => 'THEORY',
+            'status' => 'ACTIVE',
+            'kelas' => 'B',
+            'kapasitas_per_kelas' => 45,
+            'dosen_ketua_id' => $ketua->id,
+            'dosen_anggota_id' => $anggota->id,
+        ]);
+        $resCreate->assertRedirect(route('fakultas.mkwu'));
+
+        $this->assertDatabaseHas('mata_kuliah', [
+            'kode_mk' => 'UNV-FULL-1',
+            'kelas' => 'B',
+            'kapasitas_per_kelas' => 45,
+            'dosen_ketua_id' => $ketua->id,
+            'dosen_anggota_id' => $anggota->id,
+        ]);
+
+        $mkDetail = MataKuliahDetail::where('kode_mk', 'UNV-FULL-1')->firstOrFail();
+
+        // 2. Input Penjadwalan Manual HANYA dengan Mata Kuliah, Hari, Jam, dan Ruangan
+        $resManual = $this->actingAs($user)->post(route('fakultas.penjadwalan.manual.store'), [
+            'mata_kuliah_detail_id' => $mkDetail->id,
+            'hari' => 'Selasa',
+            'jam_mulai' => '10:00',
+            'jam_selesai' => '11:40',
+            'ruangan_id' => $ruangan->id,
+        ]);
+
+        $resManual->assertRedirect(route('fakultas.penjadwalan'));
+        $resManual->assertSessionHas('flash_success');
+
+        $this->assertDatabaseHas('rombels', [
+            'mata_kuliah_detail_id' => $mkDetail->id,
+            'kelas' => 'B',
+            'kapasitas' => 45,
+            'dosen_pengampu_id' => $ketua->id,
+            'dosen_anggota_1_id' => $anggota->id,
+            'is_manual' => true,
+        ]);
+
+        $this->assertDatabaseHas('jadwals', [
+            'ruangan_id' => $ruangan->id,
+            'dosen_id' => $ketua->id,
+            'dosen_anggota_1_id' => $anggota->id,
+            'hari' => 'Selasa',
+            'jam_mulai' => '10:00',
+            'jam_selesai' => '11:40',
+            'is_manual' => true,
+        ]);
+
+        // Setelah dijadwalkan manual, MK tersebut tidak boleh muncul lagi di dropdown pilihan input manual
+        $resAfter = $this->actingAs($user)
+            ->get(route('fakultas.penjadwalan'))
+            ->assertOk()
+            ->assertSee('manual_slot_waktu');
+
+        $this->assertFalse(
+            $resAfter->viewData('availableCourses')->pluck('id')->contains($mkDetail->id),
+            'MK yang sudah dijadwalkan seharusnya hilang dari pilihan input penjadwalan manual.'
+        );
+    }
+
+    public function test_fakultas_can_download_dynamic_tim_dosen_template_and_import_by_nama_mk_and_kelas(): void
+    {
+        $this->actingAs($this->fakultasUser());
+
+        $ketua = \App\Models\Dosen::create([
+            'inisial' => 'TDA',
+            'nama' => 'Dr. Budi Santoso, M.Kom',
+            'jabatan' => 'Ketua & Anggota',
+            'is_active' => true,
+        ]);
+        $anggota1 = \App\Models\Dosen::create([
+            'inisial' => 'TDB',
+            'nama' => 'Siti Aminah, M.Kom',
+            'jabatan' => 'Ketua & Anggota',
+            'is_active' => true,
+        ]);
+        $anggota2 = \App\Models\Dosen::create([
+            'inisial' => 'TDC',
+            'nama' => 'Dr. Ahmad Wijaya, M.Cs',
+            'jabatan' => 'Ketua & Anggota',
+            'is_active' => true,
+        ]);
+
+        $mkA = \App\Models\MataKuliahDetail::create([
+            'kode_mk' => 'UNV201-A',
+            'nama_mk' => 'Pendidikan Pancasila',
+            'sks' => 2,
+            'semester' => 1,
+            'kelas' => 'A',
+            'tipe' => 'Wajib',
+            'kategori' => 'MK Universitas',
+            'prodi' => 'Universitas',
+            'jumlah_kelas' => 1,
+            'kapasitas_per_kelas' => 40,
+            'is_active' => true,
+            'status_tawar' => true,
+        ]);
+
+        $mkB = \App\Models\MataKuliahDetail::create([
+            'kode_mk' => 'UNV201-B',
+            'nama_mk' => 'Pendidikan Pancasila',
+            'sks' => 2,
+            'semester' => 1,
+            'kelas' => 'B',
+            'tipe' => 'Wajib',
+            'kategori' => 'MK Universitas',
+            'prodi' => 'Universitas',
+            'jumlah_kelas' => 1,
+            'kapasitas_per_kelas' => 40,
+            'is_active' => true,
+            'status_tawar' => true,
+        ]);
+
+        // 1. Unduh Template Tim Dosen dinamis (2 anggota)
+        $tplRes = $this->get(route('fakultas.courses.tim-dosen.template', [
+            'category' => 'UNV',
+            'anggota_count' => 2,
+        ]));
+        $tplRes->assertOk();
+        $tplRes->assertHeader('content-disposition');
+
+        // 2. Preview & Import Tim Dosen (kelas A lengkap 2 anggota, kelas B kosong semua — diizinkan)
+        $csv = "nama_mk,kelas,dosen_ketua,dosen_anggota_1,dosen_anggota_2\n";
+        $csv .= "Pendidikan Pancasila,A,TDA,TDB,TDC\n";
+        $csv .= "Pendidikan Pancasila,B,,,\n";
+
+        $previewRes = $this->post(route('fakultas.courses.tim-dosen.preview'), [
+            'category_code' => 'UNV',
+            'file' => \Illuminate\Http\UploadedFile::fake()->createWithContent('tim_dosen.csv', $csv),
+        ]);
+        $previewRes->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.summary.cocok', 2);
+
+        $importRes = $this->post(route('fakultas.courses.tim-dosen.import'), [
+            'category_code' => 'UNV',
+            'file' => \Illuminate\Http\UploadedFile::fake()->createWithContent('tim_dosen.csv', $csv),
+        ]);
+        $importRes->assertRedirect(route('fakultas.mkwu'));
+        $importRes->assertSessionHas('flash_success');
+
+        $this->assertDatabaseHas('mata_kuliah', [
+            'id' => $mkA->id,
+            'dosen_ketua_id' => $ketua->id,
+            'dosen_anggota_id' => $anggota1->id,
+            'dosen_anggota_2_id' => $anggota2->id,
+        ]);
+
+        $this->assertDatabaseHas('mata_kuliah', [
+            'id' => $mkB->id,
+            'dosen_ketua_id' => null,
+            'dosen_anggota_id' => null,
+            'dosen_anggota_2_id' => null,
+        ]);
+    }
+
+    public function test_fakultas_can_crud_auditorium_for_mkwu_and_mkwf(): void
+    {
+        $user = $this->fakultasUser();
+
+        $this->actingAs($user)
+            ->get(route('fakultas.auditoriums.index'))
+            ->assertOk()
+            ->assertSee('Auditorium (Khusus MKWU &amp; MKWF)', false);
+
+        // Create
+        $this->actingAs($user)
+            ->post(route('fakultas.auditoriums.store'), [
+                'kode' => 'AUDIT-02-FTTK',
+                'nama' => 'Auditorium Utama 2',
+                'kapasitas' => 250,
+                'gedung' => 'Gedung FTTK Lt. 2',
+            ])
+            ->assertRedirect(route('fakultas.auditoriums.index'));
+
+        $audit = Ruangan::where('kode', 'AUDIT-02-FTTK')->firstOrFail();
+        $this->assertSame('Aula', $audit->tipe);
+        $this->assertSame(250, $audit->kapasitas);
+
+        // Update
+        $this->actingAs($user)
+            ->put(route('fakultas.auditoriums.update', $audit), [
+                'kode' => 'AUDIT-02-FTTK',
+                'nama' => 'Auditorium Utama 2 (Renovasi)',
+                'kapasitas' => 300,
+                'gedung' => 'Gedung FTTK Lt. 2',
+            ])
+            ->assertRedirect(route('fakultas.auditoriums.index'));
+
+        $this->assertDatabaseHas('ruangan', [
+            'id' => $audit->id,
+            'nama' => 'Auditorium Utama 2 (Renovasi)',
+            'kapasitas' => 300,
+        ]);
+
+        // Toggle status
+        $this->actingAs($user)
+            ->post(route('fakultas.auditoriums.toggle-status', $audit))
+            ->assertRedirect(route('fakultas.auditoriums.index'));
+
+        $this->assertFalse((bool) $audit->fresh()->is_active);
+
+        // Delete
+        $this->actingAs($user)
+            ->delete(route('fakultas.auditoriums.destroy', $audit))
+            ->assertRedirect(route('fakultas.auditoriums.index'));
+
+        $this->assertDatabaseMissing('ruangan', ['id' => $audit->id]);
+    }
+
+    /**
+     * 28. Test MK dengan banyak kelas paralel pada hari yang sama digabung jadi 1 kartu
+     * dan menampilkan data perbandingan kelas untuk modal popup.
+     */
+    public function test_fakultas_penjadwalan_groups_parallel_classes_into_single_card_with_comparison_modal(): void
+    {
+        $user = $this->fakultasUser();
+
+        $mkAgama = MataKuliahDetail::create([
+            'kode_mk' => 'UNV-AGAMA-GRP',
+            'nama_mk' => 'Pendidikan Agama',
+            'sks' => 2,
+            'semester' => 1,
+            'tipe' => 'Wajib',
+            'kategori' => 'MK Universitas',
+            'prodi' => 'Universitas',
+            'is_active' => true,
+            'status_tawar' => true,
+            'jumlah_kelas' => 4,
+            'kapasitas_per_kelas' => 40,
+        ]);
+
+        $mkSingle = MataKuliahDetail::create([
+            'kode_mk' => 'FST-SINGLE-GRP',
+            'nama_mk' => 'Matematika Dasar',
+            'sks' => 3,
+            'semester' => 1,
+            'tipe' => 'Wajib',
+            'kategori' => 'MK Fakultas',
+            'prodi' => 'Fakultas',
+            'is_active' => true,
+            'status_tawar' => true,
+            'jumlah_kelas' => 1,
+            'kapasitas_per_kelas' => 40,
+        ]);
+
+        $dosenA = Dosen::create(['nidn' => '77001101', 'nama' => 'Ust. Ahmad', 'jabatan' => 'Ketua', 'prodi' => 'Universitas', 'is_active' => true]);
+        $dosenB = Dosen::create(['nidn' => '77001102', 'nama' => 'Dr. Maria', 'jabatan' => 'Ketua', 'prodi' => 'Universitas', 'is_active' => true]);
+        $room1 = Ruangan::create(['kode' => 'R-GRP-1', 'nama' => 'Ruang Agama 1', 'tipe' => 'Ruang Kelas', 'kapasitas' => 45, 'is_active' => true]);
+        $room2 = Ruangan::create(['kode' => 'R-GRP-2', 'nama' => 'Ruang Agama 2', 'tipe' => 'Ruang Kelas', 'kapasitas' => 45, 'is_active' => true]);
+
+        foreach (['A', 'B', 'C', 'D'] as $idx => $kelasHuruf) {
+            $rombel = Rombel::create([
+                'mata_kuliah_detail_id' => $mkAgama->id,
+                'kode_rombel' => "UNV-AGAMA-GRP-{$kelasHuruf}",
+                'nomor_rombel' => $idx + 1,
+                'kelas' => $kelasHuruf,
+                'kapasitas' => 40,
+                'ruangan_id' => $idx % 2 === 0 ? $room1->id : $room2->id,
+                'hari' => 'Senin',
+                'jam_mulai' => $idx < 2 ? '07:30' : '10:00',
+                'jam_selesai' => $idx < 2 ? '09:10' : '11:40',
+                'dosen_pengampu_id' => $idx % 2 === 0 ? $dosenA->id : $dosenB->id,
+                'is_active' => true,
+                'is_manual' => false,
+            ]);
+
+            Jadwal::create([
+                'rombel_id' => $rombel->id,
+                'ruangan_id' => $idx % 2 === 0 ? $room1->id : $room2->id,
+                'dosen_id' => $idx % 2 === 0 ? $dosenA->id : $dosenB->id,
+                'hari' => 'Senin',
+                'jam_mulai' => $idx < 2 ? '07:30' : '10:00',
+                'jam_selesai' => $idx < 2 ? '09:10' : '11:40',
+                'is_active' => true,
+                'is_manual' => false,
+            ]);
+        }
+
+        $rombelSingle = Rombel::create([
+            'mata_kuliah_detail_id' => $mkSingle->id,
+            'kode_rombel' => 'FST-SINGLE-GRP-A',
+            'nomor_rombel' => 1,
+            'kelas' => 'A',
+            'kapasitas' => 40,
+            'ruangan_id' => $room1->id,
+            'hari' => 'Selasa',
+            'jam_mulai' => '07:30',
+            'jam_selesai' => '10:00',
+            'dosen_pengampu_id' => $dosenA->id,
+            'is_active' => true,
+            'is_manual' => false,
+        ]);
+
+        Jadwal::create([
+            'rombel_id' => $rombelSingle->id,
+            'ruangan_id' => $room1->id,
+            'dosen_id' => $dosenA->id,
+            'hari' => 'Selasa',
+            'jam_mulai' => '07:30',
+            'jam_selesai' => '10:00',
+            'is_active' => true,
+            'is_manual' => false,
+        ]);
+
+        $response = $this->actingAs($user)
+            ->get(route('fakultas.penjadwalan', ['tab' => 'jadwal', 'sem' => 1]))
+            ->assertOk();
+
+        $content = $response->getContent();
+
+        // Pendidikan Agama (A, B, C, D) digabung menjadi tepat 1 grouped card
+        $this->assertSame(1, substr_count($content, 'Pendidikan Agama - 2 SKS'));
+        $response->assertSee('4 Kelas (A, B, C, D)');
+        $response->assertSee('modalGroupedClass');
+        $response->assertSee('groupedDiffSummary');
+        $response->assertSee('data-group-payload');
+
+        // MK tunggal tetap tampil sebagai kartu biasa
+        $this->assertSame(1, substr_count($content, 'Matematika Dasar - 3 SKS'));
+        $response->assertSee('data-detail-payload');
+    }
+
+    /**
+     * 29. Test Fakultas mengutamakan Auditorium terlebih dahulu dan memakai Ruangan Kelas
+     * secara opsional hanya jika diperlukan (atau memblokir Ruang Kelas jika mode auditorium_only).
+     */
+    public function test_fakultas_prioritizes_auditorium_and_uses_classrooms_optionally_only_when_needed(): void
+    {
+        $user = $this->fakultasUser();
+
+        // Bersihkan ruangan bawaan seeder agar skenario terisolasi penuh
+        Jadwal::query()->delete();
+        Rombel::query()->delete();
+        MataKuliahDetail::query()->delete();
+        StudyProgramRoom::query()->delete();
+        Ruangan::query()->delete();
+
+        $auditorium = Ruangan::create([
+            'faculty_id' => $user->fakultas_id,
+            'kode' => 'AUDIT-TEST',
+            'nama' => 'Auditorium FTTK',
+            'tipe' => 'Aula',
+            'kapasitas' => 200,
+            'is_active' => true,
+        ]);
+
+        $ruangUmum = Ruangan::create([
+            'faculty_id' => $user->fakultas_id,
+            'kode' => 'R-UMUM',
+            'nama' => 'Ruang Umum 01',
+            'tipe' => 'Ruang Kelas',
+            'kapasitas' => 50,
+            'is_active' => true,
+        ]);
+
+        Ruangan::create([
+            'faculty_id' => $user->fakultas_id,
+            'kode' => 'LAB-TEST',
+            'nama' => 'Lab Komputer Test',
+            'tipe' => 'Lab',
+            'kapasitas' => 40,
+            'is_active' => true,
+        ]);
+
+        $dosen1 = Dosen::create(['nidn' => '88001101', 'nama' => 'Dr. Dosen Satu', 'jabatan' => 'Ketua', 'is_active' => true]);
+        $dosen2 = Dosen::create(['nidn' => '88001102', 'nama' => 'Dr. Dosen Dua', 'jabatan' => 'Ketua', 'is_active' => true]);
+
+        // Dua MK paralel dengan kelas berbeda agar bisa di slot yang sama jika Auditorium dipakai salah satunya
+        $mk1 = MataKuliahDetail::create([
+            'faculty_id' => $user->fakultas_id,
+            'kode_mk' => 'UNV-001',
+            'nama_mk' => 'Pendidikan Agama Test',
+            'sks' => 2,
+            'semester' => 1,
+            'kelas' => 'A',
+            'tipe' => 'Wajib',
+            'kategori' => 'MK Universitas',
+            'prodi' => 'Universitas',
+            'jumlah_kelas' => 1,
+            'kapasitas_per_kelas' => 40,
+            'is_active' => true,
+            'status_tawar' => true,
+            'dosen_ketua_id' => $dosen1->id,
+        ]);
+
+        $mk2 = MataKuliahDetail::create([
+            'faculty_id' => $user->fakultas_id,
+            'kode_mk' => 'FST-001',
+            'nama_mk' => 'Kewirausahaan Test',
+            'sks' => 2,
+            'semester' => 1,
+            'kelas' => 'B',
+            'tipe' => 'Wajib',
+            'kategori' => 'MK Fakultas',
+            'prodi' => 'Fakultas',
+            'jumlah_kelas' => 1,
+            'kapasitas_per_kelas' => 40,
+            'is_active' => true,
+            'status_tawar' => true,
+            'dosen_ketua_id' => $dosen2->id,
+        ]);
+
+        // Sebelum diklaim Fakultas: Ruangan Kelas belum muncul di dropdown input manual Fakultas,
+        // Lab tidak pernah muncul, dan opsi radio room_mode tidak ada lagi
+        $this->actingAs($user)
+            ->get(route('fakultas.penjadwalan'))
+            ->assertOk()
+            ->assertSee('Auditorium Siap: 1')
+            ->assertSee('Ruangan Diambil: 0')
+            ->assertDontSee('name="room_mode"', false)
+            ->assertDontSee('Ruang Umum 01')
+            ->assertDontSee('Lab Komputer Test')
+            ->assertDontSee('Laboratorium (Khusus Praktikum)');
+
+        // 1. Sebelum Ruang Umum diklaim Fakultas, generate pada 1 slot (Senin 07:30) TIDAK boleh memakai Ruang Umum
+        $this->actingAs($user)->post(route('fakultas.penjadwalan.generate'), [
+            'tahun_ajaran' => '2025/2026',
+            'semester_mode' => 'ganjil',
+            'target_mk' => 'all',
+            'hari' => ['Senin'],
+            'jam_mulai' => ['07:30'],
+        ])->assertRedirect(route('fakultas.penjadwalan'));
+
+        $this->assertSame(1, Jadwal::where('is_active', true)->count(), 'Ruangan yang belum diklaim Fakultas tidak boleh dipakai generate otomatis.');
+        $this->assertDatabaseHas('jadwals', ['ruangan_id' => $auditorium->id]);
+        $this->assertDatabaseMissing('jadwals', ['ruangan_id' => $ruangUmum->id]);
+
+        // Setelah ruangan diklaim Fakultas: Ruangan Kelas muncul di dropdown input manual Fakultas, Lab tetap tidak muncul
+        $ruangUmum->update(['prodi' => 'Fakultas']);
+        $this->actingAs($user)
+            ->get(route('fakultas.penjadwalan'))
+            ->assertOk()
+            ->assertSee('Ruangan Diambil: 1')
+            ->assertSee('Ruangan Kelas (Diambil Fakultas)')
+            ->assertSee('Ruang Umum 01')
+            ->assertDontSee('Lab Komputer Test');
+
+        // 2. Walau Ruang Umum sudah diklaim, jika slot Auditorium masih cukup (2 slot: 07:30 & 10:00),
+        // algoritma wajib menghabiskan jadwal Auditorium terlebih dahulu sebelum memakai Ruang Kelas
+        $this->actingAs($user)->post(route('fakultas.penjadwalan.generate'), [
+            'tahun_ajaran' => '2025/2026',
+            'semester_mode' => 'ganjil',
+            'target_mk' => 'all',
+            'hari' => ['Senin'],
+            'jam_mulai' => ['07:30', '10:00'],
+        ])->assertRedirect(route('fakultas.penjadwalan'));
+
+        $this->assertSame(2, Jadwal::where('is_active', true)->count());
+        $this->assertSame(2, Jadwal::where('is_active', true)->where('ruangan_id', $auditorium->id)->count(), 'Algoritma harus menghabiskan slot Auditorium terlebih dahulu sebelum memakai ruangan kelas yang diklaim.');
+        $this->assertDatabaseMissing('jadwals', ['ruangan_id' => $ruangUmum->id]);
+
+        // 3. Saat slot Auditorium sudah penuh (hanya 1 slot Senin 07:30 untuk 2 MK), barulah MK kedua memakai Ruang Kelas yang diklaim Fakultas
+        $this->actingAs($user)->post(route('fakultas.penjadwalan.generate'), [
+            'tahun_ajaran' => '2025/2026',
+            'semester_mode' => 'ganjil',
+            'target_mk' => 'all',
+            'hari' => ['Senin'],
+            'jam_mulai' => ['07:30'],
+        ])->assertRedirect(route('fakultas.penjadwalan'));
+
+        $this->assertSame(2, Jadwal::where('is_active', true)->count(), 'Saat slot Auditorium habis, MK kedua memakai Ruangan Kelas yang sudah diklaim Fakultas.');
+        $this->assertDatabaseHas('jadwals', ['ruangan_id' => $auditorium->id]);
+        $this->assertDatabaseHas('jadwals', ['ruangan_id' => $ruangUmum->id]);
+    }
+
+    /**
+     * 30. Test halaman Auditorium & Ruangan Fakultas (2 halaman/tab dalam 1 halaman tanpa Laboratorium),
+     * lengkap dengan CRUD Ruangan, klaim/batal alokasi Fakultas, dan proteksi eksklusif dengan Prodi.
+     */
+    public function test_fakultas_auditorium_and_ruangan_two_in_one_page_and_room_claim_workflow(): void
+    {
+        $user = $this->fakultasUser();
+        $prodi = Prodi::where('fakultas_id', $user->fakultas_id)->firstOrFail();
+        $prodiUser = User::where('role', UserRole::PRODI)->where('prodi_id', $prodi->id)->first();
+
+        // 1. Halaman menampilkan 2 tab (Auditorium & Ruangan Kelas) tanpa Laboratorium dan sidebar "Auditorium & Ruangan"
+        $this->actingAs($user)
+            ->get(route('fakultas.auditoriums.index'))
+            ->assertOk()
+            ->assertSee('Auditorium &amp; Ruangan', false)
+            ->assertSee('id="tabBtnAuditorium"', false)
+            ->assertSee('id="tabBtnRuangan"', false)
+            ->assertSee('id="panel-auditorium"', false)
+            ->assertSee('id="panel-ruangan"', false)
+            ->assertDontSee('id="tabBtnLaboratorium"', false);
+
+        // 2. Tambah Ruangan Kelas baru dari tab Ruangan Fakultas
+        $this->actingAs($user)
+            ->post(route('fakultas.auditoriums.rooms.store'), [
+                'code' => 'R-FK-99',
+                'name' => 'Ruang Fakultas Cadangan 99',
+                'capacity' => 45,
+            ])
+            ->assertRedirect(route('fakultas.auditoriums.index', ['tab' => 'ruangan']))
+            ->assertSessionHas('flash_success');
+
+        $room = Room::where('kode', 'R-FK-99')->firstOrFail();
+
+        // 3. Edit ruangan saat masih tersedia
+        $this->actingAs($user)
+            ->put(route('fakultas.auditoriums.rooms.update', $room), [
+                'code' => 'R-FK-99',
+                'name' => 'Ruang Fakultas Cadangan 99 Rev',
+                'capacity' => 50,
+            ])
+            ->assertRedirect(route('fakultas.auditoriums.index', ['tab' => 'ruangan']))
+            ->assertSessionHas('flash_success');
+
+        $this->assertDatabaseHas('ruangan', ['id' => $room->id, 'nama' => 'Ruang Fakultas Cadangan 99 Rev', 'kapasitas' => 50]);
+
+        // 4. Fakultas klaim ruangan untuk penggunaan opsional
+        $this->actingAs($user)
+            ->post(route('fakultas.auditoriums.rooms.claim', $room))
+            ->assertRedirect(route('fakultas.auditoriums.index', ['tab' => 'ruangan']))
+            ->assertSessionHas('flash_success');
+
+        $this->assertSame('Fakultas', $room->fresh()->prodi);
+
+        // Saat sudah diklaim Fakultas, tidak bisa diedit atau dihapus sebelum dibatalkan
+        $this->actingAs($user)
+            ->delete(route('fakultas.auditoriums.rooms.destroy', $room))
+            ->assertRedirect(route('fakultas.auditoriums.index', ['tab' => 'ruangan']))
+            ->assertSessionHas('flash_error');
+
+        // Prodi tidak dapat mengklaim ruangan yang sedang diambil Fakultas
+        if ($prodiUser) {
+            $this->actingAs($prodiUser)
+                ->post(route('prodi.resources.rooms.claim', $room))
+                ->assertRedirect(route('prodi.resources.index', ['tab' => 'ruangan']))
+                ->assertSessionHas('flash_error');
+        }
+
+        // 5. Fakultas membatalkan alokasi -> ruangan kembali tersedia dan bisa dihapus
+        $this->actingAs($user)
+            ->delete(route('fakultas.auditoriums.rooms.release', $room))
+            ->assertRedirect(route('fakultas.auditoriums.index', ['tab' => 'ruangan']))
+            ->assertSessionHas('flash_success');
+
+        $this->assertNull($room->fresh()->prodi);
+
+        $this->actingAs($user)
+            ->delete(route('fakultas.auditoriums.rooms.destroy', $room))
+            ->assertRedirect(route('fakultas.auditoriums.index', ['tab' => 'ruangan']))
+            ->assertSessionHas('flash_success');
+
+        $this->assertDatabaseMissing('ruangan', ['id' => $room->id]);
+    }
+
+    /**
+     * 31. Test Tambah & Edit MKWU/MKWF dengan pilihan Prodi (1 prodi / gabungan lintas prodi) dan pembagian kuota.
+     */
+    public function test_fakultas_can_create_and_update_mkwu_mkwf_with_multi_prodi_and_quota_split(): void
+    {
+        $user = $this->fakultasUser();
+        $prodiTI = Prodi::where('kode', 'TI')->firstOrFail();
+        $prodiTE = Prodi::where('kode', 'TE')->firstOrFail();
+
+        // 1. Tambah MKWU gabungan 2 Prodi dengan total kuota 100 (TI 50 + TE 50)
+        $resCreate = $this->actingAs($user)->post(route('fakultas.courses.store'), [
+            'category_code' => 'UNV',
+            'code' => 'UNV-GAB-01',
+            'name' => 'Bahasa Indonesia Gabungan',
+            'sks' => 2,
+            'semester' => 1,
+            'kelas' => 'A',
+            'kapasitas_per_kelas' => 100,
+            'type' => 'THEORY',
+            'status' => 'ACTIVE',
+            'prodi_ids' => [$prodiTI->id, $prodiTE->id],
+            'prodi_quota_map' => [
+                $prodiTI->id => 50,
+                $prodiTE->id => 50,
+            ],
+        ]);
+
+        $resCreate->assertRedirect(route('fakultas.mkwu'));
+        $resCreate->assertSessionHas('flash_success');
+
+        $course = Course::where('kode_mk', 'UNV-GAB-01')->firstOrFail();
+        $this->assertSame('Universitas', $course->prodi, 'Kolom prodi MKWU tetap Universitas agar tidak tercampur MK Prodi.');
+        $this->assertSame(100, (int) $course->kapasitas_per_kelas);
+        $this->assertTrue($course->is_gabungan_prodi);
+        $quotas = $course->getNormalizedProdiQuotas();
+        $this->assertCount(2, $quotas);
+        $this->assertSame(50, $quotas[0]['kuota']);
+        $this->assertSame(50, $quotas[1]['kuota']);
+
+        // Tampil pada halaman MKWU lengkap dengan badge Gabungan 2 Prodi & rincian kuota
+        $this->actingAs($user)
+            ->get(route('fakultas.mkwu'))
+            ->assertOk()
+            ->assertSee('Bahasa Indonesia Gabungan')
+            ->assertSee('Gabungan 2 Prodi')
+            ->assertSee($prodiTI->nama.' (50)')
+            ->assertSee($prodiTE->nama.' (50)');
+
+        // 2. Tolak jika total kuota Prodi (120) melebihi kapasitas kelas (100)
+        $resOverflow = $this->actingAs($user)->post(route('fakultas.courses.store'), [
+            'category_code' => 'FST',
+            'code' => 'FST-OVER-01',
+            'name' => 'Kalkulus Overkuota',
+            'sks' => 3,
+            'semester' => 1,
+            'kelas' => 'A',
+            'kapasitas_per_kelas' => 100,
+            'type' => 'THEORY',
+            'prodi_ids' => [$prodiTI->id, $prodiTE->id],
+            'prodi_quota_map' => [
+                $prodiTI->id => 60,
+                $prodiTE->id => 60,
+            ],
+        ]);
+
+        $resOverflow->assertSessionHas('flash_error');
+        $this->assertDatabaseMissing('mata_kuliah', ['kode_mk' => 'FST-OVER-01']);
+
+        // 3. Tambah MKWF untuk 1 Prodi saja melalui dropdown sederhana prodi_id (tanpa perlu input kuota per prodi saat create)
+        $resSingle = $this->actingAs($user)->post(route('fakultas.courses.store'), [
+            'category_code' => 'FST',
+            'code' => 'FST-TE-01',
+            'name' => 'Fisika Dasar Khusus TE',
+            'sks' => 3,
+            'semester' => 1,
+            'kelas' => 'A',
+            'kapasitas_per_kelas' => 45,
+            'type' => 'THEORY',
+            'prodi_id' => $prodiTE->id,
+        ]);
+
+        $resSingle->assertRedirect(route('fakultas.mkwf'));
+        $singleCourse = Course::where('kode_mk', 'FST-TE-01')->firstOrFail();
+        $this->assertSame('Fakultas', $singleCourse->prodi);
+        $this->assertFalse($singleCourse->is_gabungan_prodi);
+        $this->assertCount(1, $singleCourse->getNormalizedProdiQuotas());
+        $this->assertSame($prodiTE->nama.' (45)', $singleCourse->prodi_quota_summary);
+
+        // 4. Pastikan halaman MKWU & MKWF menampilkan pemilihan Prodi (tanpa tombol Import MK / Template MK)
+        // dan filter prodi_id berfungsi memisahkan MK per Prodi
+        $this->actingAs($user)
+            ->get(route('fakultas.mkwu'))
+            ->assertOk()
+            ->assertSee('add_prodi_id')
+            ->assertSee('Semua Program Studi')
+            ->assertDontSee('modalImportMk')
+            ->assertDontSee('Import MK');
+
+        $this->actingAs($user)
+            ->get(route('fakultas.mkwf', ['prodi_id' => $prodiTE->id]))
+            ->assertOk()
+            ->assertSee('Fisika Dasar Khusus TE')
+            ->assertSee('add_prodi_id')
+            ->assertDontSee('modalImportMk')
+            ->assertDontSee('Import MK');
+    }
+
+    /**
+     * 32. Test Gabung Kelas Lintas Prodi (UNV dengan UNV, FST dengan FST, beda prodi, dosen ketua sama,
+     * penggabungan unik dosen anggota, serta penolakan lintas kategori / beda ketua / prodi sama).
+     */
+    public function test_fakultas_can_merge_same_category_cross_prodi_courses_with_lecturer_dedup_and_strict_rules(): void
+    {
+        $user = $this->fakultasUser();
+        $prodiTI = Prodi::where('kode', 'TI')->firstOrFail();
+        $prodiTE = Prodi::where('kode', 'TE')->firstOrFail();
+        $catUNV = CourseCategory::where('code', 'UNV')->firstOrFail();
+        $catFST = CourseCategory::where('code', 'FST')->firstOrFail();
+
+        $dosenKetua = Dosen::create(['nama' => 'Dr. Ketua Sama', 'nidn' => '111001', 'jabatan' => 'Ketua', 'prodi' => 'Fakultas', 'is_active' => true]);
+        $dosenKetuaLain = Dosen::create(['nama' => 'Dr. Ketua Beda', 'nidn' => '111002', 'jabatan' => 'Ketua', 'prodi' => 'Fakultas', 'is_active' => true]);
+        $dosenAnggotaSama = Dosen::create(['nama' => 'Anggota Bersama, M.T.', 'nidn' => '111003', 'jabatan' => 'Anggota', 'prodi' => 'Fakultas', 'is_active' => true]);
+        $dosenAnggotaExtra = Dosen::create(['nama' => 'Anggota Tambahan, M.Kom.', 'nidn' => '111004', 'jabatan' => 'Anggota', 'prodi' => 'Fakultas', 'is_active' => true]);
+
+        // 2 MKWU dari Prodi berbeda (TI & TE), Dosen Ketua SAMA, Anggota 1 sama + Anggota 2 tambahan pada MK kedua
+        $mkwuTI = Course::create([
+            'faculty_id' => $user->fakultas_id,
+            'course_category_id' => $catUNV->id,
+            'kode_mk' => 'UNV-MRG-TI',
+            'nama_mk' => 'Pendidikan Pancasila',
+            'sks' => 2,
+            'semester' => 1,
+            'kelas' => 'A',
+            'jumlah_kelas' => 1,
+            'kapasitas_per_kelas' => 50,
+            'kategori' => 'MK Universitas',
+            'prodi' => 'Universitas',
+            'prodi_quotas' => [['prodi_id' => $prodiTI->id, 'prodi_nama' => $prodiTI->nama, 'kuota' => 50]],
+            'dosen_ketua_id' => $dosenKetua->id,
+            'dosen_anggota_id' => $dosenAnggotaSama->id,
+            'tipe' => 'Wajib',
+            'is_active' => true,
+            'status_tawar' => true,
+        ]);
+
+        $mkwuTE = Course::create([
+            'faculty_id' => $user->fakultas_id,
+            'course_category_id' => $catUNV->id,
+            'kode_mk' => 'UNV-MRG-TE',
+            'nama_mk' => 'Pendidikan Pancasila',
+            'sks' => 2,
+            'semester' => 1,
+            'kelas' => 'A',
+            'jumlah_kelas' => 1,
+            'kapasitas_per_kelas' => 50,
+            'kategori' => 'MK Universitas',
+            'prodi' => 'Universitas',
+            'prodi_quotas' => [['prodi_id' => $prodiTE->id, 'prodi_nama' => $prodiTE->nama, 'kuota' => 50]],
+            'dosen_ketua_id' => $dosenKetua->id,
+            'dosen_anggota_id' => $dosenAnggotaSama->id,
+            'dosen_anggota_2_id' => $dosenAnggotaExtra->id,
+            'tipe' => 'Wajib',
+            'is_active' => true,
+            'status_tawar' => true,
+        ]);
+
+        // 1. Gabung 2 MKWU beda prodi -> sukses jadi 1 MK gabungan dengan kuota 100 & dosen anggota unik tergabung
+        $resMerge = $this->actingAs($user)->post(route('fakultas.courses.merge'), [
+            'category_code' => 'UNV',
+            'course_ids' => [$mkwuTI->id, $mkwuTE->id],
+            'merged_name' => 'Pendidikan Pancasila (Gabungan TI + TE)',
+            'merged_kelas' => 'A',
+            'kapasitas_per_kelas' => 100,
+            'prodi_ids' => [$prodiTI->id, $prodiTE->id],
+            'prodi_quota_map' => [
+                $prodiTI->id => 50,
+                $prodiTE->id => 50,
+            ],
+        ]);
+
+        $resMerge->assertRedirect(route('fakultas.mkwu'));
+        $resMerge->assertSessionHas('flash_success');
+
+        $this->assertDatabaseMissing('mata_kuliah', ['id' => $mkwuTE->id]);
+        $merged = $mkwuTI->fresh();
+        $this->assertSame('Pendidikan Pancasila (Gabungan TI + TE)', $merged->nama_mk);
+        $this->assertSame(100, (int) $merged->kapasitas_per_kelas);
+        $this->assertSame($dosenKetua->id, (int) $merged->dosen_ketua_id);
+        $this->assertSame($dosenAnggotaSama->id, (int) $merged->dosen_anggota_id, 'Dosen anggota yang sama cukup disimpan satu kali.');
+        $this->assertSame($dosenAnggotaExtra->id, (int) $merged->dosen_anggota_2_id, 'Dosen anggota yang berbeda ditambahkan ke tim dosen.');
+        $this->assertNull($merged->dosen_anggota_3_id);
+        $this->assertCount(2, $merged->getNormalizedProdiQuotas());
+
+        // 2. Tolak penggabungan MKWU (UNV) dengan MKWF (FST)
+        $mkwfTI = Course::create([
+            'faculty_id' => $user->fakultas_id,
+            'course_category_id' => $catFST->id,
+            'kode_mk' => 'FST-MRG-TI',
+            'nama_mk' => 'Kalkulus Dasar',
+            'sks' => 2,
+            'semester' => 1,
+            'kelas' => 'A',
+            'jumlah_kelas' => 1,
+            'kapasitas_per_kelas' => 50,
+            'kategori' => 'MK Fakultas',
+            'prodi' => 'Fakultas',
+            'prodi_quotas' => [['prodi_id' => $prodiTI->id, 'prodi_nama' => $prodiTI->nama, 'kuota' => 50]],
+            'dosen_ketua_id' => $dosenKetua->id,
+            'tipe' => 'Wajib',
+            'is_active' => true,
+            'status_tawar' => true,
+        ]);
+
+        $this->actingAs($user)->post(route('fakultas.courses.merge'), [
+            'category_code' => 'UNV',
+            'course_ids' => [$merged->id, $mkwfTI->id],
+            'kapasitas_per_kelas' => 150,
+            'prodi_ids' => [$prodiTI->id, $prodiTE->id],
+            'prodi_quota_map' => [$prodiTI->id => 100, $prodiTE->id => 50],
+        ])->assertSessionHas('flash_error');
+
+        $this->assertDatabaseHas('mata_kuliah', ['id' => $mkwfTI->id]);
+
+        // 3. Tolak penggabungan jika Dosen Ketua berbeda
+        $mkwfTEDiffKetua = Course::create([
+            'faculty_id' => $user->fakultas_id,
+            'course_category_id' => $catFST->id,
+            'kode_mk' => 'FST-MRG-TE',
+            'nama_mk' => 'Kalkulus Dasar',
+            'sks' => 2,
+            'semester' => 1,
+            'kelas' => 'A',
+            'jumlah_kelas' => 1,
+            'kapasitas_per_kelas' => 50,
+            'kategori' => 'MK Fakultas',
+            'prodi' => 'Fakultas',
+            'prodi_quotas' => [['prodi_id' => $prodiTE->id, 'prodi_nama' => $prodiTE->nama, 'kuota' => 50]],
+            'dosen_ketua_id' => $dosenKetuaLain->id,
+            'tipe' => 'Wajib',
+            'is_active' => true,
+            'status_tawar' => true,
+        ]);
+
+        $this->actingAs($user)->post(route('fakultas.courses.merge'), [
+            'category_code' => 'FST',
+            'course_ids' => [$mkwfTI->id, $mkwfTEDiffKetua->id],
+            'kapasitas_per_kelas' => 100,
+            'prodi_ids' => [$prodiTI->id, $prodiTE->id],
+            'prodi_quota_map' => [$prodiTI->id => 50, $prodiTE->id => 50],
+        ])->assertSessionHas('flash_error');
+
+        $this->assertDatabaseHas('mata_kuliah', ['id' => $mkwfTEDiffKetua->id]);
+
+        // 4. Tolak penggabungan 2 kelas dari Prodi yang SAMA
+        $mkwfTI2 = Course::create([
+            'faculty_id' => $user->fakultas_id,
+            'course_category_id' => $catFST->id,
+            'kode_mk' => 'FST-MRG-TI2',
+            'nama_mk' => 'Kalkulus Dasar',
+            'sks' => 2,
+            'semester' => 1,
+            'kelas' => 'B',
+            'jumlah_kelas' => 1,
+            'kapasitas_per_kelas' => 50,
+            'kategori' => 'MK Fakultas',
+            'prodi' => 'Fakultas',
+            'prodi_quotas' => [['prodi_id' => $prodiTI->id, 'prodi_nama' => $prodiTI->nama, 'kuota' => 50]],
+            'dosen_ketua_id' => $dosenKetua->id,
+            'tipe' => 'Wajib',
+            'is_active' => true,
+            'status_tawar' => true,
+        ]);
+
+        $this->actingAs($user)->post(route('fakultas.courses.merge'), [
+            'category_code' => 'FST',
+            'course_ids' => [$mkwfTI->id, $mkwfTI2->id],
+            'kapasitas_per_kelas' => 100,
+            'prodi_ids' => [$prodiTI->id],
+            'prodi_quota_map' => [$prodiTI->id => 100],
+        ])->assertSessionHas('flash_error');
+
+        $this->assertDatabaseHas('mata_kuliah', ['id' => $mkwfTI2->id]);
+    }
+
+    /**
+     * 33. Test MK Gabungan Lintas Prodi berbagi 1 jadwal yang sama, memilih ruangan sesuai kapasitas total (100),
+     * serta mengunci cohort seluruh Prodi peserta (TI & TE) agar tidak bentrok saat jadwal Prodi di-generate.
+     */
+    public function test_merged_cross_prodi_course_shares_single_schedule_and_blocks_all_participating_prodi_cohorts(): void
+    {
+        $user = $this->fakultasUser();
+        $prodiTI = Prodi::where('kode', 'TI')->firstOrFail();
+        $prodiTE = Prodi::where('kode', 'TE')->firstOrFail();
+        $catUNV = CourseCategory::where('code', 'UNV')->firstOrFail();
+
+        Jadwal::query()->delete();
+        Rombel::query()->delete();
+        MataKuliahDetail::query()->delete();
+        StudyProgramRoom::query()->delete();
+        Ruangan::query()->delete();
+
+        $auditBesar = Ruangan::create([
+            'faculty_id' => $user->fakultas_id,
+            'kode' => 'AUD-100',
+            'nama' => 'Auditorium Besar 120',
+            'tipe' => 'Auditorium',
+            'kapasitas' => 120,
+            'is_active' => true,
+        ]);
+
+        $ruangKecil = Ruangan::create([
+            'faculty_id' => $user->fakultas_id,
+            'kode' => 'R-KECIL',
+            'nama' => 'Ruang Kelas 50',
+            'tipe' => 'Ruang Kelas',
+            'kapasitas' => 50,
+            'prodi' => 'Fakultas',
+            'is_active' => true,
+        ]);
+
+        $ruangProdi1 = Ruangan::create([
+            'faculty_id' => $user->fakultas_id,
+            'kode' => 'R-TI-1',
+            'nama' => 'Ruang TI 1',
+            'tipe' => 'Ruang Kelas',
+            'kapasitas' => 50,
+            'is_active' => true,
+        ]);
+        StudyProgramRoom::create(['room_id' => $ruangProdi1->id, 'study_program_id' => $prodiTI->id]);
+
+        $ruangProdi2 = Ruangan::create([
+            'faculty_id' => $user->fakultas_id,
+            'kode' => 'R-TE-1',
+            'nama' => 'Ruang TE 1',
+            'tipe' => 'Ruang Kelas',
+            'kapasitas' => 50,
+            'is_active' => true,
+        ]);
+        StudyProgramRoom::create(['room_id' => $ruangProdi2->id, 'study_program_id' => $prodiTE->id]);
+
+        $dosenUnv = Dosen::create(['nama' => 'Dr. Dosen Gabungan', 'nidn' => '222001', 'jabatan' => 'Ketua', 'prodi' => 'Fakultas', 'is_active' => true]);
+        $dosenTI = Dosen::create(['nama' => 'Dosen TI, M.Kom.', 'nidn' => '222002', 'jabatan' => 'Ketua', 'prodi' => $prodiTI->nama, 'is_active' => true]);
+        $dosenTE = Dosen::create(['nama' => 'Dosen TE, M.T.', 'nidn' => '222003', 'jabatan' => 'Ketua', 'prodi' => $prodiTE->nama, 'is_active' => true]);
+
+        $mkGabungan = MataKuliahDetail::create([
+            'faculty_id' => $user->fakultas_id,
+            'course_category_id' => $catUNV->id,
+            'kode_mk' => 'UNV-COMB-100',
+            'nama_mk' => 'Kewarganegaraan Gabungan',
+            'sks' => 2,
+            'semester' => 1,
+            'kelas' => 'A',
+            'jumlah_kelas' => 1,
+            'kapasitas_per_kelas' => 100,
+            'kategori' => 'MK Universitas',
+            'prodi' => 'Universitas',
+            'prodi_quotas' => [
+                ['prodi_id' => $prodiTI->id, 'prodi_nama' => $prodiTI->nama, 'kuota' => 50],
+                ['prodi_id' => $prodiTE->id, 'prodi_nama' => $prodiTE->nama, 'kuota' => 50],
+            ],
+            'dosen_ketua_id' => $dosenUnv->id,
+            'tipe' => 'Wajib',
+            'is_active' => true,
+            'status_tawar' => true,
+        ]);
+
+        // MK Prodi TI & MK Prodi TE di Semester 1 Kelas A
+        $mkTI = MataKuliahDetail::create([
+            'kode_mk' => 'IF-101',
+            'nama_mk' => 'Algoritma Pemrograman',
+            'sks' => 2,
+            'semester' => 1,
+            'kelas' => 'A',
+            'jumlah_kelas' => 1,
+            'kapasitas_per_kelas' => 40,
+            'kategori' => 'MK Prodi',
+            'prodi' => $prodiTI->nama,
+            'dosen_ketua_id' => $dosenTI->id,
+            'tipe' => 'Wajib',
+            'is_active' => true,
+            'status_tawar' => true,
+        ]);
+
+        $mkTE = MataKuliahDetail::create([
+            'kode_mk' => 'TE-101',
+            'nama_mk' => 'Rangkaian Listrik',
+            'sks' => 2,
+            'semester' => 1,
+            'kelas' => 'A',
+            'jumlah_kelas' => 1,
+            'kapasitas_per_kelas' => 40,
+            'kategori' => 'MK Prodi',
+            'prodi' => $prodiTE->nama,
+            'dosen_ketua_id' => $dosenTE->id,
+            'tipe' => 'Wajib',
+            'is_active' => true,
+            'status_tawar' => true,
+        ]);
+
+        // 1. Generate Fakultas (Senin 07:30 saja) -> MK Gabungan masuk Auditorium Besar 120 (bukan Ruang 50)
+        $this->actingAs($user)->post(route('fakultas.penjadwalan.generate'), [
+            'tahun_ajaran' => '2025/2026',
+            'semester_mode' => 'ganjil',
+            'target_mk' => 'UNV',
+            'hari' => ['Senin'],
+            'jam_mulai' => ['07:30'],
+        ])->assertRedirect(route('fakultas.penjadwalan'));
+
+        $jadwalGabungan = Jadwal::whereHas('rombel', fn ($q) => $q->where('mata_kuliah_detail_id', $mkGabungan->id))->get();
+        $this->assertCount(1, $jadwalGabungan, 'MK gabungan lintas prodi berbagi 1 jadwal yang sama.');
+        $this->assertSame($auditBesar->id, (int) $jadwalGabungan->first()->ruangan_id);
+        $this->assertNotSame($ruangKecil->id, (int) $jadwalGabungan->first()->ruangan_id);
+        $this->assertSame('Senin', $jadwalGabungan->first()->hari);
+        $this->assertSame('07:30', substr($jadwalGabungan->first()->jam_mulai, 0, 5));
+
+        // Verifikasi halaman penjadwalan menampilkan label Gabungan Prodi & rincian kuota
+        $this->actingAs($user)
+            ->get(route('fakultas.penjadwalan', ['tab' => 'jadwal']))
+            ->assertOk()
+            ->assertSee('Gabungan Prodi')
+            ->assertSee($prodiTI->nama.' (50)')
+            ->assertSee($prodiTE->nama.' (50)');
+
+        // 2. Generate jadwal Prodi TI & Prodi TE di Senin (07:30 & 10:00):
+        // Keduanya WAJIB menghindari Senin 07:30 karena cohort TI Sem 1 Kelas A & TE Sem 1 Kelas A terkunci oleh MK Gabungan!
+        $scheduler = app(\App\Services\SchedulerService::class);
+        $scheduler->generate(1, $prodiTI->nama, [
+            'hari' => ['Senin'],
+            'jam_mulai' => ['07:30', '10:00'],
+            'prodi_id' => $prodiTI->id,
+        ]);
+        $scheduler->generate(1, $prodiTE->nama, [
+            'hari' => ['Senin'],
+            'jam_mulai' => ['07:30', '10:00'],
+            'prodi_id' => $prodiTE->id,
+        ]);
+
+        $jadwalTI = Jadwal::whereHas('rombel', fn ($q) => $q->where('mata_kuliah_detail_id', $mkTI->id))->firstOrFail();
+        $jadwalTE = Jadwal::whereHas('rombel', fn ($q) => $q->where('mata_kuliah_detail_id', $mkTE->id))->firstOrFail();
+
+        $this->assertSame('10:00', substr($jadwalTI->jam_mulai, 0, 5), 'Prodi TI tidak boleh bentrok dengan slot MK Gabungan (07:30).');
+        $this->assertSame('10:00', substr($jadwalTE->jam_mulai, 0, 5), 'Prodi TE tidak boleh bentrok dengan slot MK Gabungan (07:30).');
+    }
+
+    /**
+     * 34. Test kode MK sama diperbolehkan untuk kelas berbeda (misal Agama Kelas A & Kelas B)
+     * maupun untuk Prodi berbeda, dan tetap menolak duplikat identik (kode + kelas + prodi sama).
+     */
+    public function test_fakultas_allows_same_course_code_for_different_class_or_different_prodi(): void
+    {
+        $user = $this->fakultasUser();
+        $prodiTI = Prodi::where('kode', 'TI')->firstOrFail();
+        $prodiTE = Prodi::where('kode', 'TE')->firstOrFail();
+
+        // 1. Input Agama Kelas A (Prodi TI)
+        $this->actingAs($user)->post(route('fakultas.courses.store'), [
+            'category_code' => 'UNV',
+            'code' => 'UNV-AGM',
+            'name' => 'Pendidikan Agama',
+            'sks' => 2,
+            'semester' => 1,
+            'kelas' => 'A',
+            'kapasitas_per_kelas' => 40,
+            'type' => 'THEORY',
+            'prodi_ids' => [$prodiTI->id],
+            'prodi_quota_map' => [$prodiTI->id => 40],
+        ])->assertRedirect(route('fakultas.mkwu'))
+            ->assertSessionHas('flash_success');
+
+        // 2. Input Agama Kelas B dengan kode MK yang SAMA -> WAJIB berhasil
+        $this->actingAs($user)->post(route('fakultas.courses.store'), [
+            'category_code' => 'UNV',
+            'code' => 'UNV-AGM',
+            'name' => 'Pendidikan Agama',
+            'sks' => 2,
+            'semester' => 1,
+            'kelas' => 'B',
+            'kapasitas_per_kelas' => 45,
+            'type' => 'THEORY',
+            'prodi_ids' => [$prodiTI->id],
+            'prodi_quota_map' => [$prodiTI->id => 45],
+        ])->assertRedirect(route('fakultas.mkwu'))
+            ->assertSessionHas('flash_success');
+
+        // 3. Input Agama Kelas A untuk Prodi TE (kode & kelas sama tapi beda Prodi) -> WAJIB berhasil
+        $this->actingAs($user)->post(route('fakultas.courses.store'), [
+            'category_code' => 'UNV',
+            'code' => 'UNV-AGM',
+            'name' => 'Pendidikan Agama',
+            'sks' => 2,
+            'semester' => 1,
+            'kelas' => 'A',
+            'kapasitas_per_kelas' => 40,
+            'type' => 'THEORY',
+            'prodi_ids' => [$prodiTE->id],
+            'prodi_quota_map' => [$prodiTE->id => 40],
+        ])->assertRedirect(route('fakultas.mkwu'))
+            ->assertSessionHas('flash_success');
+
+        $this->assertSame(3, Course::where('kode_mk', 'UNV-AGM')->count());
+
+        // 4. Input duplikat persis sama (UNV-AGM Kelas A Prodi TI) -> ditolak
+        $this->actingAs($user)->post(route('fakultas.courses.store'), [
+            'category_code' => 'UNV',
+            'code' => 'UNV-AGM',
+            'name' => 'Pendidikan Agama',
+            'sks' => 2,
+            'semester' => 1,
+            'kelas' => 'A',
+            'kapasitas_per_kelas' => 40,
+            'type' => 'THEORY',
+            'prodi_ids' => [$prodiTI->id],
+            'prodi_quota_map' => [$prodiTI->id => 40],
+        ])->assertSessionHasErrors('code');
+
+        // Pastikan halaman MKWU menampilkan Kelas A & Kelas B dengan benar tanpa saling timpa
+        $this->actingAs($user)
+            ->get(route('fakultas.mkwu', ['search' => 'UNV-AGM']))
+            ->assertOk()
+            ->assertSee('Kelas A')
+            ->assertSee('Kelas B');
     }
 }

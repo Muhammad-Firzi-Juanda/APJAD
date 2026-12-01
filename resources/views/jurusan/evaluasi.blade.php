@@ -4,16 +4,16 @@
 
 @section('content')
 <div class="admin-layout">
-    @include('jurusan.sidebar', ['active' => 'evaluasi'])
+    @include('partials.smart-sidebar', ['active' => 'evaluasi', 'activeFakultas' => 'evaluasi', 'activeAdmin' => 'jurusan-evaluasi'])
 
     <main class="admin-main">
         <header class="admin-header">
-            <div class="user-badge">
-                <span>{{ Auth::user()->role }}, <span class="user-name">{{ Auth::user()->nama }}</span> ({{ $jurusan->kode ?? 'JURUSAN' }})</span>
-            </div>
+            @include('partials.smart-user-badge')
         </header>
 
         <section class="admin-content">
+            @include('partials.admin-scope-switcher', ['type' => 'jurusan', 'currentId' => $jurusan->id ?? null])
+
             @if (session('flash_success'))
                 <div class="flash-alert success">
                     <span>{{ session('flash_success') }}</span>
@@ -25,6 +25,17 @@
                 <div class="flash-alert error" style="background:#fee2e2; border-color:#fca5a5; color:#991b1b; padding:12px 16px; border-radius:8px; margin-bottom:20px; display:flex; justify-content:space-between; align-items:center;">
                     <span>{{ session('flash_error') }}</span>
                     <button type="button" onclick="this.parentElement.remove()" style="background:none;border:none;cursor:pointer;">✕</button>
+                </div>
+            @endif
+
+            @if ($errors->any())
+                <div class="flash-alert error" style="background:#fee2e2; border:1px solid #fca5a5; color:#991b1b; padding:12px 16px; border-radius:8px; margin-bottom:20px; display:flex; justify-content:space-between; align-items:flex-start; gap:12px;">
+                    <ul style="margin:0; padding-left:18px; font-size:0.88rem;">
+                        @foreach ($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                    <button type="button" onclick="this.parentElement.remove()" style="background:none;border:none;cursor:pointer;color:#991b1b;font-weight:700;">✕</button>
                 </div>
             @endif
 
@@ -193,10 +204,10 @@
                 <div class="modal-form-row">
                     <label for="prodi_id">Program Studi Tujuan <span style="color:#ef4444;">*</span></label>
                     <div class="modal-input-container">
-                        <select name="prodi_id" id="prodi_id" required style="width:100%; height:38px; border-radius:6px; border:1px solid #cbd5e1; padding:0 10px;">
+                        <select name="prodi_id" id="prodi_id" required onchange="filterJadwalOptionsByProdi()" style="width:100%; height:38px; border-radius:6px; border:1px solid #cbd5e1; padding:0 10px;">
                             <option value="">-- Pilih Program Studi --</option>
                             @foreach($prodis as $p)
-                                <option value="{{ $p->id }}">{{ $p->nama }}</option>
+                                <option value="{{ $p->id }}" {{ old('prodi_id') == $p->id ? 'selected' : '' }}>{{ $p->nama }}</option>
                             @endforeach
                         </select>
                     </div>
@@ -208,7 +219,7 @@
                         <select name="jadwal_id" id="jadwal_id" style="width:100%; height:38px; border-radius:6px; border:1px solid #cbd5e1; padding:0 10px;">
                             <option value="">-- Tidak terkait jadwal khusus / Catatan Umum --</option>
                             @foreach($jadwalOptions as $jo)
-                                <option value="{{ $jo->id }}">
+                                <option value="{{ $jo->id }}" data-prodi-id="{{ $jadwalProdiMap[$jo->id] ?? '' }}" {{ old('jadwal_id') == $jo->id ? 'selected' : '' }}>
                                     [{{ $jo->rombel->mataKuliah->prodi ?? 'Prodi' }}] {{ $jo->rombel->mataKuliah->nama_mk ?? 'MK' }} ({{ $jo->kelas_label }}) - {{ $jo->hari }} {{ substr($jo->jam_mulai,0,5) }}
                                 </option>
                             @endforeach
@@ -221,7 +232,7 @@
                     <div class="modal-input-container">
                         <select name="kategori" id="kategori" required style="width:100%; height:38px; border-radius:6px; border:1px solid #cbd5e1; padding:0 10px;">
                             @foreach($listKategori as $kat)
-                                <option value="{{ $kat }}">{{ $kat }}</option>
+                                <option value="{{ $kat }}" {{ old('kategori') === $kat ? 'selected' : '' }}>{{ $kat }}</option>
                             @endforeach
                         </select>
                     </div>
@@ -230,14 +241,14 @@
                 <div class="modal-form-row">
                     <label for="judul">Judul Catatan <span style="color:#ef4444;">*</span></label>
                     <div class="modal-input-container">
-                        <input type="text" name="judul" id="judul" placeholder="Contoh: Penyesuaian Ruang Kuliah Kelas Paralel" required style="width:100%; height:38px; border-radius:6px; border:1px solid #cbd5e1; padding:0 12px;">
+                        <input type="text" name="judul" id="judul" value="{{ old('judul') }}" placeholder="Contoh: Penyesuaian Ruang Kuliah Kelas Paralel" required style="width:100%; height:38px; border-radius:6px; border:1px solid #cbd5e1; padding:0 12px;">
                     </div>
                 </div>
 
                 <div class="modal-form-row">
                     <label for="catatan_rekomendasi">Isi Catatan & Rekomendasi Perbaikan <span style="color:#ef4444;">*</span></label>
                     <div class="modal-input-container">
-                        <textarea name="catatan_rekomendasi" id="catatan_rekomendasi" rows="4" placeholder="Uraikan temuan hasil monitoring dan rekomendasi perbaikan untuk Admin Prodi..." required style="width:100%; border-radius:6px; border:1px solid #cbd5e1; padding:10px; font-family:inherit; font-size:0.88rem;"></textarea>
+                        <textarea name="catatan_rekomendasi" id="catatan_rekomendasi" rows="4" placeholder="Uraikan temuan hasil monitoring dan rekomendasi perbaikan untuk Admin Prodi..." required style="width:100%; border-radius:6px; border:1px solid #cbd5e1; padding:10px; font-family:inherit; font-size:0.88rem;">{{ old('catatan_rekomendasi') }}</textarea>
                     </div>
                 </div>
 
@@ -253,8 +264,45 @@
 </div>
 
 <script>
-function openModal(id) { document.getElementById(id).classList.add('show'); }
+function filterJadwalOptionsByProdi() {
+    const prodiSelect = document.getElementById('prodi_id');
+    const jadwalSelect = document.getElementById('jadwal_id');
+    if (!prodiSelect || !jadwalSelect) return;
+
+    const selectedProdiId = prodiSelect.value;
+    let currentStillVisible = false;
+
+    Array.from(jadwalSelect.options).forEach((opt) => {
+        if (!opt.value) {
+            opt.hidden = false;
+            opt.disabled = false;
+            return;
+        }
+        const optProdiId = opt.getAttribute('data-prodi-id') || '';
+        const shouldShow = !selectedProdiId || (optProdiId === selectedProdiId);
+        opt.hidden = !shouldShow;
+        opt.disabled = !shouldShow;
+        if (shouldShow && opt.value === jadwalSelect.value) {
+            currentStillVisible = true;
+        }
+    });
+
+    if (jadwalSelect.value && !currentStillVisible) {
+        jadwalSelect.value = '';
+    }
+}
+
+function openModal(id) {
+    document.getElementById(id).classList.add('show');
+    if (id === 'modalCatatanBaru') {
+        filterJadwalOptionsByProdi();
+    }
+}
 function closeModal(id) { document.getElementById(id).classList.remove('show'); }
+
+document.addEventListener('DOMContentLoaded', function () {
+    filterJadwalOptionsByProdi();
+});
 </script>
 @endsection
 

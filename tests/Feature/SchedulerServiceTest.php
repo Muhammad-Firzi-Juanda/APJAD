@@ -748,6 +748,7 @@ class SchedulerServiceTest extends TestCase
         $this->assertFalse($bentrok, 'Jadwal otomatis tidak boleh bentrok dengan slot ruangan jadwal manual.');
     }
 
+<<<<<<< HEAD
     /**
      * Memastikan dosen yang mengajar beberapa mata kuliah (atau mata kuliah berbeda)
      * dijadwalkan secara berurutan padat dalam satu hari (misal 07:30 - 10:00 lanjut 10:00 - dst).
@@ -817,5 +818,17 @@ class SchedulerServiceTest extends TestCase
         $gap = abs($mulai2 - $selesai1);
 
         $this->assertLessThanOrEqual(90, $gap, 'Jadwal dosen harus berurutan langsung (07:30 - 10:00 lanjut 10:00 - 12:30 / 13:00) tanpa jam kosong panjang');
+=======
+    public function test_optimasi_multi_kandidat_dan_minimalkan_gap_mahasiswa(): void
+    {
+        $hasil = $this->generate(self::SEMESTER);
+
+        $this->assertArrayHasKey('statistik', $hasil);
+        $this->assertArrayHasKey('skor_efisiensi', $hasil['statistik']);
+        $this->assertArrayHasKey('strategi_terpilih', $hasil['statistik']);
+        $this->assertGreaterThanOrEqual(3, $hasil['statistik']['kandidat_dievaluasi']);
+        $this->assertSame(0, $hasil['statistik']['gap_panjang_mahasiswa'], 'Jadwal mahasiswa seharusnya tidak memiliki jam kosong 3-4 jam dalam satu hari.');
+        $this->assertStringContainsString('OPTIMASI | Kandidat dievaluasi:', implode("\n", $hasil['log']));
+>>>>>>> f6f968c (Update project)
     }
 }

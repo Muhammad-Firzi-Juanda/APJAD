@@ -4,20 +4,38 @@
 
 @section('content')
 <div class="admin-layout">
-    @include('prodi.sidebar', ['active' => 'dashboard'])
+    @include('partials.smart-sidebar', ['active' => 'dashboard', 'activeFakultas' => 'dashboard', 'activeAdmin' => 'prodi-dashboard'])
 
     <main class="admin-main">
         <header class="admin-header">
-            <div class="user-badge">
-                <span>{{ Auth::user()->role }}, <span class="user-name">{{ Auth::user()->nama }}</span> ({{ Auth::user()->prodi->kode ?? 'PRODI' }})</span>
-            </div>
+            @include('partials.smart-user-badge')
         </header>
 
         <section class="admin-content">
+            @include('partials.admin-scope-switcher', ['type' => 'prodi', 'currentId' => $prodi->id ?? null])
+
             @if (session('flash_success'))
                 <div class="flash-alert success">
                     <span>{{ session('flash_success') }}</span>
                     <button type="button" onclick="this.parentElement.remove()" style="background:none;border:none;cursor:pointer;">✕</button>
+                </div>
+            @endif
+
+            @if (session('flash_error'))
+                <div class="flash-alert error" style="background:#fee2e2; border:1px solid #fca5a5; color:#991b1b; padding:12px 16px; border-radius:8px; margin-bottom:20px; display:flex; justify-content:space-between; align-items:center;">
+                    <span>{{ session('flash_error') }}</span>
+                    <button type="button" onclick="this.parentElement.remove()" style="background:none;border:none;cursor:pointer;color:#991b1b;font-weight:700;">✕</button>
+                </div>
+            @endif
+
+            @if ($errors->any())
+                <div class="flash-alert error" style="background:#fee2e2; border:1px solid #fca5a5; color:#991b1b; padding:12px 16px; border-radius:8px; margin-bottom:20px; display:flex; justify-content:space-between; align-items:flex-start; gap:12px;">
+                    <ul style="margin:0; padding-left:18px; font-size:0.88rem;">
+                        @foreach ($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                    <button type="button" onclick="this.parentElement.remove()" style="background:none;border:none;cursor:pointer;color:#991b1b;font-weight:700;">✕</button>
                 </div>
             @endif
 
@@ -177,7 +195,7 @@
                                     <th>Dosen Anggota</th>
                                     <th style="text-align:center;">Kelas</th>
                                     <th style="text-align:center;">Kapasitas</th>
-                                    <th style="text-align:center;">Lab</th>
+                                    <th style="text-align:center;">Jenis</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -197,9 +215,9 @@
                                         <td style="text-align:center;">{{ $mk->kapasitas_per_kelas }}</td>
                                         <td style="text-align:center;">
                                             @if($mk->butuh_lab)
-                                                <span class="badge-tipe pilihan">Ya</span>
+                                                <span class="badge-tipe pilihan">Praktikum{{ !empty($mk->jenis_praktikum) ? ' ('.$mk->jenis_praktikum.')' : '' }}</span>
                                             @else
-                                                <span class="badge-tipe wajib">Tidak</span>
+                                                <span class="badge-tipe wajib">Teori</span>
                                             @endif
                                         </td>
                                     </tr>
@@ -538,10 +556,10 @@
                 <div class="modal-form-row">
                     <label for="jadwal_rombel">Rombel</label>
                     <div class="modal-input-container">
-                        <select id="jadwal_rombel" name="rombel_id" required>
+                        <select id="jadwal_rombel" name="rombel_id" required onchange="refreshDashboardScheduleSlots()">
                             <option value="">Pilih Rombel</option>
                             @foreach ($rombelProdi as $r)
-                                <option value="{{ $r->id }}">{{ $r->kode_rombel }} @if($r->kelas) ({{ $r->kelas }})@endif - {{ $r->mataKuliah->nama_mk ?? '' }} ({{ $r->mataKuliah->kode_mk ?? '' }})</option>
+                                <option value="{{ $r->id }}" data-sks="{{ $r->mataKuliah->sks ?? 2 }}">{{ $r->kode_rombel }} @if($r->kelas) ({{ $r->kelas }})@endif - {{ $r->mataKuliah->nama_mk ?? '' }} ({{ $r->mataKuliah->sks ?? 2 }} SKS)</option>
                             @endforeach
                         </select>
                     </div>
@@ -550,8 +568,7 @@
                 <div class="modal-form-row">
                     <label for="jadwal_hari">Hari</label>
                     <div class="modal-input-container">
-                        <select id="jadwal_hari" name="hari" required>
-                            <option value="">Pilih Hari</option>
+                        <select id="jadwal_hari" name="hari" required onchange="refreshDashboardScheduleSlots()">
                             <option value="Senin">Senin</option>
                             <option value="Selasa">Selasa</option>
                             <option value="Rabu">Rabu</option>
@@ -562,53 +579,25 @@
                 </div>
 
                 <div class="modal-form-row">
-                    <label for="jadwal_jam_mulai">Jam Mulai</label>
-                    <div class="modal-input-container">
-                        <select id="jadwal_jam_mulai" name="jam_mulai" required>
-                            <option value="">Pilih Jam</option>
-                            <option value="07:30">07:30</option>
-                            <option value="08:20">08:20</option>
-                            <option value="09:10">09:10</option>
-                            <option value="10:00">10:00</option>
-                            <option value="10:50">10:50</option>
-                            <option value="11:40">11:40</option>
-                            <option value="13:00">13:00</option>
-                            <option value="13:50">13:50</option>
-                            <option value="14:40">14:40</option>
-                            <option value="15:30">15:30</option>
-                        </select>
-                    </div>
-                </div>
-
-                <div class="modal-form-row">
-                    <label for="jadwal_jam_selesai">Jam Selesai</label>
-                    <div class="modal-input-container">
-                        <select id="jadwal_jam_selesai" name="jam_selesai" required>
-                            <option value="">Pilih Jam</option>
-                            <option value="08:20">08:20</option>
-                            <option value="09:10">09:10</option>
-                            <option value="10:00">10:00</option>
-                            <option value="10:50">10:50</option>
-                            <option value="11:40">11:40</option>
-                            <option value="12:30">12:30</option>
-                            <option value="13:50">13:50</option>
-                            <option value="14:40">14:40</option>
-                            <option value="15:30">15:30</option>
-                            <option value="16:20">16:20</option>
-                            <option value="17:10">17:10</option>
-                        </select>
-                    </div>
-                </div>
-
-                <div class="modal-form-row">
                     <label for="jadwal_ruangan">Ruangan</label>
                     <div class="modal-input-container">
-                        <select id="jadwal_ruangan" name="ruangan_id" required>
+                        <select id="jadwal_ruangan" name="ruangan_id" required onchange="refreshDashboardScheduleSlots()">
                             <option value="">Pilih Ruangan</option>
                             @foreach ($ruangans as $r)
                                 <option value="{{ $r->id }}">{{ $r->kode }} ({{ $r->nama ?? '' }})</option>
                             @endforeach
                         </select>
+                    </div>
+                </div>
+
+                <div class="modal-form-row">
+                    <label for="jadwal_slot_waktu">Slot Waktu Tersisa (Sesuai SKS, Hari &amp; Ruangan)</label>
+                    <div class="modal-input-container">
+                        <select id="jadwal_slot_waktu" required onchange="onDashboardSlotChange(this)">
+                            <option value="">-- Pilih Rombel &amp; Ruangan dulu --</option>
+                        </select>
+                        <input type="hidden" id="jadwal_jam_mulai" name="jam_mulai" value="07:30">
+                        <input type="hidden" id="jadwal_jam_selesai" name="jam_selesai" value="09:10">
                     </div>
                 </div>
 
@@ -634,6 +623,90 @@
 </div>
 
 <script>
+const DASHBOARD_OCCUPIED_SLOTS = @json($occupiedScheduleSlots ?? []);
+
+function refreshDashboardScheduleSlots() {
+    const rombelEl = document.getElementById('jadwal_rombel');
+    const hariEl = document.getElementById('jadwal_hari');
+    const ruanganEl = document.getElementById('jadwal_ruangan');
+    const slotSelect = document.getElementById('jadwal_slot_waktu');
+    const mulaiInput = document.getElementById('jadwal_jam_mulai');
+    const selesaiInput = document.getElementById('jadwal_jam_selesai');
+    if (!rombelEl || !hariEl || !slotSelect) return;
+
+    const opt = rombelEl.options[rombelEl.selectedIndex];
+    if (!opt || !opt.value) {
+        slotSelect.innerHTML = '<option value="">-- Pilih Rombel dulu --</option>';
+        return;
+    }
+
+    const sksNum = Math.max(1, parseInt(opt.getAttribute('data-sks') || '2', 10));
+    const durasiMenit = sksNum * 50;
+    const selectedHari = hariEl.value || 'Senin';
+    const selectedRuanganId = ruanganEl ? ruanganEl.value : '';
+    const startSlots = ['07:30', '10:00', '13:00', '14:50', '15:30'];
+
+    const toMinutes = (hhmm) => {
+        const [h, m] = (hhmm || '00:00').split(':').map(Number);
+        return h * 60 + m;
+    };
+    const toHHMM = (mins) => {
+        const h = String(Math.floor(mins / 60)).padStart(2, '0');
+        const m = String(mins % 60).padStart(2, '0');
+        return `${h}:${m}`;
+    };
+
+    slotSelect.innerHTML = '';
+    const validOptions = [];
+
+    startSlots.forEach(startStr => {
+        const startMin = toMinutes(startStr);
+        const endMin = startMin + durasiMenit;
+        if ((startMin < 750 && endMin > 750) || endMin > 1110) return;
+        if (selectedHari === 'Jumat' && startMin < 770 && endMin > 710) return;
+        if (selectedRuanganId) {
+            const occupied = DASHBOARD_OCCUPIED_SLOTS.some(s =>
+                s.hari === selectedHari &&
+                String(s.ruangan_id || '') === String(selectedRuanganId) &&
+                startMin < toMinutes(s.jam_selesai) &&
+                endMin > toMinutes(s.jam_mulai)
+            );
+            if (occupied) return;
+        }
+        validOptions.push({ start: startStr, end: toHHMM(endMin) });
+    });
+
+    if (validOptions.length === 0) {
+        slotSelect.innerHTML = '<option value="">-- Semua slot waktu di ruangan & hari ini sudah terpakai --</option>';
+        if (mulaiInput) mulaiInput.value = '';
+        if (selesaiInput) selesaiInput.value = '';
+        return;
+    }
+
+    validOptions.forEach((o, idx) => {
+        const el = document.createElement('option');
+        el.value = `${o.start}|${o.end}`;
+        el.textContent = `${o.start} - ${o.end} (${sksNum} SKS)`;
+        if (idx === 0) el.selected = true;
+        slotSelect.appendChild(el);
+    });
+
+    if (mulaiInput && selesaiInput) {
+        mulaiInput.value = validOptions[0].start;
+        selesaiInput.value = validOptions[0].end;
+    }
+}
+
+function onDashboardSlotChange(select) {
+    const [mulai, selesai] = (select.value || '').split('|');
+    const mulaiInput = document.getElementById('jadwal_jam_mulai');
+    const selesaiInput = document.getElementById('jadwal_jam_selesai');
+    if (mulai && selesai && mulaiInput && selesaiInput) {
+        mulaiInput.value = mulai;
+        selesaiInput.value = selesai;
+    }
+}
+
 function openModal(id) { document.getElementById(id).classList.add('show'); }
 function closeModal(id) { document.getElementById(id).classList.remove('show'); }
 function showSection(event, id, element) {
@@ -642,7 +715,7 @@ function showSection(event, id, element) {
     let target = document.getElementById(id);
     if(target) target.style.display = 'block';
     if (element) {
-        document.querySelectorAll('.sidebar-nav .sidebar-link').forEach(function(link) { link.classList.remove('active'); });
+        document.querySelectorAll('.sidebar-nav a.sidebar-link').forEach(function(link) { link.classList.remove('active'); });
         element.classList.add('active');
     }
     if (id) {

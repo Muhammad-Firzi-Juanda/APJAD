@@ -4,8 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Enums\UserRole;
 use App\Models\Fakultas;
+use App\Models\Laboratory;
 use App\Models\Prodi;
 use App\Models\Room;
+use App\Models\StudyProgramLaboratory;
 use App\Models\StudyProgramRoom;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -38,30 +40,30 @@ class FakultasRoomController extends Controller
     {
         $facultyId = $this->getFacultyId();
 
-        $query = Room::with('studyPrograms')->where('faculty_id', $facultyId);
+        $query = Room::with(['studyPrograms', 'allocations.studyProgram'])->where('faculty_id', $facultyId);
 
         if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('code', 'like', "%{$search}%");
+                $q->where('nama', 'like', "%{$search}%")
+                    ->orWhere('kode', 'like', "%{$search}%");
             });
         }
 
         if ($request->filled('type') && in_array($request->type, ['Kelas', 'Labor', 'CLASSROOM', 'LABORATORY'], true)) {
             if ($request->type === 'Kelas' || $request->type === 'CLASSROOM') {
-                $query->whereIn('type', ['Kelas', 'CLASSROOM']);
+                $query->whereIn('tipe', ['Ruang Kelas', 'Kelas', 'CLASSROOM']);
             } else {
-                $query->whereIn('type', ['Labor', 'LABORATORY', 'Lab']);
+                $query->whereIn('tipe', ['Lab', 'Labor', 'LABORATORY']);
             }
         }
 
         if ($request->filled('status') && in_array($request->status, ['ACTIVE', 'INACTIVE'], true)) {
-            $query->where('status', $request->status);
+            $query->where('is_active', $request->status === 'ACTIVE');
         }
 
         if ($request->filled('min_capacity') && is_numeric($request->min_capacity)) {
-            $query->where('capacity', '>=', (int) $request->min_capacity);
+            $query->where('kapasitas', '>=', (int) $request->min_capacity);
         }
 
         $rooms = $query->orderBy('id')->paginate(15)->withQueryString();
@@ -83,9 +85,44 @@ class FakultasRoomController extends Controller
             ->paginate(20, ['*'], 'alokasi_page')
             ->withQueryString();
 
+        // Data Section 2: Laboratorium & Alokasi Laboratorium ke Prodi (1 halaman terpadu)
+        $labQuery = Laboratory::with(['studyPrograms', 'allocations.studyProgram'])
+            ->where('faculty_id', $facultyId);
+
+        if ($request->filled('lab_search')) {
+            $labSearch = trim((string) $request->lab_search);
+            $labQuery->where(function ($q) use ($labSearch) {
+                $q->where('name', 'like', "%{$labSearch}%")
+                    ->orWhere('lab_type', 'like', "%{$labSearch}%");
+            });
+        }
+
+        if ($request->filled('lab_status') && in_array($request->lab_status, ['ACTIVE', 'INACTIVE'], true)) {
+            $labQuery->where('status', $request->lab_status);
+        }
+
+        $laboratories = $labQuery->orderBy('id')->get();
+        $allLabs = Laboratory::with('studyPrograms')
+            ->where('faculty_id', $facultyId)
+            ->orderBy('id')
+            ->get();
+        $labAllocations = StudyProgramLaboratory::with(['laboratory', 'studyProgram'])
+            ->whereHas('laboratory', fn ($q) => $q->where('faculty_id', $facultyId))
+            ->orderBy('laboratory_id')
+            ->get();
+
         $activeTab = $request->query('tab', 'ruangan');
 
-        return view('fakultas.resources.rooms', compact('rooms', 'allRooms', 'prodis', 'allocations', 'activeTab'));
+        return view('fakultas.resources.rooms', compact(
+            'rooms',
+            'allRooms',
+            'prodis',
+            'allocations',
+            'laboratories',
+            'allLabs',
+            'labAllocations',
+            'activeTab'
+        ));
     }
 
     public function store(Request $request)
@@ -97,13 +134,13 @@ class FakultasRoomController extends Controller
                 'nullable',
                 'string',
                 'max:30',
-                Rule::unique('rooms', 'code')->where(fn ($q) => $q->where('faculty_id', $facultyId)),
+                Rule::unique('ruangan', 'kode')->where(fn ($q) => $q->where('faculty_id', $facultyId)),
             ],
             'name' => [
                 'required',
                 'string',
                 'max:100',
-                Rule::unique('rooms', 'name')->where(fn ($q) => $q->where('faculty_id', $facultyId)),
+                Rule::unique('ruangan', 'nama')->where(fn ($q) => $q->where('faculty_id', $facultyId)),
             ],
             'capacity' => 'required|integer|min:1|max:500',
             'type' => 'nullable|in:CLASSROOM,Kelas,Labor,LABORATORY',
@@ -126,7 +163,7 @@ class FakultasRoomController extends Controller
             $prefix = in_array($type, ['Labor', 'LABORATORY'], true) ? 'LAB-' : 'R-';
             $count = Room::where('faculty_id', $facultyId)->count() + 1;
             $code = $prefix.str_pad((string) $count, 2, '0', STR_PAD_LEFT);
-            while (Room::where('faculty_id', $facultyId)->where('code', $code)->exists()) {
+            while (Room::where('faculty_id', $facultyId)->where('kode', $code)->exists()) {
                 $count++;
                 $code = $prefix.str_pad((string) $count, 2, '0', STR_PAD_LEFT);
             }
@@ -173,7 +210,7 @@ class FakultasRoomController extends Controller
                 'nullable',
                 'string',
                 'max:30',
-                Rule::unique('rooms', 'code')
+                Rule::unique('ruangan', 'kode')
                     ->where(fn ($q) => $q->where('faculty_id', $facultyId))
                     ->ignore($room->id),
             ],
@@ -181,7 +218,7 @@ class FakultasRoomController extends Controller
                 'required',
                 'string',
                 'max:100',
-                Rule::unique('rooms', 'name')
+                Rule::unique('ruangan', 'nama')
                     ->where(fn ($q) => $q->where('faculty_id', $facultyId))
                     ->ignore($room->id),
             ],
@@ -208,7 +245,7 @@ class FakultasRoomController extends Controller
         ]);
 
         // Hanya ubah alokasi Prodi jika field alokasi benar-benar dikirim secara eksplisit
-        if ($request->has('study_program_ids')) {
+        if ($request->has('study_program_ids') || $request->boolean('sync_prodi')) {
             $validProdiIds = Prodi::where('fakultas_id', $facultyId)
                 ->where('status', Prodi::STATUS_ACTIVE)
                 ->whereIn('id', $validated['study_program_ids'] ?? [])
@@ -305,7 +342,7 @@ class FakultasRoomController extends Controller
 
         $validated = $request->validate([
             'selected_ids' => 'required|array|min:1',
-            'selected_ids.*' => 'integer|exists:rooms,id',
+            'selected_ids.*' => 'integer|exists:ruangan,id',
         ]);
 
         $deletedCount = Room::where('faculty_id', $facultyId)

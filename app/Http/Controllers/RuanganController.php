@@ -57,9 +57,14 @@ class RuanganController extends Controller
     {
         $this->authorizeRoomManager();
         $validated = $request->validate([
+<<<<<<< HEAD
             'kode' => ['required', 'string', 'max:30', 'unique:ruangans,kode'],
+=======
+            'kode' => ['required', 'string', 'max:20', 'unique:ruangan,kode'],
+>>>>>>> f6f968c (Update project)
             'nama' => ['required', 'string', 'max:100'],
             'tipe' => ['required', 'string', Rule::in(['Lab', 'Ruang Kelas', 'Aula', 'Auditorium', 'Lainnya'])],
+            'prodi' => ['nullable', 'string', 'max:100'],
             'kapasitas' => ['required', 'integer', 'min:1', 'max:500'],
             'gedung' => ['nullable', 'string', 'max:50'],
             'lantai' => ['nullable', 'string', 'max:10'],
@@ -72,6 +77,15 @@ class RuanganController extends Controller
             'tipe.required' => 'Tipe ruangan wajib dipilih.',
             'kapasitas.required' => 'Kapasitas ruangan wajib diisi.',
         ]);
+
+        if (($validated['tipe'] ?? '') === 'Lab' && empty($validated['prodi'])) {
+            $key = Ruangan::normalizeProdiKey($validated['nama']) ?? Ruangan::normalizeProdiKey($validated['kode']);
+            $validated['prodi'] = match ($key) {
+                'informatika' => 'Teknik Informatika',
+                'elektro' => 'Teknik Elektro',
+                default => null,
+            };
+        }
 
         $validated['is_active'] = $request->has('is_active') ? (bool) $request->input('is_active') : true;
 
@@ -111,9 +125,14 @@ class RuanganController extends Controller
     {
         $this->authorizeRoomManager();
         $validated = $request->validate([
+<<<<<<< HEAD
             'kode' => ['required', 'string', 'max:30', Rule::unique('ruangans', 'kode')->ignore($ruangan->id)],
+=======
+            'kode' => ['required', 'string', 'max:20', Rule::unique('ruangan', 'kode')->ignore($ruangan->id)],
+>>>>>>> f6f968c (Update project)
             'nama' => ['required', 'string', 'max:100'],
             'tipe' => ['required', 'string', Rule::in(['Lab', 'Ruang Kelas', 'Aula', 'Auditorium', 'Lainnya'])],
+            'prodi' => ['nullable', 'string', 'max:100'],
             'kapasitas' => ['required', 'integer', 'min:1', 'max:500'],
             'gedung' => ['nullable', 'string', 'max:50'],
             'lantai' => ['nullable', 'string', 'max:10'],
@@ -126,6 +145,15 @@ class RuanganController extends Controller
             'tipe.required' => 'Tipe ruangan wajib dipilih.',
             'kapasitas.required' => 'Kapasitas ruangan wajib diisi.',
         ]);
+
+        if (($validated['tipe'] ?? '') === 'Lab' && ! $request->has('prodi')) {
+            $key = Ruangan::normalizeProdiKey($validated['nama']) ?? Ruangan::normalizeProdiKey($validated['kode']);
+            $validated['prodi'] = match ($key) {
+                'informatika' => 'Teknik Informatika',
+                'elektro' => 'Teknik Elektro',
+                default => $ruangan->prodi,
+            };
+        }
 
         $validated['is_active'] = $request->has('is_active') ? (bool) $request->input('is_active') : $ruangan->is_active;
 

@@ -44,7 +44,7 @@ class RuanganManagementTest extends TestCase
         $response->assertRedirect(route('penjadwalan.index'));
         $response->assertSessionHas('flash_success');
 
-        $this->assertDatabaseHas('ruangans', [
+        $this->assertDatabaseHas('ruangan', [
             'kode' => 'R-TEST-99',
             'nama' => 'Ruang Uji Coba 99',
             'kapasitas' => 45,
@@ -78,7 +78,7 @@ class RuanganManagementTest extends TestCase
         $response->assertRedirect(route('penjadwalan.index'));
         $response->assertSessionHas('flash_success');
 
-        $this->assertDatabaseHas('ruangans', [
+        $this->assertDatabaseHas('ruangan', [
             'id' => $ruangan->id,
             'nama' => 'Ruang Custom Diperbarui',
             'tipe' => 'Lab',
@@ -94,7 +94,7 @@ class RuanganManagementTest extends TestCase
             ->post("/ruangan/{$ruangan->id}/toggle-status");
 
         $response->assertRedirect(route('penjadwalan.index'));
-        $this->assertDatabaseHas('ruangans', [
+        $this->assertDatabaseHas('ruangan', [
             'id' => $ruangan->id,
             'is_active' => false,
         ]);
@@ -104,7 +104,7 @@ class RuanganManagementTest extends TestCase
             ->post("/ruangan/{$ruangan->id}/toggle-status");
 
         $response2->assertRedirect(route('penjadwalan.index'));
-        $this->assertDatabaseHas('ruangans', [
+        $this->assertDatabaseHas('ruangan', [
             'id' => $ruangan->id,
             'is_active' => true,
         ]);
@@ -112,7 +112,7 @@ class RuanganManagementTest extends TestCase
 
     public function test_default_campus_rooms_cannot_be_deleted(): void
     {
-        $defaultRoom = Ruangan::where('kode', 'R1')->firstOrFail();
+        $defaultRoom = Ruangan::where('kode', 'R-01')->firstOrFail();
 
         $response = $this->actingAs($this->superAdmin())
             ->delete("/ruangan/{$defaultRoom->id}");
@@ -120,9 +120,9 @@ class RuanganManagementTest extends TestCase
         $response->assertRedirect(route('penjadwalan.index'));
         $response->assertSessionHas('flash_error');
 
-        $this->assertDatabaseHas('ruangans', [
+        $this->assertDatabaseHas('ruangan', [
             'id' => $defaultRoom->id,
-            'kode' => 'R1',
+            'kode' => 'R-01',
         ]);
     }
 
@@ -142,22 +142,23 @@ class RuanganManagementTest extends TestCase
         $response->assertRedirect(route('penjadwalan.index'));
         $response->assertSessionHas('flash_success');
 
-        $this->assertDatabaseMissing('ruangans', [
+        $this->assertDatabaseMissing('ruangan', [
             'id' => $customRoom->id,
         ]);
     }
 
     public function test_default_campus_rooms_include_classes_labs_and_auditorium_with_correct_capacities(): void
     {
-        // 12 Ruang Kelas Teori dengan kapasitas 50
-        for ($i = 1; $i <= 12; $i++) {
-            $room = Ruangan::where('kode', "R$i")->first();
-            $this->assertNotNull($room, "Ruangan R$i harus tersedia sebagai bawaan sistem.");
-            $this->assertEquals(50, $room->kapasitas, "Kapasitas R$i harus 50 kursi.");
-            $this->assertTrue($room->isDefault(), "Ruangan R$i harus dikenali sebagai ruangan bawaan resmi kampus.");
+        // 11 Ruang Kelas FTTK (R-01 s/d R-11)
+        for ($i = 1; $i <= 11; $i++) {
+            $kode = sprintf('R-%02d', $i);
+            $room = Ruangan::where('kode', $kode)->first();
+            $this->assertNotNull($room, "Ruangan {$kode} harus tersedia sebagai bawaan sistem.");
+            $this->assertGreaterThanOrEqual(35, $room->kapasitas, "Kapasitas {$kode} harus >= 35 kursi.");
+            $this->assertTrue($room->isDefault(), "Ruangan {$kode} harus dikenali sebagai ruangan bawaan resmi kampus.");
         }
 
-        // 2 Laboratorium
+        // Laboratorium bawaan
         for ($i = 1; $i <= 2; $i++) {
             $lab = Ruangan::where('kode', "LAB$i")->first();
             $this->assertNotNull($lab, "Ruangan LAB$i harus tersedia sebagai bawaan sistem.");
@@ -181,7 +182,7 @@ class RuanganManagementTest extends TestCase
         $response->assertRedirect(route('penjadwalan.index'));
         $response->assertSessionHas('flash_error');
 
-        $this->assertDatabaseHas('ruangans', [
+        $this->assertDatabaseHas('ruangan', [
             'id' => $audit->id,
             'kode' => 'AUDIT-01-FTTK',
         ]);

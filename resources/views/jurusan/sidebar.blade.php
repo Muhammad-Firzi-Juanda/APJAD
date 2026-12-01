@@ -1,5 +1,18 @@
 @php
     $currentActive = $active ?? 'dashboard';
+
+    $sidebarJurusanPendingCount = null;
+    if (Auth::check()) {
+        $jId = Auth::user()->jurusan_id ?? \App\Models\Jurusan::orderBy('id')->value('id');
+        if ($jId) {
+            $sidebarJurusanPendingCount = \App\Models\CatatanEvaluasiJadwal::where('jurusan_id', $jId)
+                ->whereIn('status', [
+                    \App\Models\CatatanEvaluasiJadwal::STATUS_MENUNGGU,
+                    \App\Models\CatatanEvaluasiJadwal::STATUS_DITINJAU,
+                ])
+                ->count();
+        }
+    }
 @endphp
 
 <style>
@@ -77,14 +90,6 @@
         background: #f1f5f9;
         margin: 3px 0;
     }
-    .sidebar-section-title {
-        font-size: 0.72rem;
-        text-transform: uppercase;
-        letter-spacing: 0.8px;
-        color: #94a3b8;
-        padding: 12px 14px 4px;
-        font-weight: 700;
-    }
 </style>
 
 <aside class="admin-sidebar">
@@ -92,11 +97,11 @@
         <div class="sidebar-brand">
             <h2>APJAD</h2>
             <span class="sidebar-role-badge" style="font-size:10px; color:#38bdf8; text-transform:uppercase; letter-spacing:1px; margin-top:2px;">
-                Admin Jurusan ({{ Auth::user()->jurusan->kode ?? 'JURUSAN' }})
+                Jurusan ({{ Auth::user()->jurusan->kode ?? 'JURUSAN' }})
             </span>
         </div>
         <nav class="sidebar-nav">
-            <a href="{{ route('jurusan.dashboard') }}" class="sidebar-link {{ $currentActive === 'dashboard' ? 'active' : '' }}" onclick="if(typeof showSection === 'function') { showSection(event, 'section-dashboard', this); }">
+            <a href="{{ route('jurusan.dashboard') }}" class="sidebar-link {{ $currentActive === 'dashboard' ? 'active' : '' }}">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <rect x="3" y="3" width="7" height="7"></rect>
                     <rect x="14" y="3" width="7" height="7"></rect>
@@ -121,28 +126,10 @@
                     <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
                     <line x1="9" y1="10" x2="15" y2="10"></line>
                 </svg>
-                <span>Evaluasi & Catatan</span>
-            </a>
-
-            <a href="{{ route('jurusan.laporan') }}" class="sidebar-link {{ $currentActive === 'laporan' ? 'active' : '' }}">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                    <polyline points="14 2 14 8 20 8"></polyline>
-                    <line x1="16" y1="13" x2="8" y2="13"></line>
-                    <line x1="16" y1="17" x2="8" y2="17"></line>
-                    <polyline points="10 9 9 9 8 9"></polyline>
-                </svg>
-                <span>Laporan Jurusan</span>
-            </a>
-
-            <div class="sidebar-section-title">Data Akademik</div>
-
-            <a href="{{ route('jurusan.dashboard') }}#section-dosen" class="sidebar-link {{ $currentActive === 'dosen' ? 'active' : '' }}" onclick="if(typeof showSection === 'function') { showSection(event, 'section-dosen', this); }">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-                    <circle cx="12" cy="7" r="4"></circle>
-                </svg>
-                <span>Data Dosen</span>
+                <span>Evaluasi &amp; Catatan</span>
+                @if(!empty($sidebarJurusanPendingCount) && $sidebarJurusanPendingCount > 0)
+                    <span style="margin-left:auto; background:#f59e0b; color:#fff; font-size:10px; font-weight:700; padding:1px 6px; border-radius:10px;">{{ $sidebarJurusanPendingCount }}</span>
+                @endif
             </a>
         </nav>
     </div>

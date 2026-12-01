@@ -73,7 +73,7 @@ class PenjadwalanController extends Controller
         $userRole = $user?->role;
         $userProdi = $this->getUserProdiName($user);
 
-        $query = MataKuliahDetail::with(['dosenKetua', 'dosenAnggota', 'masterMk'])
+        $query = MataKuliahDetail::with(['dosenKetua', 'dosenAnggota'])
             ->where('is_active', 1)
             ->where('status_tawar', 1)
             ->orderBy('semester')
@@ -90,21 +90,22 @@ class PenjadwalanController extends Controller
 
         $jadwalQuery = DB::table('jadwals')
             ->join('rombels', 'rombels.id', '=', 'jadwals.rombel_id')
-            ->join('mata_kuliah_details', 'mata_kuliah_details.id', '=', 'rombels.mata_kuliah_detail_id')
-            ->leftJoin('ruangans', 'ruangans.id', '=', 'jadwals.ruangan_id')
+            ->join('mata_kuliah', 'mata_kuliah.id', '=', 'rombels.mata_kuliah_detail_id')
+            ->leftJoin('ruangan', 'ruangan.id', '=', 'jadwals.ruangan_id')
             ->leftJoin('dosens', 'dosens.id', '=', 'jadwals.dosen_id')
             ->where('jadwals.is_active', 1)
             ->where('rombels.is_active', 1);
 
         if ($userRole === 'Prodi' && $userProdi) {
             $jadwalQuery->where(function ($q) use ($userProdi) {
-                $q->where('mata_kuliah_details.prodi', 'like', "%{$userProdi}%")
-                    ->orWhereIn('mata_kuliah_details.kategori', ['MK Universitas', 'MK Fakultas']);
+                $q->where('mata_kuliah.prodi', 'like', "%{$userProdi}%")
+                    ->orWhereIn('mata_kuliah.kategori', ['MK Universitas', 'MK Fakultas']);
             });
         }
 
         $jadwal = $jadwalQuery
             ->select([
+<<<<<<< HEAD
                 'mata_kuliah_details.semester',
                 'mata_kuliah_details.kode_mk',
                 'mata_kuliah_details.nama_mk',
@@ -113,22 +114,36 @@ class PenjadwalanController extends Controller
                 'mata_kuliah_details.kategori',
                 'mata_kuliah_details.prodi',
                 'mata_kuliah_details.kelas as mk_kelas',
+=======
+                'mata_kuliah.semester',
+                'mata_kuliah.kode_mk',
+                'mata_kuliah.nama_mk',
+                'mata_kuliah.sks',
+                'mata_kuliah.tipe',
+                'mata_kuliah.prodi',
+                'mata_kuliah.kelas as mk_kelas',
+>>>>>>> f6f968c (Update project)
                 'rombels.kode_rombel',
                 'rombels.kelas as rombel_kelas',
                 'rombels.nomor_rombel',
                 'jadwals.hari',
                 'jadwals.jam_mulai',
                 'jadwals.jam_selesai',
-                'ruangans.kode as kode_ruangan',
-                'ruangans.nama as nama_ruangan',
+                'ruangan.kode as kode_ruangan',
+                'ruangan.nama as nama_ruangan',
                 'dosens.nama as nama_dosen',
                 'dosens.inisial as inisial_dosen',
             ])
+<<<<<<< HEAD
             ->orderBy('mata_kuliah_details.semester')
             ->orderBy('jadwals.hari')
             ->orderBy('dosens.nama')
+=======
+            ->orderBy('mata_kuliah.semester')
+            ->orderByRaw("CASE jadwals.hari WHEN 'Senin' THEN 1 WHEN 'Selasa' THEN 2 WHEN 'Rabu' THEN 3 WHEN 'Kamis' THEN 4 WHEN 'Jumat' THEN 5 WHEN 'Sabtu' THEN 6 ELSE 7 END")
+>>>>>>> f6f968c (Update project)
             ->orderBy('jadwals.jam_mulai')
-            ->orderBy('rombels.nomor_rombel')
+            ->orderBy('jadwals.jam_selesai')
             ->get()
             ->groupBy('semester');
 
@@ -204,6 +219,7 @@ class PenjadwalanController extends Controller
             $data['kategori'] = $data['tipe'] === 'Pilihan' ? 'MK Prodi Pilihan' : 'MK Prodi Wajib';
         }
 
+<<<<<<< HEAD
         // Sinkronisasi ke master mata_kuliah jika ada
         $cleanKode = preg_replace('/-[A-Za-z0-9]+$/', '', $data['kode_mk']);
         $master = MataKuliah::firstOrCreate(
@@ -220,6 +236,8 @@ class PenjadwalanController extends Controller
         );
         $data['master_mk_id'] = $master->id;
 
+=======
+>>>>>>> f6f968c (Update project)
         MataKuliahDetail::create($data);
 
         return $this->kembali('Mata kuliah berhasil ditambahkan.');
@@ -247,6 +265,7 @@ class PenjadwalanController extends Controller
             $data['kategori'] = $data['tipe'] === 'Pilihan' ? 'MK Prodi Pilihan' : 'MK Prodi Wajib';
         }
 
+<<<<<<< HEAD
         $cleanKode = preg_replace('/-[A-Za-z0-9]+$/', '', $data['kode_mk']);
         $master = MataKuliah::firstOrCreate(
             ['kode' => $cleanKode],
@@ -262,6 +281,8 @@ class PenjadwalanController extends Controller
         );
         $data['master_mk_id'] = $master->id;
 
+=======
+>>>>>>> f6f968c (Update project)
         $mataKuliah->update($data);
 
         return $this->kembali('Mata kuliah berhasil diperbarui.');
@@ -293,7 +314,16 @@ class PenjadwalanController extends Controller
         $user = auth()->user();
 
         $userProdi = ($user?->role === 'Prodi') ? $this->getUserProdiName($user) : null;
+        $isFakultas = ($user?->role === 'Fakultas');
         $scope = $request->input('scope', 'all');
+
+        $fakultasMkScope = function ($q) {
+            $q->whereIn('kategori', ['MK Universitas', 'MK Fakultas'])
+                ->orWhere('kode_mk', 'like', 'UNV%')
+                ->orWhere('kode_mk', 'like', 'FST%')
+                ->orWhere('prodi', 'like', '%Universitas%')
+                ->orWhere('prodi', 'like', '%Fakultas%');
+        };
 
         if ($scope === 'jadwal_only') {
             if ($userProdi) {
@@ -303,6 +333,10 @@ class PenjadwalanController extends Controller
                     ->filter(fn (MataKuliahDetail $m) => $this->userOwnsProdi($user, $m->prodi, $m->kategori))
                     ->pluck('id');
                 $idsRombel = Rombel::whereIn('mata_kuliah_detail_id', $idsMk)->pluck('id');
+                DB::table('jadwals')->whereIn('rombel_id', $idsRombel)->delete();
+                DB::table('rombels')->whereIn('id', $idsRombel)->delete();
+            } elseif ($isFakultas) {
+                $idsRombel = Rombel::whereHas('mataKuliah', $fakultasMkScope)->pluck('id');
                 DB::table('jadwals')->whereIn('rombel_id', $idsRombel)->delete();
                 DB::table('rombels')->whereIn('id', $idsRombel)->delete();
             } else {
@@ -329,8 +363,21 @@ class PenjadwalanController extends Controller
             $idsRombel = Rombel::whereIn('mata_kuliah_detail_id', $idsMk)->pluck('id');
             DB::table('jadwals')->whereIn('rombel_id', $idsRombel)->delete();
             DB::table('rombels')->whereIn('id', $idsRombel)->delete();
+<<<<<<< HEAD
             $count = $idsMk->count();
             MataKuliahDetail::whereIn('id', $idsMk)->delete();
+=======
+            $count = $query->count();
+            $query->delete();
+        } elseif ($isFakultas) {
+            $query = MataKuliahDetail::where($fakultasMkScope);
+            $idsMk = $query->pluck('id');
+            $idsRombel = Rombel::whereIn('mata_kuliah_detail_id', $idsMk)->pluck('id');
+            DB::table('jadwals')->whereIn('rombel_id', $idsRombel)->delete();
+            DB::table('rombels')->whereIn('id', $idsRombel)->delete();
+            $count = $query->count();
+            $query->delete();
+>>>>>>> f6f968c (Update project)
         } else {
             DB::table('jadwals')->delete();
             DB::table('rombels')->delete();
@@ -452,6 +499,16 @@ class PenjadwalanController extends Controller
             ];
         }
 
+<<<<<<< HEAD
+=======
+        // Optimasi lintas semester: rapatkan jadwal pada hari yang sama untuk Dosen Ketua yang sama
+        if (count($semesters) > 1) {
+            $activeScheduler = $algoritma === 'genetic' ? $geneticScheduler : $scheduler;
+            $activeScheduler->optimasiKedekatanDosenKetuaLintasSemester($semesters, $prodiScheduler, $options);
+        }
+
+        $periodeTarget = 'ganjil';
+>>>>>>> f6f968c (Update project)
         $hasGanjil = ! empty(array_intersect($semesters, self::SEMESTER_GANJIL));
         $hasGenap = ! empty(array_intersect($semesters, self::SEMESTER_GENAP));
         if ($hasGanjil && ! $hasGenap) {
@@ -619,7 +676,7 @@ class PenjadwalanController extends Controller
         $validated = $request->validate([
             'kode_mk' => [
                 'required', 'string', 'max:20',
-                Rule::unique('mata_kuliah_details', 'kode_mk')->ignore($ignoreId),
+                Rule::unique('mata_kuliah', 'kode_mk')->ignore($ignoreId),
             ],
             'nama_mk' => ['required', 'string', 'max:150'],
             'sks' => ['required', 'integer', 'min:1', 'max:4'],

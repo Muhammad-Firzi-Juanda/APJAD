@@ -1,6 +1,6 @@
 @php
-    $isCoursesGroup = in_array(($active ?? ''), ['mkwu', 'mkwf'], true);
-    $isResourcesGroup = in_array(($active ?? ''), ['rooms', 'laboratories', 'allocations_rooms', 'allocations_laboratories'], true);
+    $isCoursesGroup = in_array(($active ?? ''), ['mkwu', 'mkwf', 'mk-dosen'], true);
+    $isResourcesGroup = in_array(($active ?? ''), ['rooms', 'laboratories', 'auditoriums', 'allocations_rooms', 'allocations_laboratories'], true);
 @endphp
 
 <style>
@@ -183,6 +183,14 @@
                         </svg>
                         <span>MKWF (Fakultas)</span>
                     </a>
+
+                    <a href="{{ route('admin.dosen.index') }}" class="sidebar-link {{ ($active ?? '') === 'mk-dosen' ? 'active' : '' }}">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                            <circle cx="12" cy="7" r="4"></circle>
+                        </svg>
+                        <span>Data Dosen</span>
+                    </a>
                 </div>
             </div>
 
@@ -204,44 +212,13 @@
                 </button>
 
                 <div id="groupResourcesFakultas" class="sidebar-group-items {{ $isResourcesGroup ? 'show' : '' }}">
-                    <a href="{{ route('fakultas.rooms.index') }}" class="sidebar-link {{ ($active ?? '') === 'rooms' ? 'active' : '' }}">
+                    <a href="{{ route('fakultas.auditoriums.index') }}" class="sidebar-link {{ ($active ?? '') === 'auditoriums' ? 'active' : '' }}">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
-                            <polyline points="9 22 9 12 15 12 15 22"></polyline>
+                            <path d="M3 21h18"></path>
+                            <path d="M5 21V7l7-4 7 4v14"></path>
+                            <path d="M9 21v-6h6v6"></path>
                         </svg>
-                        <span>Ruangan</span>
-                    </a>
-
-                    <a href="{{ route('fakultas.laboratories.index') }}" class="sidebar-link {{ ($active ?? '') === 'laboratories' ? 'active' : '' }}">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M10 2v7.31"></path>
-                            <path d="M14 9.3V1.99"></path>
-                            <path d="M8.5 2h7"></path>
-                            <path d="M14 9.3a6.5 6.5 0 1 1-4 0"></path>
-                        </svg>
-                        <span>Laboratorium</span>
-                    </a>
-
-                    <a href="{{ route('fakultas.allocations.rooms') }}" class="sidebar-link {{ ($active ?? '') === 'allocations_rooms' ? 'active' : '' }}">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <polyline points="16 3 21 3 21 8"></polyline>
-                            <line x1="4" y1="20" x2="21" y2="3"></line>
-                            <polyline points="21 16 21 21 16 21"></polyline>
-                            <line x1="15" y1="15" x2="21" y2="21"></line>
-                            <line x1="4" y1="4" x2="9" y2="9"></line>
-                        </svg>
-                        <span>Alokasi Ruangan</span>
-                    </a>
-
-                    <a href="{{ route('fakultas.allocations.laboratories') }}" class="sidebar-link {{ ($active ?? '') === 'allocations_laboratories' ? 'active' : '' }}">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <circle cx="18" cy="5" r="3"></circle>
-                            <circle cx="6" cy="12" r="3"></circle>
-                            <circle cx="18" cy="19" r="3"></circle>
-                            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
-                            <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
-                        </svg>
-                        <span>Alokasi Laboratorium</span>
+                        <span>Auditorium &amp; Ruangan</span>
                     </a>
                 </div>
             </div>
@@ -315,7 +292,7 @@
                                 <div class="modal-form-row">
                                     <label>Email</label>
                                     <div class="modal-input-container">
-                                        <input type="email" value="{{ Auth::user()->email ?? '' }}" disabled style="background:#f8fafc; color:#64748b;">
+                                        <input type="email" name="email" value="{{ Auth::user()->email ?? '' }}" required>
                                     </div>
                                 </div>
                                 <div class="modal-form-row">

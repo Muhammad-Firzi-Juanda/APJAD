@@ -99,7 +99,7 @@
                         </div>
                     </a>
 
-                    <div class="stat-card">
+                    <a href="{{ route('admin.dosen.index') }}" class="stat-card" style="text-decoration: none; color: inherit;">
                         <div class="stat-icon dosen-icon">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
@@ -110,9 +110,9 @@
                             <p class="stat-label">Total Dosen Aktif</p>
                             <p class="stat-value">{{ $stats['total_dosen'] ?? 0 }}</p>
                         </div>
-                    </div>
+                    </a>
 
-                    <a href="{{ route('ruangan.index') }}" class="stat-card" style="text-decoration: none; color: inherit;">
+                    <a href="{{ route('prodi.resources.index') }}" class="stat-card" style="text-decoration: none; color: inherit;">
                         <div class="stat-icon ruangan-icon" style="background:#eff6ff; color:#2563eb;">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
@@ -125,7 +125,7 @@
                         </div>
                     </a>
 
-                    <a href="{{ route('penjadwalan.index') }}" class="stat-card" style="text-decoration: none; color: inherit;">
+                    <a href="{{ route('fakultas.penjadwalan', ['tab' => 'jadwal']) }}" class="stat-card" style="text-decoration: none; color: inherit;">
                         <div class="stat-icon jadwal-icon">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
