@@ -1849,185 +1849,146 @@ class FakultasModuleTest extends TestCase
         $this->assertCount(1, $singleCourse->getNormalizedProdiQuotas());
         $this->assertSame($prodiTE->nama.' (45)', $singleCourse->prodi_quota_summary);
 
-        // 4. Pastikan halaman MKWU & MKWF menampilkan pemilihan Prodi (tanpa tombol Import MK / Template MK)
+        // 4. Pastikan halaman MKWU & MKWF full manual (tanpa Import MK, Template MK, Import Tim Dosen, maupun Gabung Kelas pasca-input)
         // dan filter prodi_id berfungsi memisahkan MK per Prodi
         $this->actingAs($user)
             ->get(route('fakultas.mkwu'))
             ->assertOk()
             ->assertSee('add_prodi_id')
+            ->assertSee('is_lintas_prodi')
             ->assertSee('Semua Program Studi')
             ->assertDontSee('modalImportMk')
-            ->assertDontSee('Import MK');
+            ->assertDontSee('Import MK')
+            ->assertDontSee('modalImportTimDosen')
+            ->assertDontSee('Import Tim Dosen')
+            ->assertDontSee('modalMergeCourses')
+            ->assertDontSee('Gabung Kelas Lintas Prodi');
 
         $this->actingAs($user)
             ->get(route('fakultas.mkwf', ['prodi_id' => $prodiTE->id]))
             ->assertOk()
             ->assertSee('Fisika Dasar Khusus TE')
             ->assertSee('add_prodi_id')
+            ->assertSee('is_lintas_prodi')
             ->assertDontSee('modalImportMk')
-            ->assertDontSee('Import MK');
+            ->assertDontSee('Import MK')
+            ->assertDontSee('modalImportTimDosen')
+            ->assertDontSee('Import Tim Dosen')
+            ->assertDontSee('modalMergeCourses')
+            ->assertDontSee('Gabung Kelas Lintas Prodi');
     }
 
     /**
-     * 32. Test Gabung Kelas Lintas Prodi (UNV dengan UNV, FST dengan FST, beda prodi, dosen ketua sama,
-     * penggabungan unik dosen anggota, serta penolakan lintas kategori / beda ketua / prodi sama).
+     * 32. Test pilihan Lintas Prodi / Non-Lintas Prodi beserta kuota per Prodi dan kuota Audit/Ruangan
+     * wajib ditentukan saat input awal MK, serta penggabungan setelah MK diinput ditolak.
      */
-    public function test_fakultas_can_merge_same_category_cross_prodi_courses_with_lecturer_dedup_and_strict_rules(): void
+    public function test_cross_prodi_choice_and_quotas_are_enforced_at_creation_and_post_input_merge_is_blocked(): void
     {
         $user = $this->fakultasUser();
         $prodiTI = Prodi::where('kode', 'TI')->firstOrFail();
         $prodiTE = Prodi::where('kode', 'TE')->firstOrFail();
-        $catUNV = CourseCategory::where('code', 'UNV')->firstOrFail();
-        $catFST = CourseCategory::where('code', 'FST')->firstOrFail();
 
         $dosenKetua = Dosen::create(['nama' => 'Dr. Ketua Sama', 'nidn' => '111001', 'jabatan' => 'Ketua', 'prodi' => 'Fakultas', 'is_active' => true]);
-        $dosenKetuaLain = Dosen::create(['nama' => 'Dr. Ketua Beda', 'nidn' => '111002', 'jabatan' => 'Ketua', 'prodi' => 'Fakultas', 'is_active' => true]);
-        $dosenAnggotaSama = Dosen::create(['nama' => 'Anggota Bersama, M.T.', 'nidn' => '111003', 'jabatan' => 'Anggota', 'prodi' => 'Fakultas', 'is_active' => true]);
-        $dosenAnggotaExtra = Dosen::create(['nama' => 'Anggota Tambahan, M.Kom.', 'nidn' => '111004', 'jabatan' => 'Anggota', 'prodi' => 'Fakultas', 'is_active' => true]);
+        $dosenAnggota = Dosen::create(['nama' => 'Anggota Bersama, M.T.', 'nidn' => '111003', 'jabatan' => 'Anggota', 'prodi' => 'Fakultas', 'is_active' => true]);
 
-        // 2 MKWU dari Prodi berbeda (TI & TE), Dosen Ketua SAMA, Anggota 1 sama + Anggota 2 tambahan pada MK kedua
-        $mkwuTI = Course::create([
-            'faculty_id' => $user->fakultas_id,
-            'course_category_id' => $catUNV->id,
-            'kode_mk' => 'UNV-MRG-TI',
-            'nama_mk' => 'Pendidikan Pancasila',
-            'sks' => 2,
-            'semester' => 1,
-            'kelas' => 'A',
-            'jumlah_kelas' => 1,
-            'kapasitas_per_kelas' => 50,
-            'kategori' => 'MK Universitas',
-            'prodi' => 'Universitas',
-            'prodi_quotas' => [['prodi_id' => $prodiTI->id, 'prodi_nama' => $prodiTI->nama, 'kuota' => 50]],
-            'dosen_ketua_id' => $dosenKetua->id,
-            'dosen_anggota_id' => $dosenAnggotaSama->id,
-            'tipe' => 'Wajib',
-            'is_active' => true,
-            'status_tawar' => true,
-        ]);
-
-        $mkwuTE = Course::create([
-            'faculty_id' => $user->fakultas_id,
-            'course_category_id' => $catUNV->id,
-            'kode_mk' => 'UNV-MRG-TE',
-            'nama_mk' => 'Pendidikan Pancasila',
-            'sks' => 2,
-            'semester' => 1,
-            'kelas' => 'A',
-            'jumlah_kelas' => 1,
-            'kapasitas_per_kelas' => 50,
-            'kategori' => 'MK Universitas',
-            'prodi' => 'Universitas',
-            'prodi_quotas' => [['prodi_id' => $prodiTE->id, 'prodi_nama' => $prodiTE->nama, 'kuota' => 50]],
-            'dosen_ketua_id' => $dosenKetua->id,
-            'dosen_anggota_id' => $dosenAnggotaSama->id,
-            'dosen_anggota_2_id' => $dosenAnggotaExtra->id,
-            'tipe' => 'Wajib',
-            'is_active' => true,
-            'status_tawar' => true,
-        ]);
-
-        // 1. Gabung 2 MKWU beda prodi -> sukses jadi 1 MK gabungan dengan kuota 100 & dosen anggota unik tergabung
-        $resMerge = $this->actingAs($user)->post(route('fakultas.courses.merge'), [
+        // 1. Input MKWU Lintas Prodi saat pembuatan awal: pilih is_lintas_prodi = 1, kuota TI = 45, TE = 45, Kuota Audit/Ruang = 100
+        $resLintas = $this->actingAs($user)->post(route('fakultas.courses.store'), [
             'category_code' => 'UNV',
-            'course_ids' => [$mkwuTI->id, $mkwuTE->id],
-            'merged_name' => 'Pendidikan Pancasila (Gabungan TI + TE)',
-            'merged_kelas' => 'A',
+            'code' => 'UNV-LINTAS-01',
+            'name' => 'Pendidikan Pancasila Lintas Prodi',
+            'sks' => 2,
+            'semester' => 1,
+            'kelas' => 'A',
             'kapasitas_per_kelas' => 100,
+            'is_lintas_prodi' => 1,
+            'type' => 'THEORY',
+            'status' => 'ACTIVE',
+            'dosen_ketua_id' => $dosenKetua->id,
+            'dosen_anggota_id' => $dosenAnggota->id,
             'prodi_ids' => [$prodiTI->id, $prodiTE->id],
             'prodi_quota_map' => [
-                $prodiTI->id => 50,
-                $prodiTE->id => 50,
+                $prodiTI->id => 45,
+                $prodiTE->id => 45,
             ],
         ]);
 
-        $resMerge->assertRedirect(route('fakultas.mkwu'));
-        $resMerge->assertSessionHas('flash_success');
+        $resLintas->assertRedirect(route('fakultas.mkwu'));
+        $resLintas->assertSessionHas('flash_success');
 
-        $this->assertDatabaseMissing('mata_kuliah', ['id' => $mkwuTE->id]);
-        $merged = $mkwuTI->fresh();
-        $this->assertSame('Pendidikan Pancasila (Gabungan TI + TE)', $merged->nama_mk);
-        $this->assertSame(100, (int) $merged->kapasitas_per_kelas);
-        $this->assertSame($dosenKetua->id, (int) $merged->dosen_ketua_id);
-        $this->assertSame($dosenAnggotaSama->id, (int) $merged->dosen_anggota_id, 'Dosen anggota yang sama cukup disimpan satu kali.');
-        $this->assertSame($dosenAnggotaExtra->id, (int) $merged->dosen_anggota_2_id, 'Dosen anggota yang berbeda ditambahkan ke tim dosen.');
-        $this->assertNull($merged->dosen_anggota_3_id);
-        $this->assertCount(2, $merged->getNormalizedProdiQuotas());
+        $mkLintas = Course::where('kode_mk', 'UNV-LINTAS-01')->firstOrFail();
+        $this->assertTrue($mkLintas->is_gabungan_prodi);
+        $this->assertSame(100, (int) $mkLintas->kapasitas_per_kelas);
+        $this->assertCount(2, $mkLintas->getNormalizedProdiQuotas());
+        $this->assertSame(90, array_sum(array_column($mkLintas->getNormalizedProdiQuotas(), 'kuota')));
 
-        // 2. Tolak penggabungan MKWU (UNV) dengan MKWF (FST)
-        $mkwfTI = Course::create([
-            'faculty_id' => $user->fakultas_id,
-            'course_category_id' => $catFST->id,
-            'kode_mk' => 'FST-MRG-TI',
-            'nama_mk' => 'Kalkulus Dasar',
-            'sks' => 2,
-            'semester' => 1,
-            'kelas' => 'A',
-            'jumlah_kelas' => 1,
-            'kapasitas_per_kelas' => 50,
-            'kategori' => 'MK Fakultas',
-            'prodi' => 'Fakultas',
-            'prodi_quotas' => [['prodi_id' => $prodiTI->id, 'prodi_nama' => $prodiTI->nama, 'kuota' => 50]],
-            'dosen_ketua_id' => $dosenKetua->id,
-            'tipe' => 'Wajib',
-            'is_active' => true,
-            'status_tawar' => true,
-        ]);
-
-        $this->actingAs($user)->post(route('fakultas.courses.merge'), [
+        // 2. Tolak input MK Lintas Prodi (is_lintas_prodi = 1) jika hanya memilih 1 Prodi
+        $this->actingAs($user)->post(route('fakultas.courses.store'), [
             'category_code' => 'UNV',
-            'course_ids' => [$merged->id, $mkwfTI->id],
-            'kapasitas_per_kelas' => 150,
-            'prodi_ids' => [$prodiTI->id, $prodiTE->id],
-            'prodi_quota_map' => [$prodiTI->id => 100, $prodiTE->id => 50],
-        ])->assertSessionHas('flash_error');
-
-        $this->assertDatabaseHas('mata_kuliah', ['id' => $mkwfTI->id]);
-
-        // 3. Tolak penggabungan jika Dosen Ketua berbeda
-        $mkwfTEDiffKetua = Course::create([
-            'faculty_id' => $user->fakultas_id,
-            'course_category_id' => $catFST->id,
-            'kode_mk' => 'FST-MRG-TE',
-            'nama_mk' => 'Kalkulus Dasar',
+            'code' => 'UNV-LINTAS-FAIL',
+            'name' => 'Pancasila Kurang Prodi',
             'sks' => 2,
             'semester' => 1,
             'kelas' => 'A',
-            'jumlah_kelas' => 1,
-            'kapasitas_per_kelas' => 50,
-            'kategori' => 'MK Fakultas',
-            'prodi' => 'Fakultas',
-            'prodi_quotas' => [['prodi_id' => $prodiTE->id, 'prodi_nama' => $prodiTE->nama, 'kuota' => 50]],
-            'dosen_ketua_id' => $dosenKetuaLain->id,
-            'tipe' => 'Wajib',
-            'is_active' => true,
-            'status_tawar' => true,
-        ]);
+            'kapasitas_per_kelas' => 60,
+            'is_lintas_prodi' => 1,
+            'type' => 'THEORY',
+            'prodi_ids' => [$prodiTI->id],
+            'prodi_quota_map' => [$prodiTI->id => 50],
+        ])->assertSessionHas('flash_error');
+        $this->assertDatabaseMissing('mata_kuliah', ['kode_mk' => 'UNV-LINTAS-FAIL']);
 
-        $this->actingAs($user)->post(route('fakultas.courses.merge'), [
+        // 3. Input MKWF Mandiri (is_lintas_prodi = 0) dengan Kuota Prodi = 40 & Kuota Ruang/Audit = 50
+        $resMandiri = $this->actingAs($user)->post(route('fakultas.courses.store'), [
             'category_code' => 'FST',
-            'course_ids' => [$mkwfTI->id, $mkwfTEDiffKetua->id],
+            'code' => 'FST-MANDIRI-01',
+            'name' => 'Kalkulus Mandiri TI',
+            'sks' => 3,
+            'semester' => 1,
+            'kelas' => 'A',
+            'kapasitas_per_kelas' => 50,
+            'is_lintas_prodi' => 0,
+            'prodi_id' => $prodiTI->id,
+            'prodi_single_quota' => 40,
+            'type' => 'THEORY',
+        ]);
+        $resMandiri->assertRedirect(route('fakultas.mkwf'));
+        $mkMandiri = Course::where('kode_mk', 'FST-MANDIRI-01')->firstOrFail();
+        $this->assertFalse($mkMandiri->is_gabungan_prodi);
+        $this->assertSame(50, (int) $mkMandiri->kapasitas_per_kelas);
+        $this->assertSame($prodiTI->nama.' (40)', $mkMandiri->prodi_quota_summary);
+
+        // 4. Tolak mengubah MK Mandiri yang sudah diinput menjadi Lintas Prodi saat Edit (update)
+        $this->actingAs($user)->put(route('fakultas.courses.update', $mkMandiri), [
+            'code' => 'FST-MANDIRI-01',
+            'name' => 'Kalkulus Coba Gabung Susulan',
+            'sks' => 3,
+            'semester' => 1,
+            'kelas' => 'A',
             'kapasitas_per_kelas' => 100,
+            'is_lintas_prodi' => 1,
+            'type' => 'THEORY',
+            'prodi_quotas_submitted' => 1,
             'prodi_ids' => [$prodiTI->id, $prodiTE->id],
             'prodi_quota_map' => [$prodiTI->id => 50, $prodiTE->id => 50],
         ])->assertSessionHas('flash_error');
 
-        $this->assertDatabaseHas('mata_kuliah', ['id' => $mkwfTEDiffKetua->id]);
+        $this->assertFalse($mkMandiri->fresh()->is_gabungan_prodi);
+        $this->assertCount(1, $mkMandiri->fresh()->getNormalizedProdiQuotas());
 
-        // 4. Tolak penggabungan 2 kelas dari Prodi yang SAMA
-        $mkwfTI2 = Course::create([
+        // 5. Tolak endpoint merge pasca-input (/fakultas/courses/merge)
+        $mkMandiriTE = Course::create([
             'faculty_id' => $user->fakultas_id,
-            'course_category_id' => $catFST->id,
-            'kode_mk' => 'FST-MRG-TI2',
-            'nama_mk' => 'Kalkulus Dasar',
-            'sks' => 2,
+            'course_category_id' => $mkMandiri->course_category_id,
+            'kode_mk' => 'FST-MANDIRI-02',
+            'nama_mk' => 'Kalkulus Mandiri TE',
+            'sks' => 3,
             'semester' => 1,
-            'kelas' => 'B',
+            'kelas' => 'A',
             'jumlah_kelas' => 1,
-            'kapasitas_per_kelas' => 50,
+            'kapasitas_per_kelas' => 45,
             'kategori' => 'MK Fakultas',
             'prodi' => 'Fakultas',
-            'prodi_quotas' => [['prodi_id' => $prodiTI->id, 'prodi_nama' => $prodiTI->nama, 'kuota' => 50]],
+            'prodi_quotas' => [['prodi_id' => $prodiTE->id, 'prodi_nama' => $prodiTE->nama, 'kuota' => 45]],
             'dosen_ketua_id' => $dosenKetua->id,
             'tipe' => 'Wajib',
             'is_active' => true,
@@ -2036,13 +1997,14 @@ class FakultasModuleTest extends TestCase
 
         $this->actingAs($user)->post(route('fakultas.courses.merge'), [
             'category_code' => 'FST',
-            'course_ids' => [$mkwfTI->id, $mkwfTI2->id],
-            'kapasitas_per_kelas' => 100,
-            'prodi_ids' => [$prodiTI->id],
-            'prodi_quota_map' => [$prodiTI->id => 100],
+            'course_ids' => [$mkMandiri->id, $mkMandiriTE->id],
+            'kapasitas_per_kelas' => 95,
+            'prodi_ids' => [$prodiTI->id, $prodiTE->id],
+            'prodi_quota_map' => [$prodiTI->id => 40, $prodiTE->id => 45],
         ])->assertSessionHas('flash_error');
 
-        $this->assertDatabaseHas('mata_kuliah', ['id' => $mkwfTI2->id]);
+        $this->assertDatabaseHas('mata_kuliah', ['id' => $mkMandiri->id]);
+        $this->assertDatabaseHas('mata_kuliah', ['id' => $mkMandiriTE->id]);
     }
 
     /**
@@ -2282,5 +2244,130 @@ class FakultasModuleTest extends TestCase
             ->assertOk()
             ->assertSee('Kelas A')
             ->assertSee('Kelas B');
+    }
+
+    /**
+     * 35. Test halaman Penjadwalan Fakultas menyediakan 2 mode tampilan hasil jadwal:
+     * Mode Kartu (tetap) dan Mode Tabel per Hari (terurut jam, tidak digabungkan meski MK sama di 1 hari) + pagination semester.
+     */
+    public function test_fakultas_penjadwalan_supports_card_and_per_day_table_view_modes_with_semester_pagination(): void
+    {
+        $user = $this->fakultasUser();
+        $catUNV = CourseCategory::where('code', 'UNV')->firstOrFail();
+
+        Jadwal::query()->delete();
+        Rombel::query()->delete();
+        MataKuliahDetail::query()->delete();
+
+        $audit = Ruangan::firstOrCreate(
+            ['kode' => 'AUD-TBL-01'],
+            [
+                'faculty_id' => $user->fakultas_id,
+                'nama' => 'Auditorium Tabel 01',
+                'tipe' => 'Auditorium',
+                'kapasitas' => 120,
+                'is_active' => true,
+            ]
+        );
+
+        $dosen = Dosen::firstOrCreate(
+            ['nidn' => '55443322'],
+            ['nama' => 'Dr. Pengampu Tabel', 'jabatan' => 'Ketua', 'prodi' => 'Fakultas', 'is_active' => true]
+        );
+
+        $mkA = MataKuliahDetail::create([
+            'faculty_id' => $user->fakultas_id,
+            'course_category_id' => $catUNV->id,
+            'kode_mk' => 'UNV-TBL-A',
+            'nama_mk' => 'Pendidikan Pancasila',
+            'sks' => 2,
+            'semester' => 1,
+            'kelas' => 'A',
+            'jumlah_kelas' => 1,
+            'kapasitas_per_kelas' => 50,
+            'kategori' => 'MK Universitas',
+            'prodi' => 'Universitas',
+            'dosen_ketua_id' => $dosen->id,
+            'tipe' => 'Wajib',
+            'is_active' => true,
+            'status_tawar' => true,
+        ]);
+
+        // Buat 2 kelas (Kelas B jam 07:30 dan Kelas A jam 10:00) pada MK yang SAMA di hari Senin
+        $rombelB = Rombel::create([
+            'mata_kuliah_detail_id' => $mkA->id,
+            'kode_rombel' => 'UNV-TBL-B',
+            'nomor_rombel' => 2,
+            'kelas' => 'B',
+            'kapasitas' => 50,
+            'ruangan_id' => $audit->id,
+            'hari' => 'Senin',
+            'jam_mulai' => '07:30',
+            'jam_selesai' => '09:10',
+            'dosen_pengampu_id' => $dosen->id,
+            'peran_dosen' => 'Ketua',
+            'is_active' => true,
+            'is_manual' => false,
+        ]);
+        Jadwal::create([
+            'rombel_id' => $rombelB->id,
+            'ruangan_id' => $audit->id,
+            'dosen_id' => $dosen->id,
+            'hari' => 'Senin',
+            'jam_mulai' => '07:30',
+            'jam_selesai' => '09:10',
+            'is_active' => true,
+            'is_manual' => false,
+        ]);
+
+        $rombelA = Rombel::create([
+            'mata_kuliah_detail_id' => $mkA->id,
+            'kode_rombel' => 'UNV-TBL-A',
+            'nomor_rombel' => 1,
+            'kelas' => 'A',
+            'kapasitas' => 50,
+            'ruangan_id' => $audit->id,
+            'hari' => 'Senin',
+            'jam_mulai' => '10:00',
+            'jam_selesai' => '11:40',
+            'dosen_pengampu_id' => $dosen->id,
+            'peran_dosen' => 'Ketua',
+            'is_active' => true,
+            'is_manual' => true,
+        ]);
+        Jadwal::create([
+            'rombel_id' => $rombelA->id,
+            'ruangan_id' => $audit->id,
+            'dosen_id' => $dosen->id,
+            'hari' => 'Senin',
+            'jam_mulai' => '10:00',
+            'jam_selesai' => '11:40',
+            'is_active' => true,
+            'is_manual' => true,
+        ]);
+
+        $res = $this->actingAs($user)
+            ->get(route('fakultas.penjadwalan', ['tab' => 'jadwal', 'view' => 'table']))
+            ->assertOk()
+            ->assertSee('id="btnViewModeCard"', false)
+            ->assertSee('id="btnViewModeTable"', false)
+            ->assertSee('schedule-view-card', false)
+            ->assertSee('schedule-view-table', false)
+            ->assertSee('Halaman Semester:');
+
+        $html = $res->getContent();
+        $tableSectionPos = strpos($html, 'class="schedule-view-table"');
+        $this->assertNotFalse($tableSectionPos);
+        $tableHtml = substr($html, $tableSectionPos);
+
+        // Di mode tabel, 2 kelas MK yang sama pada hari Senin TIDAK digabungkan menjadi 1 baris,
+        // melainkan tampil 2 baris terpisah terurut jam (07:30 - 09:10 sebelum 10:00 - 11:40)
+        $pos0730 = strpos($tableHtml, '07:30 - 09:10');
+        $pos1000 = strpos($tableHtml, '10:00 - 11:40');
+        $this->assertNotFalse($pos0730);
+        $this->assertNotFalse($pos1000);
+        $this->assertLessThan($pos1000, $pos0730, 'Mode tabel wajib mengurutkan jadwal berdasarkan jam mulai (07:30 sebelum 10:00).');
+        $this->assertStringContainsString('Kelas B', $tableHtml);
+        $this->assertStringContainsString('Kelas A', $tableHtml);
     }
 }

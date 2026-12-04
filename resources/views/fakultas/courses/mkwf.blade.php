@@ -46,10 +46,6 @@
                     </p>
                 </div>
                 <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-                    <button type="button" onclick="openModal('modalImportTimDosen')" style="display:inline-flex; align-items:center; gap:6px; background:#0f766e; color:#fff; border:none; padding:9px 14px; border-radius:6px; font-weight:600; cursor:pointer; font-size:13px; box-shadow:0 2px 6px rgba(15,118,110,0.25);">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
-                        <span>Import Tim Dosen</span>
-                    </button>
                     <button type="button" onclick="openModal('modalAddCourse')" style="display:inline-flex; align-items:center; gap:6px; background:#0860be; color:#fff; padding:9px 16px; border-radius:6px; border:none; font-weight:600; cursor:pointer; font-size:13px; box-shadow:0 2px 6px rgba(8,96,190,0.25);">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                         <span>Tambah MKWF</span>
@@ -100,10 +96,6 @@
                     <span>data MKWF dipilih</span>
                 </div>
                 <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-                    <button type="button" onclick="openMergeModal()" style="background:#4f46e5; color:#fff; border:none; padding:7px 14px; border-radius:6px; font-size:12px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
-                        <span>Gabung Kelas Lintas Prodi</span>
-                    </button>
                     <button type="button" onclick="submitBulkDelete()" style="background:#ef4444; color:#fff; border:none; padding:7px 14px; border-radius:6px; font-size:12px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
                         <span>Hapus Terpilih</span>
@@ -178,7 +170,7 @@
                                             </div>
                                         @elseif(count($prodiQuotasVal) === 1)
                                             <div style="margin-top:4px; display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
-                                                <span style="background:#f0f9ff; color:#0369a1; border:1px solid #bae6fd; padding:1px 7px; border-radius:10px; font-size:10.5px; font-weight:700;">{{ $prodiQuotasVal[0]['prodi_nama'] }}</span>
+                                                <span style="background:#f0f9ff; color:#0369a1; border:1px solid #bae6fd; padding:1px 7px; border-radius:10px; font-size:10.5px; font-weight:700;">{{ $prodiQuotasVal[0]['prodi_nama'] }} ({{ $prodiQuotasVal[0]['kuota'] }} kursi)</span>
                                             </div>
                                         @endif
                                     </td>
@@ -188,7 +180,7 @@
                                     </td>
                                     <td style="padding:12px 16px; white-space:nowrap;">
                                         <span style="display:inline-block; padding:2px 8px; border-radius:4px; font-size:11px; font-weight:700; background:#eff6ff; color:#1d4ed8;">Kelas {{ $kelasVal }}</span>
-                                        <span style="color:#64748b; font-size:11.5px; display:block; margin-top:2px;">{{ $kapasitasVal }} kursi</span>
+                                        <span style="color:#64748b; font-size:11.5px; display:block; margin-top:2px;">Ruang/Audit: {{ $kapasitasVal }} kursi</span>
                                     </td>
                                     <td style="padding:12px 16px; font-size:12px; color:#334155;">
                                         @if($detail && $detail->dosenKetua)
@@ -329,15 +321,15 @@
                 </div>
 
                 <div class="modal-form-row">
-                    <label>Kelas &amp; Kapasitas</label>
+                    <label>Kelas &amp; Kuota Ruang <span style="color:#ef4444;">*</span></label>
                     <div class="modal-input-container" style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
                         <div>
                             <input type="text" name="kelas" value="A" placeholder="Contoh: A atau A, B" style="text-transform:uppercase;">
                             <span style="font-size:11px; color:#64748b;">Kelas Paralel (mis: A, B)</span>
                         </div>
                         <div>
-                            <input type="number" id="add_kapasitas" name="kapasitas_per_kelas" min="1" max="500" value="40" placeholder="40" oninput="updateProdiQuotaSummary('add', false)">
-                            <span style="font-size:11px; color:#64748b;">Kapasitas Kursi / Kelas</span>
+                            <input type="number" id="add_kapasitas" name="kapasitas_per_kelas" min="1" max="500" value="40" required placeholder="40" oninput="onRoomCapacityInput('add')">
+                            <span style="font-size:11px; color:#64748b;">Kuota per Audit / Ruangan (Kursi)</span>
                         </div>
                     </div>
                 </div>
@@ -488,15 +480,15 @@
                 </div>
 
                 <div class="modal-form-row">
-                    <label>Kelas &amp; Kapasitas</label>
+                    <label>Kelas &amp; Kuota Ruang <span style="color:#ef4444;">*</span></label>
                     <div class="modal-input-container" style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
                         <div>
                             <input type="text" id="edit_kelas" name="kelas" placeholder="Contoh: A atau A, B" style="text-transform:uppercase;">
                             <span style="font-size:11px; color:#64748b;">Kelas Paralel (mis: A, B)</span>
                         </div>
                         <div>
-                            <input type="number" id="edit_kapasitas" name="kapasitas_per_kelas" min="1" max="500" placeholder="40" oninput="updateProdiQuotaSummary('edit', false)">
-                            <span style="font-size:11px; color:#64748b;">Kapasitas Kursi / Kelas</span>
+                            <input type="number" id="edit_kapasitas" name="kapasitas_per_kelas" min="1" max="500" required placeholder="40" oninput="onRoomCapacityInput('edit')">
+                            <span style="font-size:11px; color:#64748b;">Kuota per Audit / Ruangan (Kursi)</span>
                         </div>
                     </div>
                 </div>
@@ -606,8 +598,6 @@
         </div>
     </div>
 </div>
-
-@include('fakultas.courses.partials.tim-dosen-import-modal', ['categoryCode' => 'FST', 'categoryLabel' => 'MKWF'])
 
 <script>
 function toggleJenisPraktikumField(prefix) {

@@ -424,6 +424,7 @@
             <div class="card" style="background:#fff; border:1px solid #e2e8f0; border-radius:10px; padding:16px; margin-bottom:20px;">
                 <form action="{{ route('prodi.penjadwalan') }}" method="GET" style="display:flex; flex-wrap:wrap; gap:12px; align-items:center;">
                     <input type="hidden" name="tab" value="jadwal">
+                    <input type="hidden" name="view" id="filterViewModeInput" value="{{ request('view') === 'table' ? 'table' : 'card' }}">
                     @if($isAdminAllProdiMode)
                         <select name="filter_prodi_id" style="padding:8px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:13px; font-weight:600;">
                             <option value="">Semua Program Studi</option>
@@ -555,7 +556,94 @@
                     align-items: center;
                     gap: 8px;
                 }
+                .view-mode-switcher {
+                    display: inline-flex;
+                    align-items: center;
+                    background: #f1f5f9;
+                    border: 1px solid #cbd5e1;
+                    border-radius: 8px;
+                    padding: 3px;
+                    gap: 3px;
+                }
+                .view-mode-btn {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 6px;
+                    padding: 6px 12px;
+                    border: none;
+                    border-radius: 6px;
+                    background: transparent;
+                    color: #475569;
+                    font-size: 12.5px;
+                    font-weight: 600;
+                    cursor: pointer;
+                    transition: all 0.15s ease;
+                }
+                .view-mode-btn:hover {
+                    color: #0f172a;
+                }
+                .view-mode-btn.active {
+                    background: #2563eb;
+                    color: #ffffff;
+                    box-shadow: 0 1px 4px rgba(37, 99, 235, 0.25);
+                }
+                .schedule-day-table-card {
+                    background: #ffffff;
+                    border: 1px solid #e2e8f0;
+                    border-radius: 10px;
+                    overflow: hidden;
+                    margin-bottom: 18px;
+                    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+                }
+                .schedule-day-table-card:last-child {
+                    margin-bottom: 0;
+                }
+                .schedule-day-table-header {
+                    padding: 11px 16px;
+                    background: #f8fafc;
+                    border-bottom: 1px solid #e2e8f0;
+                    display: flex;
+                    justify-content: space-between;
+                    align-items: center;
+                    gap: 10px;
+                }
+                .schedule-day-table {
+                    width: 100%;
+                    border-collapse: collapse;
+                    font-size: 12.5px;
+                }
+                .schedule-day-table th {
+                    padding: 10px 12px;
+                    background: #f8fafc;
+                    color: #475569;
+                    font-size: 11px;
+                    font-weight: 700;
+                    text-transform: uppercase;
+                    letter-spacing: 0.3px;
+                    text-align: left;
+                    border-bottom: 1px solid #e2e8f0;
+                    white-space: nowrap;
+                }
+                .schedule-day-table td {
+                    padding: 11px 12px;
+                    border-bottom: 1px solid #f1f5f9;
+                    color: #334155;
+                    vertical-align: top;
+                }
+                .schedule-day-table tbody tr.schedule-table-row {
+                    transition: background 0.15s ease;
+                }
+                .schedule-day-table tbody tr.schedule-table-row:hover {
+                    background: #eff6ff;
+                }
+                .schedule-day-table tbody tr:last-child td {
+                    border-bottom: none;
+                }
             </style>
+
+            @php
+                $initialViewMode = request('view') === 'table' ? 'table' : 'card';
+            @endphp
 
             <div class="schedule-board-wrapper">
                 <div class="schedule-board-header">
@@ -563,13 +651,29 @@
                         <h2 style="margin:0; font-size:19px; font-weight:700; color:#1e293b;">
                             Jadwal Kuliah {{ $jadwalMeta['judul'] ?? (date('Y').'/'.(date('Y')+1).' Ganjil') }}
                         </h2>
-                        <span style="font-size:12px; color:#64748b;">
-                            Dipisahkan per semester untuk {{ $scopeDisplayName }}. MK dengan banyak kelas digabungkan — klik kartu untuk melihat perbandingan detail antar kelas.
+                        <span id="scheduleViewSubtitle" style="font-size:12px; color:#64748b;">
+                            @if($initialViewMode === 'table')
+                                Dipisahkan per semester dan per hari dalam bentuk tabel terurut jam untuk {{ $scopeDisplayName }} (setiap kelas ditampilkan terpisah) — klik tombol Detail untuk melihat rincian atau edit.
+                            @else
+                                Dipisahkan per semester untuk {{ $scopeDisplayName }}. MK dengan banyak kelas digabungkan — klik kartu untuk melihat perbandingan detail antar kelas.
+                            @endif
                         </span>
                     </div>
-                    <span style="font-size:12.5px; color:#64748b;">
-                        Menampilkan <strong>{{ $jadwals->count() }}</strong> jadwal (<strong>{{ $totalManual }}</strong> manual, <strong>{{ $totalOtomatis }}</strong> otomatis)
-                    </span>
+                    <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+                        <span style="font-size:12.5px; color:#64748b;">
+                            Menampilkan <strong>{{ $jadwals->count() }}</strong> jadwal (<strong>{{ $totalManual }}</strong> manual, <strong>{{ $totalOtomatis }}</strong> otomatis)
+                        </span>
+                        <div class="view-mode-switcher" role="group" aria-label="Pilih mode tampilan jadwal">
+                            <button type="button" id="btnViewModeCard" class="view-mode-btn {{ $initialViewMode === 'card' ? 'active' : '' }}" onclick="switchScheduleViewMode('card')">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+                                <span>Mode Kartu</span>
+                            </button>
+                            <button type="button" id="btnViewModeTable" class="view-mode-btn {{ $initialViewMode === 'table' ? 'active' : '' }}" onclick="switchScheduleViewMode('table')">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+                                <span>Mode Tabel</span>
+                            </button>
+                        </div>
+                    </div>
                 </div>
 
                 @if($jadwalsPerSemester->isNotEmpty())
@@ -668,7 +772,7 @@
                                 </span>
                             </div>
 
-                            <div class="schedule-board-grid">
+                            <div class="schedule-board-grid schedule-view-card" style="display:{{ $initialViewMode === 'card' ? 'grid' : 'none' }};">
                                 @php
                                     $hariUrutan = ['Senin' => 1, 'Selasa' => 2, 'Rabu' => 3, 'Kamis' => 4, 'Jumat' => 5, 'Sabtu' => 6];
                                 @endphp
@@ -800,10 +904,110 @@
                                     </div>
                                 @endforeach
                             </div>
+
+                            {{-- MODE 2: TAMPILAN TABEL PER HARI (TERURUT JAM, TANPA PENGGABUNGAN MK) --}}
+                            <div class="schedule-view-table" style="display:{{ $initialViewMode === 'table' ? 'block' : 'none' }}; padding:20px; background:#f8fafc;">
+                                @foreach($hariList as $hariNama)
+                                    @php
+                                        $dayTableItems = $smtPerHari->get($hariNama, collect())
+                                            ->sortBy(fn ($j) => [
+                                                substr((string) ($j->jam_mulai ?? '99:99'), 0, 5),
+                                                substr((string) ($j->jam_selesai ?? '99:99'), 0, 5),
+                                                $j->rombel->mataKuliah->kode_mk ?? '',
+                                                $j->rombel->kelas ?? $j->rombel->nama ?? 'A',
+                                            ])
+                                            ->values();
+                                    @endphp
+                                    <div class="schedule-day-table-card">
+                                        <div class="schedule-day-table-header">
+                                            <div style="display:flex; align-items:center; gap:8px;">
+                                                <span style="font-size:14px; font-weight:700; color:#0f172a;">{{ $hariNama }}</span>
+                                                <span style="background:#eff6ff; color:#1d4ed8; font-size:11px; font-weight:700; padding:2px 9px; border-radius:12px;">
+                                                    {{ $dayTableItems->count() }} Jadwal
+                                                </span>
+                                            </div>
+                                            <span style="font-size:11.5px; color:#64748b;">Diurutkan berdasarkan jam mulai</span>
+                                        </div>
+                                        <div style="overflow-x:auto;">
+                                            <table class="schedule-day-table">
+                                                <thead>
+                                                    <tr>
+                                                        <th style="width:42px; text-align:center;">No</th>
+                                                        <th style="width:120px;">Jam</th>
+                                                        <th>Kode &amp; Mata Kuliah</th>
+                                                        <th style="width:115px;">Kelas &amp; Kursi</th>
+                                                        <th style="width:130px;">SKS / Prodi</th>
+                                                        <th style="width:155px;">Ruangan</th>
+                                                        <th>Tim Dosen</th>
+                                                        <th style="width:90px; text-align:center;">Tipe</th>
+                                                        <th style="width:80px; text-align:center;">Aksi</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    @forelse($dayTableItems as $rowIdx => $jRow)
+                                                        @php
+                                                            $rowPayload = $buildJadwalPayload($jRow);
+                                                            $rowAnggota = array_values(array_filter([
+                                                                $rowPayload['dosen_anggota_1'] ?? null,
+                                                                $rowPayload['dosen_anggota_2'] ?? null,
+                                                                $rowPayload['dosen_anggota_3'] ?? null,
+                                                            ]));
+                                                        @endphp
+                                                        <tr class="schedule-table-row">
+                                                            <td style="text-align:center; font-weight:600; color:#64748b;">{{ $rowIdx + 1 }}</td>
+                                                            <td style="white-space:nowrap; font-weight:700; color:#0f172a;">{{ $rowPayload['waktu'] }}</td>
+                                                            <td>
+                                                                <div style="font-weight:700; color:#0f172a;">{{ $rowPayload['nama_mk'] }}</div>
+                                                                <div style="font-size:11.5px; color:#64748b; margin-top:2px; font-weight:600;">{{ $rowPayload['kode_mk'] }}</div>
+                                                            </td>
+                                                            <td style="white-space:nowrap;">
+                                                                <span style="display:inline-block; background:#eff6ff; color:#1d4ed8; padding:2px 8px; border-radius:10px; font-size:11px; font-weight:700;">Kelas {{ $rowPayload['kelas'] }}</span>
+                                                                <div style="font-size:11px; color:#64748b; margin-top:3px;">{{ $rowPayload['kapasitas'] }} kursi</div>
+                                                            </td>
+                                                            <td>
+                                                                <div style="font-weight:700; color:#0f172a; white-space:nowrap;">{{ $rowPayload['sks'] }} SKS</div>
+                                                                <div style="font-size:11px; color:#7e22ce; font-weight:600; margin-top:2px;">{{ $rowPayload['prodi_badge'] }}</div>
+                                                            </td>
+                                                            <td style="font-weight:600; color:#15803d;">{{ $rowPayload['ruangan'] }}</td>
+                                                            <td>
+                                                                <div style="font-weight:600; color:#0f172a;">{{ $rowPayload['dosen_ketua'] }}</div>
+                                                                @if(!empty($rowAnggota))
+                                                                    <div style="font-size:11px; color:#64748b; margin-top:2px;">Anggota: {{ implode(', ', $rowAnggota) }}</div>
+                                                                @endif
+                                                            </td>
+                                                            <td style="text-align:center; white-space:nowrap;">
+                                                                @if($rowPayload['is_manual'])
+                                                                    <span style="display:inline-block; background:#e0f2fe; color:#0369a1; font-size:10.5px; font-weight:700; padding:2px 8px; border-radius:10px;">Manual</span>
+                                                                @else
+                                                                    <span style="display:inline-block; background:#dcfce7; color:#15803d; font-size:10.5px; font-weight:700; padding:2px 8px; border-radius:10px;">Otomatis</span>
+                                                                @endif
+                                                            </td>
+                                                            <td style="text-align:center; white-space:nowrap;">
+                                                                <button type="button"
+                                                                        data-detail-payload="{{ json_encode($rowPayload) }}"
+                                                                        onclick="openDetailJadwalModalFromEl(this);"
+                                                                        style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; padding:4px 10px; border-radius:6px; font-size:11.5px; font-weight:600; cursor:pointer;">
+                                                                    Detail
+                                                                </button>
+                                                            </td>
+                                                        </tr>
+                                                    @empty
+                                                        <tr>
+                                                            <td colspan="9" style="text-align:center; padding:16px; color:#94a3b8; font-style:italic;">
+                                                                Tidak ada jadwal kuliah pada hari {{ $hariNama }}.
+                                                            </td>
+                                                        </tr>
+                                                    @endforelse
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
                         </div>
                     @endforeach
                 @else
-                    <div class="schedule-board-grid">
+                    <div class="schedule-board-grid schedule-view-card" style="display:{{ $initialViewMode === 'card' ? 'grid' : 'none' }};">
                         @foreach($hariList as $hariNama)
                             <div>
                                 <h3 class="schedule-day-col-title">{{ $hariNama }}</h3>
@@ -812,6 +1016,11 @@
                                 </div>
                             </div>
                         @endforeach
+                    </div>
+                    <div class="schedule-view-table" style="display:{{ $initialViewMode === 'table' ? 'block' : 'none' }}; padding:20px; background:#f8fafc;">
+                        <div class="schedule-empty-card" style="text-align:center;">
+                            Tidak ada jadwal kuliah untuk ditampilkan dalam bentuk tabel!
+                        </div>
                     </div>
                 @endif
             </div>
@@ -1404,6 +1613,41 @@ function openDetailJadwalModal(data) {
 
 const SEMESTER_PAGES = @json($semesterKeys);
 let currentSemesterPage = {{ $initialSemester }};
+let currentScheduleViewMode = @json($initialViewMode);
+
+function switchScheduleViewMode(mode, persist = true) {
+    const normalized = mode === 'table' ? 'table' : 'card';
+    currentScheduleViewMode = normalized;
+
+    document.querySelectorAll('.schedule-view-card').forEach(el => {
+        el.style.display = normalized === 'card' ? 'grid' : 'none';
+    });
+    document.querySelectorAll('.schedule-view-table').forEach(el => {
+        el.style.display = normalized === 'table' ? 'block' : 'none';
+    });
+
+    const btnCard = document.getElementById('btnViewModeCard');
+    const btnTable = document.getElementById('btnViewModeTable');
+    if (btnCard) btnCard.classList.toggle('active', normalized === 'card');
+    if (btnTable) btnTable.classList.toggle('active', normalized === 'table');
+
+    const subtitleEl = document.getElementById('scheduleViewSubtitle');
+    if (subtitleEl) {
+        subtitleEl.textContent = normalized === 'table'
+            ? 'Dipisahkan per semester dan per hari dalam bentuk tabel terurut jam untuk {{ addslashes($scopeDisplayName) }} (setiap kelas ditampilkan terpisah) — klik tombol Detail untuk melihat rincian atau edit.'
+            : 'Dipisahkan per semester untuk {{ addslashes($scopeDisplayName) }}. MK dengan banyak kelas digabungkan — klik kartu untuk melihat perbandingan detail antar kelas.';
+    }
+
+    const filterViewInput = document.getElementById('filterViewModeInput');
+    if (filterViewInput) filterViewInput.value = normalized;
+
+    if (persist) {
+        try { localStorage.setItem('apjad_prodi_jadwal_view', normalized); } catch (e) {}
+        const url = new URL(window.location.href);
+        url.searchParams.set('view', normalized);
+        window.history.replaceState({}, '', url);
+    }
+}
 
 function switchPenjadwalanTab(tab) {
     const panels = {
@@ -1452,6 +1696,17 @@ document.addEventListener('DOMContentLoaded', function () {
     updatePeriodePreview();
     if (SEMESTER_PAGES.length > 0) {
         showSemesterPage(currentSemesterPage);
+    }
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.has('view')) {
+        switchScheduleViewMode(urlParams.get('view'), false);
+    } else {
+        try {
+            const savedView = localStorage.getItem('apjad_prodi_jadwal_view');
+            if (savedView === 'table' || savedView === 'card') {
+                switchScheduleViewMode(savedView, false);
+            }
+        } catch (e) {}
     }
 });
 

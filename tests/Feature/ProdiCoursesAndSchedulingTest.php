@@ -710,5 +710,25 @@ class ProdiCoursesAndSchedulingTest extends TestCase
 
         $this->assertSame(['07:30', '10:00', '13:00'], array_column($payload['classes'], 'jam_mulai'));
         $this->assertSame(['A', 'C', 'B'], array_column($payload['classes'], 'kelas'));
+
+        // Pastikan Mode Tabel pada Prodi menampilkan toggle mode dan baris terpisah terurut jam tanpa row-click
+        $resTable = $this->actingAs($env['userTI'])
+            ->get(route('prodi.penjadwalan', ['tab' => 'jadwal', 'sem' => 1, 'view' => 'table']))
+            ->assertOk()
+            ->assertSee('btnViewModeCard')
+            ->assertSee('btnViewModeTable')
+            ->assertSee('Mode Kartu')
+            ->assertSee('Mode Tabel')
+            ->assertSee('schedule-day-table-card')
+            ->assertDontSee('<tr class="schedule-table-row" onclick=', false);
+
+        $htmlTable = $resTable->getContent();
+        $pos0730 = strpos($htmlTable, '07:30 - 09:10');
+        $pos1000 = strpos($htmlTable, '10:00 - 11:40');
+        $pos1300 = strpos($htmlTable, '13:00 - 14:40');
+        $this->assertNotFalse($pos0730);
+        $this->assertNotFalse($pos1000);
+        $this->assertNotFalse($pos1300);
+        $this->assertTrue($pos0730 < $pos1000 && $pos1000 < $pos1300);
     }
 }

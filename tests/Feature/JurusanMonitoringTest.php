@@ -486,5 +486,24 @@ class JurusanMonitoringTest extends TestCase
         $this->assertSame(1, substr_count($resFak->getContent(), 'Pendidikan Agama - 2 SKS'));
         $resFak->assertSee('4 Kelas (A, B, C, D)');
         $resFak->assertSee('groupedDiffSummary');
+
+        // Pastikan Mode Tabel pada Jurusan (tab Prodi & tab Fakultas) tersedia dan detail hanya melalui tombol Detail
+        $this->actingAs($this->userJtei)
+            ->get(route('jurusan.jadwal', ['tab' => 'prodi', 'sem' => 5, 'view' => 'table']))
+            ->assertOk()
+            ->assertSee('btnViewModeCardProdi')
+            ->assertSee('btnViewModeTableProdi')
+            ->assertSee('Mode Tabel')
+            ->assertSee('schedule-day-table-card')
+            ->assertDontSee('<tr class="schedule-table-row" onclick=', false);
+
+        $this->actingAs($this->userJtei)
+            ->get(route('jurusan.jadwal', ['tab' => 'fakultas', 'sem' => 1, 'view' => 'table']))
+            ->assertOk()
+            ->assertSee('btnViewModeCardFakultas')
+            ->assertSee('btnViewModeTableFakultas')
+            ->assertSee('Mode Tabel')
+            ->assertSee('schedule-day-table-card')
+            ->assertDontSee('<tr class="schedule-table-row" onclick=', false);
     }
 }

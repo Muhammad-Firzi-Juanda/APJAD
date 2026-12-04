@@ -208,7 +208,9 @@ class FakultasCourseController extends Controller
             'status' => 'nullable|in:ACTIVE,INACTIVE',
             'kelas' => 'nullable|string|max:30',
             'kapasitas_per_kelas' => 'nullable|integer|min:1|max:500',
+            'is_lintas_prodi' => 'nullable|boolean',
             'prodi_id' => 'nullable|integer|exists:prodi,id',
+            'prodi_single_quota' => 'nullable|integer|min:1|max:500',
             'prodi_ids' => 'nullable|array',
             'prodi_ids.*' => 'integer|exists:prodi,id',
             'prodi_quota_map' => 'nullable|array',
@@ -253,6 +255,23 @@ class FakultasCourseController extends Controller
 
         $defaultCap = $request->filled('kapasitas_per_kelas') ? (int) $validated['kapasitas_per_kelas'] : 40;
         $prodiQuotas = $this->extractProdiQuotasFromRequest($request, $facultyId, $defaultCap);
+
+        if ($request->has('is_lintas_prodi')) {
+            if ($request->boolean('is_lintas_prodi')) {
+                if (count($prodiQuotas ?? []) < 2) {
+                    return back()->withInput()->with(
+                        'flash_error',
+                        'Mata kuliah Lintas Prodi wajib memilih minimal 2 Program Studi beserta kuota masing-masing Prodi.'
+                    );
+                }
+            } elseif (count($prodiQuotas ?? []) > 1) {
+                return back()->withInput()->with(
+                    'flash_error',
+                    'Mata kuliah Non-Lintas Prodi hanya dapat dipilih untuk maksimal 1 Program Studi.'
+                );
+            }
+        }
+
         $kapasitasPerKelas = $request->filled('kapasitas_per_kelas')
             ? (int) $validated['kapasitas_per_kelas']
             : (! empty($prodiQuotas) ? array_sum(array_column($prodiQuotas, 'kuota')) : 40);
@@ -260,7 +279,7 @@ class FakultasCourseController extends Controller
         if (! empty($prodiQuotas)) {
             $totalProdiKuota = array_sum(array_column($prodiQuotas, 'kuota'));
             if ($kapasitasPerKelas < $totalProdiKuota) {
-                return back()->withInput()->with('flash_error', "Total pembagian kuota Prodi ({$totalProdiKuota} kursi) melebihi kapasitas kelas ({$kapasitasPerKelas} kursi).");
+                return back()->withInput()->with('flash_error', "Total pembagian kuota Prodi ({$totalProdiKuota} kursi) melebihi kuota Auditorium/Ruangan ({$kapasitasPerKelas} kursi).");
             }
         }
 
@@ -325,7 +344,9 @@ class FakultasCourseController extends Controller
             'status' => 'nullable|in:ACTIVE,INACTIVE',
             'kelas' => 'nullable|string|max:30',
             'kapasitas_per_kelas' => 'nullable|integer|min:1|max:500',
+            'is_lintas_prodi' => 'nullable|boolean',
             'prodi_id' => 'nullable|integer|exists:prodi,id',
+            'prodi_single_quota' => 'nullable|integer|min:1|max:500',
             'prodi_ids' => 'nullable|array',
             'prodi_ids.*' => 'integer|exists:prodi,id',
             'prodi_quota_map' => 'nullable|array',
@@ -361,6 +382,7 @@ class FakultasCourseController extends Controller
         $kelasParts = array_values(array_filter(array_map('trim', explode(',', $kelasRaw))));
         $jumlahKelas = max(1, count($kelasParts));
 
+        $wasLintasProdi = $course->is_gabungan_prodi;
         $hasProdiQuotaInput = $request->has('prodi_quotas_submitted')
             || $request->has('prodi_id')
             || $request->has('prodi_ids')
@@ -372,6 +394,22 @@ class FakultasCourseController extends Controller
             ? $this->extractProdiQuotasFromRequest($request, $facultyId, $defaultEditCap)
             : $course->prodi_quotas;
 
+        if (! $wasLintasProdi) {
+            if (($request->has('is_lintas_prodi') && $request->boolean('is_lintas_prodi')) || count($prodiQuotas ?? []) > 1) {
+                return back()->withInput()->with(
+                    'flash_error',
+                    'Penggabungan mata kuliah lintas Prodi hanya dapat dilakukan saat input awal mata kuliah baru.'
+                );
+            }
+        } else {
+            if (($request->has('is_lintas_prodi') && ! $request->boolean('is_lintas_prodi')) || ($hasProdiQuotaInput && count($prodiQuotas ?? []) < 2)) {
+                return back()->withInput()->with(
+                    'flash_error',
+                    'Mata kuliah Gabungan Lintas Prodi tidak dapat diubah menjadi kelas mandiri setelah diinput dan wajib memiliki minimal 2 Program Studi.'
+                );
+            }
+        }
+
         $kapasitasPerKelas = $request->filled('kapasitas_per_kelas')
             ? (int) $validated['kapasitas_per_kelas']
             : (! empty($prodiQuotas) ? array_sum(array_column($prodiQuotas, 'kuota')) : ($course->kapasitas_per_kelas ?? 40));
@@ -379,7 +417,7 @@ class FakultasCourseController extends Controller
         if (! empty($prodiQuotas)) {
             $totalProdiKuota = array_sum(array_column($prodiQuotas, 'kuota'));
             if ($kapasitasPerKelas < $totalProdiKuota) {
-                return back()->withInput()->with('flash_error', "Total pembagian kuota Prodi ({$totalProdiKuota} kursi) melebihi kapasitas kelas ({$kapasitasPerKelas} kursi).");
+                return back()->withInput()->with('flash_error', "Total pembagian kuota Prodi ({$totalProdiKuota} kursi) melebihi kuota Auditorium/Ruangan ({$kapasitasPerKelas} kursi).");
             }
         }
 
@@ -560,8 +598,19 @@ class FakultasCourseController extends Controller
     protected function extractProdiQuotasFromRequest(Request $request, int $facultyId, int $defaultSingleQuota = 40): ?array
     {
         $rawPairs = [];
+        $explicitMode = $request->has('is_lintas_prodi') ? $request->boolean('is_lintas_prodi') : null;
 
-        if (is_array($request->input('prodi_quotas'))) {
+        if ($explicitMode === false) {
+            if ($request->filled('prodi_id')) {
+                $pId = (int) $request->input('prodi_id');
+                $singleQuota = $request->filled('prodi_single_quota')
+                    ? max(1, (int) $request->input('prodi_single_quota'))
+                    : max(1, $defaultSingleQuota);
+                if ($pId > 0) {
+                    $rawPairs[$pId] = $singleQuota;
+                }
+            }
+        } elseif (is_array($request->input('prodi_quotas'))) {
             foreach ($request->input('prodi_quotas') as $row) {
                 if (! is_array($row)) {
                     continue;
@@ -585,10 +634,13 @@ class FakultasCourseController extends Controller
                 }
                 $rawPairs[$pId] = $kuota;
             }
-        } elseif ($request->filled('prodi_id')) {
+        } elseif ($explicitMode !== true && $request->filled('prodi_id')) {
             $pId = (int) $request->input('prodi_id');
+            $singleQuota = $request->filled('prodi_single_quota')
+                ? max(1, (int) $request->input('prodi_single_quota'))
+                : max(1, $defaultSingleQuota);
             if ($pId > 0) {
-                $rawPairs[$pId] = max(1, $defaultSingleQuota);
+                $rawPairs[$pId] = $singleQuota;
             }
         }
 
@@ -618,209 +670,17 @@ class FakultasCourseController extends Controller
     }
 
     /**
-     * Gabungkan 2 atau lebih kelas MKWU (sesama UNV) atau MKWF (sesama FST) dari Prodi berbeda
-     * menjadi 1 kelas gabungan yang berbagi 1 jadwal dengan pembagian kuota per Prodi.
-     *
-     * Aturan:
-     * - MKWF hanya bisa digabung dengan MKWF; MKWU hanya bisa digabung dengan MKWU.
-     * - Harus melibatkan minimal 2 Prodi berbeda.
-     * - Dosen Ketua wajib sama (jika sama dipakai satu; Dosen Anggota unik digabung otomatis).
+     * Penggabungan kelas lintas Prodi pasca-input dinonaktifkan:
+     * status Lintas Prodi, kuota per Prodi, dan kuota Auditorium/Ruangan wajib ditentukan saat input awal MK.
      */
     public function mergeCourses(Request $request)
     {
-        $facultyId = $this->getFacultyId();
-
-        $validated = $request->validate([
-            'category_code' => 'required|in:UNV,FST',
-            'course_ids' => 'required|array|min:2',
-            'course_ids.*' => 'integer|exists:mata_kuliah,id',
-            'merged_name' => 'nullable|string|max:255',
-            'merged_kelas' => 'nullable|string|max:30',
-            'kapasitas_per_kelas' => 'nullable|integer|min:1|max:500',
-            'prodi_id' => 'nullable|integer|exists:prodi,id',
-            'prodi_ids' => 'nullable|array',
-            'prodi_ids.*' => 'integer|exists:prodi,id',
-            'prodi_quota_map' => 'nullable|array',
-            'prodi_quotas' => 'nullable|array',
-        ], [
-            'course_ids.required' => 'Pilih minimal 2 mata kuliah untuk digabungkan.',
-            'course_ids.min' => 'Pilih minimal 2 mata kuliah untuk digabungkan.',
-        ]);
-
-        $categoryCode = $validated['category_code'];
+        $categoryCode = $request->input('category_code') === 'FST' ? 'FST' : 'UNV';
         $redirectRoute = $categoryCode === 'UNV' ? 'fakultas.mkwu' : 'fakultas.mkwf';
-        $label = $categoryCode === 'UNV' ? 'MKWU' : 'MKWF';
-
-        $courseIds = array_values(array_unique(array_map('intval', $validated['course_ids'])));
-        if (count($courseIds) < 2) {
-            return redirect()->route($redirectRoute)->with('flash_error', 'Pilih minimal 2 mata kuliah berbeda untuk digabungkan.');
-        }
-
-        $courses = Course::with(['category', 'rombels.jadwals'])
-            ->where('faculty_id', $facultyId)
-            ->whereIn('id', $courseIds)
-            ->get()
-            ->sortBy(fn ($c) => array_search((int) $c->id, $courseIds, true))
-            ->values();
-
-        if ($courses->count() !== count($courseIds)) {
-            return redirect()->route($redirectRoute)->with('flash_error', 'Sebagian mata kuliah yang dipilih tidak ditemukan atau bukan milik Fakultas Anda.');
-        }
-
-        // 1. Pastikan semua MK berada pada kategori yang sama (UNV dgn UNV, FST dgn FST)
-        foreach ($courses as $c) {
-            $cCode = $c->category?->code;
-            if ($cCode !== $categoryCode) {
-                return redirect()->route($redirectRoute)->with(
-                    'flash_error',
-                    'Penggabungan ditolak: MK Fakultas (MKWF) hanya dapat digabung dengan MK Fakultas, dan MK Universitas (MKWU) hanya dapat digabung dengan MK Universitas.'
-                );
-            }
-        }
-
-        // 2. Pastikan SKS sama agar jadwal gabungan memiliki durasi yang konsisten
-        if ($courses->pluck('sks')->unique()->count() > 1) {
-            return redirect()->route($redirectRoute)->with(
-                'flash_error',
-                'Penggabungan ditolak: Semua kelas yang digabung harus memiliki jumlah SKS yang sama.'
-            );
-        }
-
-        // 3. Validasi Dosen Ketua HARUS sama
-        $ketuaIds = $courses->pluck('dosen_ketua_id')->filter()->map(fn ($id) => (int) $id)->unique()->values();
-        if ($ketuaIds->count() > 1) {
-            return redirect()->route($redirectRoute)->with(
-                'flash_error',
-                'Penggabungan ditolak: Dosen Ketua harus sama untuk menggabungkan kelas dari Prodi yang berbeda.'
-            );
-        }
-        $mergedKetuaId = $ketuaIds->first();
-
-        // 4. Gabungkan Dosen Anggota secara unik (jika sama pakai 1, jika beda ditambahkan hingga 3 anggota)
-        $anggotaPool = [];
-        foreach ($courses as $c) {
-            foreach ([$c->dosen_anggota_id, $c->dosen_anggota_2_id, $c->dosen_anggota_3_id] as $aId) {
-                if (! $aId) {
-                    continue;
-                }
-                $aIdInt = (int) $aId;
-                if ($mergedKetuaId && $aIdInt === $mergedKetuaId) {
-                    continue;
-                }
-                if (! in_array($aIdInt, $anggotaPool, true)) {
-                    $anggotaPool[] = $aIdInt;
-                }
-            }
-        }
-
-        // 5. Susun & validasi pembagian kuota Prodi (harus minimal 2 Prodi berbeda!)
-        $submittedQuotas = $this->extractProdiQuotasFromRequest($request, $facultyId);
-
-        if ($submittedQuotas !== null) {
-            $mergedProdiQuotas = $submittedQuotas;
-        } else {
-            // Auto-kumpulkan dari prodi_quotas masing-masing MK sumber
-            $byProdi = [];
-            foreach ($courses as $c) {
-                foreach ($c->getNormalizedProdiQuotas() as $pq) {
-                    $key = $pq['prodi_id'] ? 'id:'.$pq['prodi_id'] : 'nama:'.strtolower($pq['prodi_nama']);
-                    if (! isset($byProdi[$key])) {
-                        $byProdi[$key] = $pq;
-                    } else {
-                        $byProdi[$key]['kuota'] += $pq['kuota'];
-                    }
-                }
-            }
-            $mergedProdiQuotas = array_values($byProdi);
-        }
-
-        if (count($mergedProdiQuotas) < 2) {
-            return redirect()->route($redirectRoute)->with(
-                'flash_error',
-                'Penggabungan kelas hanya berlaku untuk minimal 2 Program Studi yang berbeda. Pilih Prodi dan tentukan pembagian kuota masing-masing Prodi.'
-            );
-        }
-
-        // Jika sumber MK sudah punya prodi tunggal dan semuanya sama persis dengan tidak ada prodi lain
-        $sourceProdiSets = $courses->map(fn ($c) => collect($c->getNormalizedProdiQuotas())->pluck('prodi_id')->filter()->sort()->values()->all());
-        $allHaveSingleProdi = $sourceProdiSets->every(fn ($ids) => count($ids) === 1);
-        if ($allHaveSingleProdi && $submittedQuotas === null) {
-            $uniqueSingleIds = $sourceProdiSets->flatten()->unique();
-            if ($uniqueSingleIds->count() < 2) {
-                return redirect()->route($redirectRoute)->with(
-                    'flash_error',
-                    'Penggabungan ditolak: Kelas yang dipilih berasal dari Program Studi yang sama.'
-                );
-            }
-        }
-
-        $totalKuota = array_sum(array_column($mergedProdiQuotas, 'kuota'));
-        $finalCapacity = $request->filled('kapasitas_per_kelas')
-            ? (int) $validated['kapasitas_per_kelas']
-            : $totalKuota;
-
-        if ($finalCapacity < $totalKuota) {
-            return redirect()->route($redirectRoute)->with(
-                'flash_error',
-                "Total pembagian kuota Prodi ({$totalKuota} kursi) melebihi kapasitas kelas ({$finalCapacity} kursi)."
-            );
-        }
-
-        /** @var Course $primary */
-        $primary = $courses->first();
-        $secondaries = $courses->slice(1);
-
-        DB::transaction(function () use ($primary, $secondaries, $validated, $mergedProdiQuotas, $finalCapacity, $mergedKetuaId, $anggotaPool) {
-            $mergedName = trim((string) ($validated['merged_name'] ?? '')) ?: $primary->nama_mk;
-            $mergedKelas = strtoupper(trim((string) ($validated['merged_kelas'] ?? ''))) ?: ($primary->kelas ?: 'A');
-
-            $primary->update([
-                'nama_mk' => $mergedName,
-                'kelas' => $mergedKelas,
-                'jumlah_kelas' => 1,
-                'kapasitas_per_kelas' => $finalCapacity,
-                'prodi_quotas' => $mergedProdiQuotas,
-                'dosen_ketua_id' => $mergedKetuaId,
-                'dosen_anggota_id' => $anggotaPool[0] ?? null,
-                'dosen_anggota_2_id' => $anggotaPool[1] ?? null,
-                'dosen_anggota_3_id' => $anggotaPool[2] ?? null,
-            ]);
-
-            // Sinkronkan rombel & jadwal milik MK utama jika sudah terjadwal
-            foreach ($primary->rombels as $rombel) {
-                $rombel->update([
-                    'kelas' => $mergedKelas,
-                    'kapasitas' => $finalCapacity,
-                    'dosen_pengampu_id' => $mergedKetuaId,
-                    'dosen_anggota_1_id' => $anggotaPool[0] ?? null,
-                    'dosen_anggota_2_id' => $anggotaPool[1] ?? null,
-                    'dosen_anggota_3_id' => $anggotaPool[2] ?? null,
-                ]);
-                foreach ($rombel->jadwals as $jadwal) {
-                    $jadwal->update([
-                        'dosen_id' => $mergedKetuaId,
-                        'dosen_anggota_1_id' => $anggotaPool[0] ?? null,
-                        'dosen_anggota_2_id' => $anggotaPool[1] ?? null,
-                        'dosen_anggota_3_id' => $anggotaPool[2] ?? null,
-                    ]);
-                }
-            }
-
-            // Hapus MK sekunder beserta rombel & jadwal lamanya agar berbagi 1 jadwal bersama MK utama
-            foreach ($secondaries as $sec) {
-                foreach ($sec->rombels as $r) {
-                    $r->jadwals()->delete();
-                    $r->delete();
-                }
-                $sec->delete();
-            }
-        });
-
-        $summaryStr = implode(', ', array_map(fn ($pq) => "{$pq['prodi_nama']} ({$pq['kuota']})", $mergedProdiQuotas));
 
         return redirect()->route($redirectRoute)->with(
-            'flash_success',
-            "Berhasil menggabungkan {$courses->count()} kelas {$label} menjadi 1 kelas gabungan ({$primary->fresh()->nama_mk} — {$summaryStr}, Total {$finalCapacity} kursi)."
+            'flash_error',
+            'Penggabungan mata kuliah lintas Prodi tidak dapat dilakukan setelah mata kuliah diinput. Silakan pilih opsi Lintas Prodi beserta kuota per Prodi dan kuota Auditorium/Ruangan saat menambah mata kuliah baru.'
         );
     }
 
