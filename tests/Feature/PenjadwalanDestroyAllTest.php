@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AppSetting;
 use App\Models\MataKuliahDetail;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -16,6 +17,7 @@ class PenjadwalanDestroyAllTest extends TestCase
     {
         parent::setUp();
         $this->seed();
+        AppSetting::setAllAdminRoleAccess(true);
     }
 
     private function adminUser(): User

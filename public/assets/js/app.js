@@ -44,35 +44,21 @@ document.addEventListener('DOMContentLoaded', function() {
             })
             .then(result => {
                 if (result.ok && result.data.success) {
-                    // Close error popup if opened
                     closeErrorPopup();
-
-                    // Show Success Toast Popup (Matching Image 2)
-                    let toast = document.getElementById('loginSuccessToast');
-                    if (!toast) {
-                        toast = document.createElement('div');
-                        toast.id = 'loginSuccessToast';
-                        toast.className = 'login-success-toast';
-                        toast.innerHTML = `
-                            <span>Login Berhasil</span>
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
-                                <polyline points="20 6 9 17 4 12"></polyline>
-                            </svg>
-                        `;
-                        document.body.appendChild(toast);
-                    }
-                    toast.style.display = 'flex';
-
-                    // Redirect smoothly after user sees the "Login Berhasil âœ“" popup
-                    setTimeout(() => {
-                        window.location.href = result.data.redirect || '/dashboard';
-                    }, 800);
+                    showSuccessPopup(
+                        result.data.redirect || '/dashboard',
+                        result.data.message || 'Autentikasi akun Anda berhasil.'
+                    );
                 } else {
                     if (submitBtn) {
                         submitBtn.disabled = false;
                         submitBtn.style.opacity = '1';
                     }
-                    showErrorPopup(result.data.message || 'Email atau Password Anda Salah');
+                    const validationErrors = result.data && result.data.errors
+                        ? Object.values(result.data.errors).flat()
+                        : [];
+                    const errorMsg = validationErrors[0] || (result.data && result.data.message) || 'Email atau Password Anda Salah.';
+                    showErrorPopup(errorMsg);
                 }
             })
             .catch(err => {
@@ -80,7 +66,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     submitBtn.disabled = false;
                     submitBtn.style.opacity = '1';
                 }
-                showErrorPopup('Email atau Password Anda Salah');
+                showErrorPopup('Terjadi kesalahan koneksi atau kredensial tidak valid.');
             });
         });
     }
@@ -106,30 +92,101 @@ function closeAllModals() {
     });
 }
 
+let loginRedirectTimer = null;
+
+function replayAuthStatusAnimation(modal, withShake = false) {
+    if (!modal) return;
+    const card = modal.querySelector('.auth-status-card');
+    const iconSvg = modal.querySelector('.auth-status-icon svg');
+    if (iconSvg && iconSvg.parentNode) {
+        const clone = iconSvg.cloneNode(true);
+        iconSvg.parentNode.replaceChild(clone, iconSvg);
+    }
+    if (card) {
+        card.style.animation = 'none';
+        void card.offsetWidth;
+        card.style.animation = '';
+        if (withShake) {
+            card.classList.remove('is-shaking');
+            void card.offsetWidth;
+            card.classList.add('is-shaking');
+        }
+    }
+}
+
+function showSuccessPopup(redirectUrl, message) {
+    let modal = document.getElementById('loginSuccessModal');
+    if (!modal) {
+        window.location.href = redirectUrl || '/dashboard';
+        return;
+    }
+
+    const msgEl = document.getElementById('loginSuccessMessage');
+    if (msgEl) {
+        msgEl.innerHTML = 'Autentikasi akun Anda berhasil.<br>Mengarahkan ke dashboard...';
+    }
+
+    const targetUrl = redirectUrl || '/dashboard';
+    let redirected = false;
+    const goToTarget = () => {
+        if (redirected) return;
+        redirected = true;
+        if (loginRedirectTimer) {
+            clearTimeout(loginRedirectTimer);
+            loginRedirectTimer = null;
+        }
+        window.location.href = targetUrl;
+    };
+
+    const btn = document.getElementById('btnLoginSuccessContinue');
+    if (btn) {
+        btn.onclick = goToTarget;
+    }
+
+    modal.style.display = 'flex';
+    replayAuthStatusAnimation(modal, false);
+
+    if (loginRedirectTimer) clearTimeout(loginRedirectTimer);
+    loginRedirectTimer = setTimeout(goToTarget, 1500);
+}
+
 function showErrorPopup(message) {
     let modal = document.getElementById('loginErrorModal');
     if (!modal) {
         modal = document.createElement('div');
-        modal.className = 'error-popup-backdrop';
+        modal.className = 'auth-status-backdrop error-popup-backdrop';
         modal.id = 'loginErrorModal';
         modal.innerHTML = `
-            <div class="error-popup-card">
-                <div class="error-popup-icon">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
-                        <line x1="18" y1="6" x2="6" y2="18"></line>
-                        <line x1="6" y1="6" x2="18" y2="18"></line>
+            <div class="auth-status-card auth-status-card--error is-shaking">
+                <div class="auth-status-icon">
+                    <svg viewBox="0 0 64 64" aria-hidden="true">
+                        <circle class="auth-icon-circle" cx="32" cy="32" r="28"></circle>
+                        <path class="auth-icon-cross-1" d="M23 23 L41 41"></path>
+                        <path class="auth-icon-cross-2" d="M41 23 L23 41"></path>
                     </svg>
                 </div>
-                <p class="error-message">${message}</p>
-                <button type="button" class="btn-popup-ok" onclick="closeErrorPopup()">OK</button>
+                <h3 class="auth-status-title">Oooops!</h3>
+                <div class="auth-status-divider"></div>
+                <p class="auth-status-message error-message"></p>
+                <button type="button" class="auth-status-btn auth-status-btn--error" onclick="closeErrorPopup()">Coba Lagi</button>
+                <div class="auth-status-waves" aria-hidden="true">
+                    <svg viewBox="0 0 360 72" preserveAspectRatio="none">
+                        <path d="M0,44 C55,22 115,58 180,36 C245,14 305,46 360,26 L360,72 L0,72 Z" fill="#f3e3e1" opacity="0.8"></path>
+                        <path d="M0,54 C75,30 140,64 215,44 C275,28 320,54 360,40 L360,72 L0,72 Z" fill="#ebd4d1" opacity="0.72"></path>
+                        <path d="M0,62 C90,42 165,68 255,50 C305,40 335,58 360,52 L360,72 L0,72 Z" fill="#e2c6c2" opacity="0.65"></path>
+                    </svg>
+                </div>
             </div>
         `;
         document.body.appendChild(modal);
-    } else {
-        const msgEl = modal.querySelector('.error-message');
-        if (msgEl) msgEl.textContent = message;
-        modal.style.display = 'flex';
     }
+
+    const msgEl = modal.querySelector('.error-message');
+    if (msgEl) {
+        msgEl.textContent = message || 'Email atau Password Anda Salah.';
+    }
+    modal.style.display = 'flex';
+    replayAuthStatusAnimation(modal, true);
 }
 
 function closeErrorPopup() {

@@ -2,6 +2,7 @@
 
 use App\Enums\UserRole;
 use App\Http\Controllers\AdminCourseController;
+use App\Http\Controllers\AdminSettingsController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DosenController;
 use App\Http\Controllers\FakultasAllocationController;
@@ -116,6 +117,10 @@ Route::middleware('auth')->group(function () {
 
         // Monitoring Jadwal Prodi (Khusus Admin)
         Route::get('/admin/jadwal/prodi/{prodi}', [AdminCourseController::class, 'jadwalProdi'])->name('admin.jadwal.prodi');
+
+        // Pengaturan Admin Besar (Switch ON/OFF Akses Role Darurat)
+        Route::get('/admin/pengaturan', [AdminSettingsController::class, 'index'])->name('admin.settings.index');
+        Route::post('/admin/pengaturan/akses-role', [AdminSettingsController::class, 'updateRoleAccess'])->name('admin.settings.role-access.update');
     });
 
     // =========================================================================

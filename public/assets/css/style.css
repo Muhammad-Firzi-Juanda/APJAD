@@ -269,68 +269,240 @@ body {
 }
 
 /* ==========================================================================
-   2. LOGIN ERROR POPUP MODAL (IMAGE 2)
+   2. LOGIN STATUS MODAL ANIMASI (BERHASIL & GAGAL)
    ========================================================================== */
+.auth-status-backdrop,
 .error-popup-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.35);
-  backdrop-filter: blur(2px);
+  background: rgba(15, 23, 42, 0.32);
+  backdrop-filter: blur(3px);
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 100;
-  animation: fadeIn 0.2s ease-out;
+  padding: 16px;
+  z-index: 9999;
+  animation: authBackdropFadeIn 0.22s ease-out forwards;
 }
 
-.error-popup-card {
-  background: #d8dcde;
-  background: linear-gradient(145deg, #e4e7e9, #d0d4d7);
-  width: 90%;
-  max-width: 360px;
-  border-radius: 12px;
-  padding: 28px 24px 22px;
+.auth-status-card {
+  position: relative;
+  background: #ffffff;
+  width: 100%;
+  max-width: 340px;
+  border-radius: 6px;
+  padding: 40px 28px 68px;
   text-align: center;
-  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.25);
-  border: 1px solid rgba(255, 255, 255, 0.6);
-  animation: scaleUp 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.16), 0 4px 14px rgba(15, 23, 42, 0.06);
+  overflow: hidden;
+  animation: authCardPopIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-.error-popup-icon {
-  margin-bottom: 14px;
+.auth-status-card--error.is-shaking {
+  animation: authCardPopIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards,
+             authCardShake 0.42s ease-in-out 0.32s;
 }
 
-.error-popup-icon svg {
-  width: 52px;
-  height: 52px;
-  color: #ef4444;
+.auth-status-icon {
+  width: 68px;
+  height: 68px;
+  margin: 0 auto 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  z-index: 2;
 }
 
-.error-popup-card p.error-message {
-  font-size: 1.05rem;
+.auth-status-icon svg {
+  width: 68px;
+  height: 68px;
+  overflow: visible;
+}
+
+.auth-icon-circle {
+  fill: none;
+  stroke-width: 2.8;
+  stroke-linecap: round;
+  stroke-dasharray: 176;
+  stroke-dashoffset: 176;
+  transform: rotate(-90deg);
+  transform-origin: center;
+  animation: authDrawCircle 0.48s cubic-bezier(0.65, 0, 0.45, 1) 0.08s forwards;
+}
+
+.auth-status-card--success .auth-icon-circle {
+  stroke: #4285f4;
+}
+
+.auth-status-card--error .auth-icon-circle {
+  stroke: #c93b2b;
+}
+
+.auth-icon-check {
+  fill: none;
+  stroke: #4285f4;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 42;
+  stroke-dashoffset: 42;
+  animation: authDrawCheck 0.34s cubic-bezier(0.65, 0, 0.45, 1) 0.38s forwards;
+}
+
+.auth-icon-cross-1,
+.auth-icon-cross-2 {
+  fill: none;
+  stroke: #c93b2b;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 30;
+  stroke-dashoffset: 30;
+}
+
+.auth-icon-cross-1 {
+  animation: authDrawCross 0.22s cubic-bezier(0.65, 0, 0.45, 1) 0.34s forwards;
+}
+
+.auth-icon-cross-2 {
+  animation: authDrawCross 0.22s cubic-bezier(0.65, 0, 0.45, 1) 0.48s forwards;
+}
+
+.auth-status-title {
+  margin: 0;
+  font-size: 1.5rem;
   font-weight: 600;
-  color: #1e293b;
-  margin-bottom: 22px;
+  letter-spacing: -0.01em;
+  position: relative;
+  z-index: 2;
 }
 
-.btn-popup-ok {
-  display: inline-block;
-  min-width: 110px;
-  padding: 8px 24px;
-  background: var(--gold-accent);
-  color: #0f172a;
+.auth-status-card--success .auth-status-title {
+  color: #4285f4;
+}
+
+.auth-status-card--error .auth-status-title {
+  color: #c93b2b;
+}
+
+.auth-status-divider {
+  width: 36px;
+  height: 2px;
+  background: #e2e8f0;
+  border-radius: 2px;
+  margin: 12px auto 15px;
+  position: relative;
+  z-index: 2;
+}
+
+.auth-status-message {
+  margin: 0 auto 24px;
+  max-width: 252px;
+  font-size: 0.92rem;
+  line-height: 1.55;
+  color: #64748b;
+  font-weight: 400;
+  position: relative;
+  z-index: 2;
+}
+
+.auth-status-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 146px;
+  padding: 11px 28px;
   border: none;
-  border-radius: 18px;
-  font-size: 0.95rem;
-  font-weight: 700;
+  border-radius: 4px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: #ffffff;
   cursor: pointer;
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.15);
-  transition: var(--transition);
+  position: relative;
+  z-index: 2;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
 }
 
-.btn-popup-ok:hover {
-  background: var(--gold-hover);
+.auth-status-btn--success {
+  background-color: #4285f4;
+  box-shadow: 0 6px 18px rgba(66, 133, 244, 0.34);
+}
+
+.auth-status-btn--success:hover {
+  background-color: #3367d6;
   transform: translateY(-1px);
+  box-shadow: 0 8px 22px rgba(66, 133, 244, 0.42);
+}
+
+.auth-status-btn--error {
+  background-color: #c93b2b;
+  box-shadow: 0 6px 18px rgba(201, 59, 43, 0.3);
+}
+
+.auth-status-btn--error:hover {
+  background-color: #b03022;
+  transform: translateY(-1px);
+  box-shadow: 0 8px 22px rgba(201, 59, 43, 0.38);
+}
+
+.auth-status-waves {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 68px;
+  pointer-events: none;
+  z-index: 1;
+  overflow: hidden;
+}
+
+.auth-status-waves svg {
+  width: 108%;
+  height: 100%;
+  margin-left: -4%;
+  display: block;
+  animation: authWaveDrift 5s ease-in-out infinite alternate;
+}
+
+@keyframes authBackdropFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes authCardPopIn {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes authCardShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+
+@keyframes authDrawCircle {
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes authDrawCheck {
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes authDrawCross {
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes authWaveDrift {
+  0% { transform: translateX(-2%); }
+  100% { transform: translateX(2%); }
 }
 
 /* ==========================================================================

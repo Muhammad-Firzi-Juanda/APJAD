@@ -10,24 +10,29 @@
         || str_starts_with($currentActive, 'jadwal-prodi-')
         || $currentActive === 'penjadwalan-prodi';
 
+    $isEmergencyRoleAccessEnabled = false;
     $adminProdiCatatanPendingCount = null;
     if (Auth::check() && Auth::user()->role === \App\Enums\UserRole::ADMIN) {
-        if (isset($catatanPendingCount) && $isRoleProdiOpen) {
-            $adminProdiCatatanPendingCount = (int) $catatanPendingCount;
-        } else {
-            $activeProdiId = (int) (request('prodi_id') ?: session('admin_active_prodi_id') ?: 0);
-            if ($activeProdiId <= 0) {
-                $activeProdiId = (int) (\App\Models\Prodi::where('status', 'ACTIVE')->orderBy('id')->value('id')
-                    ?? \App\Models\Prodi::orderBy('id')->value('id')
-                    ?? 0);
-            }
-            if ($activeProdiId > 0) {
-                $adminProdiCatatanPendingCount = \App\Models\CatatanEvaluasiJadwal::where('prodi_id', $activeProdiId)
-                    ->whereIn('status', [
-                        \App\Models\CatatanEvaluasiJadwal::STATUS_MENUNGGU,
-                        \App\Models\CatatanEvaluasiJadwal::STATUS_DITINJAU,
-                    ])
-                    ->count();
+        $isEmergencyRoleAccessEnabled = \App\Models\AppSetting::isAdminEmergencyAccessEnabled();
+
+        if ($isEmergencyRoleAccessEnabled) {
+            if (isset($catatanPendingCount) && $isRoleProdiOpen) {
+                $adminProdiCatatanPendingCount = (int) $catatanPendingCount;
+            } else {
+                $activeProdiId = (int) (request('prodi_id') ?: session('admin_active_prodi_id') ?: 0);
+                if ($activeProdiId <= 0) {
+                    $activeProdiId = (int) (\App\Models\Prodi::where('status', 'ACTIVE')->orderBy('id')->value('id')
+                        ?? \App\Models\Prodi::orderBy('id')->value('id')
+                        ?? 0);
+                }
+                if ($activeProdiId > 0) {
+                    $adminProdiCatatanPendingCount = \App\Models\CatatanEvaluasiJadwal::where('prodi_id', $activeProdiId)
+                        ->whereIn('status', [
+                            \App\Models\CatatanEvaluasiJadwal::STATUS_MENUNGGU,
+                            \App\Models\CatatanEvaluasiJadwal::STATUS_DITINJAU,
+                        ])
+                        ->count();
+                }
             }
         }
     }
@@ -235,7 +240,7 @@
                 <span>Manajemen Akun</span>
             </a>
 
-            @if(Auth::user()->role === \App\Enums\UserRole::ADMIN)
+            @if(Auth::user()->role === \App\Enums\UserRole::ADMIN && $isEmergencyRoleAccessEnabled)
                 <div class="sidebar-section-label">Akses Role</div>
 
                 <!-- 1. GRUP ROLE FAKULTAS -->
@@ -440,6 +445,15 @@ document.addEventListener('DOMContentLoaded', function () {
             </svg>
             <span>Edit Profile</span>
         </button>
+        @if(Auth::user()->role === \App\Enums\UserRole::ADMIN)
+        <a href="{{ route('admin.settings.index') }}" class="user-dropdown-item" id="btnTopAdminSettings">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="3"></circle>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+            <span>Pengaturan</span>
+        </a>
+        @endif
         <div class="user-dropdown-divider"></div>
         <button type="button" class="user-dropdown-item logout-item" id="btnTopLogout">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\UserRole;
+use App\Models\AppSetting;
 use App\Models\Dosen;
 use App\Models\Fakultas;
 use App\Models\Jurusan;
@@ -106,6 +107,8 @@ class AdminAcademicManagementTest extends TestCase
             'role' => UserRole::PRODI,
             'prodi_id' => $this->prodiTI->id,
         ]);
+
+        AppSetting::setAllAdminRoleAccess(true, $this->adminUser->id);
     }
 
     public function test_admin_can_view_prodi_courses_page_with_filtered_lecturers(): void
@@ -614,5 +617,92 @@ class AdminAcademicManagementTest extends TestCase
 
         $this->assertDatabaseMissing('jadwals', ['id' => $jadwalTI->id]);
         $this->assertDatabaseHas('jadwals', ['id' => $jadwalTE->id, 'is_manual' => true]);
+    }
+
+    public function test_admin_emergency_role_access_defaults_off_and_can_be_toggled_in_settings(): void
+    {
+        // Reset ke kondisi default sistem (switch akses role darurat OFF)
+        AppSetting::query()->delete();
+
+        $this->assertFalse(AppSetting::isAdminEmergencyAccessEnabled());
+
+        // 1. Super Admin dilarang membuka halaman Pengaturan Admin Besar
+        $this->actingAs($this->superAdminUser)
+            ->get(route('admin.settings.index'))
+            ->assertStatus(403);
+
+        // Super Admin juga tidak melihat menu Pengaturan pada dropdown nama akunnya
+        $this->actingAs($this->superAdminUser)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertDontSee('btnTopAdminSettings');
+
+        // 2. Saat switch OFF: menu Pengaturan ada di dropdown nama akun (#btnTopAdminSettings),
+        // dan seluruh menu Akses Role di sidebar disembunyikan
+        $this->actingAs($this->adminUser)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('btnTopAdminSettings')
+            ->assertSee(route('admin.settings.index'))
+            ->assertDontSee('submenuRoleFakultas')
+            ->assertDontSee('submenuRoleJurusan')
+            ->assertDontSee('submenuRoleProdi');
+
+        // 3. Saat switch OFF: akses rute role Fakultas / Jurusan / Prodi / Dosen oleh Admin Besar diarahkan ke Pengaturan
+        foreach ([
+            route('fakultas.dashboard'),
+            route('jurusan.dashboard'),
+            route('prodi.dashboard'),
+            route('admin.dosen.index'),
+        ] as $blockedUrl) {
+            $this->actingAs($this->adminUser)
+                ->get($blockedUrl)
+                ->assertRedirect(route('admin.settings.index'))
+                ->assertSessionHas('flash_error');
+        }
+
+        // 4. Akun asli role Prodi tetap bisa mengakses modulnya walaupun switch Admin Besar OFF
+        $this->actingAs($this->prodiUser)
+            ->get(route('prodi.dashboard'))
+            ->assertOk();
+
+        // 5. Nyalakan 1 switch Akses Role Darurat -> semua grup Akses Role (Fakultas, Jurusan, Prodi) tampil & terbuka
+        $this->actingAs($this->adminUser)
+            ->post(route('admin.settings.role-access.update'), ['enabled' => '1'])
+            ->assertRedirect(route('admin.settings.index'))
+            ->assertSessionHas('flash_success');
+
+        $this->assertTrue(AppSetting::isAdminEmergencyAccessEnabled());
+
+        $this->actingAs($this->adminUser)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('submenuRoleFakultas')
+            ->assertSee('submenuRoleJurusan')
+            ->assertSee('submenuRoleProdi');
+
+        $this->actingAs($this->adminUser)->get(route('fakultas.dashboard'))->assertOk();
+        $this->actingAs($this->adminUser)->get(route('admin.dosen.index'))->assertOk();
+        $this->actingAs($this->adminUser)->get(route('jurusan.dashboard'))->assertOk();
+        $this->actingAs($this->adminUser)->get(route('prodi.dashboard'))->assertOk();
+
+        // 6. Matikan kembali switch -> seluruh grup Akses Role hilang dari sidebar & diblokir
+        $this->actingAs($this->adminUser)
+            ->post(route('admin.settings.role-access.update'), ['enabled' => '0'])
+            ->assertRedirect(route('admin.settings.index'))
+            ->assertSessionHas('flash_success');
+
+        $this->assertFalse(AppSetting::isAdminEmergencyAccessEnabled());
+
+        $this->actingAs($this->adminUser)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertDontSee('submenuRoleFakultas')
+            ->assertDontSee('submenuRoleJurusan')
+            ->assertDontSee('submenuRoleProdi');
+
+        $this->actingAs($this->adminUser)
+            ->get(route('fakultas.dashboard'))
+            ->assertRedirect(route('admin.settings.index'));
     }
 }

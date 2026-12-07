@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\UserRole;
+use App\Models\AppSetting;
 use App\Models\CatatanEvaluasiJadwal;
 use App\Models\Dosen;
 use App\Models\Jadwal;
@@ -24,6 +25,7 @@ class RoleAuditFixesTest extends TestCase
     {
         parent::setUp();
         $this->seed();
+        AppSetting::setAllAdminRoleAccess(true);
     }
 
     public function test_legacy_jadwal_kuliah_route_redirects_cleanly_without_500_for_operational_roles(): void

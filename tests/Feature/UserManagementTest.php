@@ -66,6 +66,12 @@ class UserManagementTest extends TestCase
         $response->assertStatus(200);
         $response->assertSee('APJAD');
         $response->assertSee('Universitas Maritim');
+        $response->assertSee('loginSuccessModal');
+        $response->assertSee('loginErrorModal');
+        $response->assertSee('Login Berhasil!');
+        $response->assertSee('Oooops!');
+        $response->assertSee('Lanjutkan');
+        $response->assertSee('Coba Lagi');
     }
 
     public function test_login_fails_with_invalid_credentials(): void
