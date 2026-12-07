@@ -24,9 +24,26 @@ class AppSetting extends Model
         'updated_by',
     ];
 
+    private static bool $tableConfirmed = false;
+
     public function updater(): BelongsTo
     {
         return $this->belongsTo(User::class, 'updated_by');
+    }
+
+    protected static function hasSettingsTable(): bool
+    {
+        if (self::$tableConfirmed) {
+            return true;
+        }
+
+        if (Schema::hasTable('app_settings')) {
+            self::$tableConfirmed = true;
+
+            return true;
+        }
+
+        return false;
     }
 
     /**
@@ -43,21 +60,32 @@ class AppSetting extends Model
 
     public static function getBool(string $key, bool $default = false): bool
     {
-        if (! Schema::hasTable('app_settings')) {
+        if (! self::hasSettingsTable()) {
             return $default;
         }
 
-        $record = self::where('key', $key)->first();
-        if (! $record) {
-            return $default;
+        $attrKey = '_app_setting_bool_'.$key;
+        $req = app()->bound('request') ? request() : null;
+        $useRequestCache = $req && $req->route() !== null;
+        if ($useRequestCache && $req->attributes->has($attrKey)) {
+            return (bool) $req->attributes->get($attrKey);
         }
 
-        return in_array(strtolower(trim((string) $record->value)), ['1', 'true', 'on', 'yes'], true);
+        $record = self::where('key', $key)->first(['value']);
+        $val = $record
+            ? in_array(strtolower(trim((string) $record->value)), ['1', 'true', 'on', 'yes'], true)
+            : $default;
+
+        if ($useRequestCache) {
+            $req->attributes->set($attrKey, $val);
+        }
+
+        return $val;
     }
 
     public static function setBool(string $key, bool $value, ?int $updatedBy = null): void
     {
-        if (! Schema::hasTable('app_settings')) {
+        if (! self::hasSettingsTable()) {
             return;
         }
 
@@ -68,6 +96,24 @@ class AppSetting extends Model
                 'updated_by' => $updatedBy,
             ]
         );
+
+        if (app()->bound('request')) {
+            request()->attributes->set('_app_setting_bool_'.$key, $value);
+        }
+    }
+
+    public static function clearRequestCache(): void
+    {
+        if (! app()->bound('request')) {
+            return;
+        }
+
+        $req = request();
+        foreach (array_keys($req->attributes->all()) as $attrKey) {
+            if (str_starts_with((string) $attrKey, '_app_setting_bool_')) {
+                $req->attributes->remove($attrKey);
+            }
+        }
     }
 
     public static function isAdminEmergencyAccessEnabled(): bool

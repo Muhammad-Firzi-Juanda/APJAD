@@ -202,8 +202,8 @@ class SynchronizedRoleScheduleTest extends TestCase
             'password' => bcrypt('password'),
             'role' => UserRole::SUPER_ADMIN,
         ]);
-        // Sesuai Prompt1.md: Super Admin dilarang mengakses modul penjadwalan
-        $responseAdmin = $this->actingAs($superAdmin)->get(route('penjadwalan.index'));
+        // Super Admin dilarang mengakses modul penjadwalan
+        $responseAdmin = $this->actingAs($superAdmin)->get(route('fakultas.penjadwalan'));
         $responseAdmin->assertForbidden();
 
         // 2. Fakultas Role
@@ -272,11 +272,11 @@ class SynchronizedRoleScheduleTest extends TestCase
         ]);
 
         // 1. Jurusan cannot access penjadwalan page (forbidden)
-        $response = $this->actingAs($userJurusan)->get(route('penjadwalan.index'));
+        $response = $this->actingAs($userJurusan)->get(route('fakultas.penjadwalan'));
         $response->assertForbidden();
 
-        // 2. Jurusan cannot access ruangan index (forbidden)
-        $responseRuangan = $this->actingAs($userJurusan)->get(route('ruangan.index'));
+        // 2. Jurusan cannot access ruangan & laboratorium management (forbidden)
+        $responseRuangan = $this->actingAs($userJurusan)->get(route('prodi.resources.index'));
         $responseRuangan->assertForbidden();
     }
 }

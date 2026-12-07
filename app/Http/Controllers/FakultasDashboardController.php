@@ -3,14 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Enums\UserRole;
-use App\Models\CatatanEvaluasiJadwal;
 use App\Models\Course;
 use App\Models\Fakultas;
 use App\Models\Jadwal;
-use App\Models\Laboratory;
-use App\Models\Room;
-use App\Models\StudyProgramLaboratory;
-use App\Models\StudyProgramRoom;
+use App\Models\Ruangan;
 use Illuminate\Support\Facades\Auth;
 
 class FakultasDashboardController extends Controller
@@ -44,7 +40,8 @@ class FakultasDashboardController extends Controller
         $facultyId = $this->getFacultyId();
         $faculty = Fakultas::findOrFail($facultyId);
 
-        $totalJadwalFakultas = Jadwal::where('is_active', true)
+        $jadwalsFlat = Jadwal::with(['rombel.mataKuliah', 'dosen', 'ruangan'])
+            ->where('is_active', true)
             ->whereHas('rombel.mataKuliah', function ($q) {
                 $q->whereIn('kategori', ['MK Universitas', 'MK Fakultas'])
                     ->orWhere('kode_mk', 'like', 'UNV%')
@@ -52,70 +49,30 @@ class FakultasDashboardController extends Controller
                     ->orWhere('prodi', 'like', '%Universitas%')
                     ->orWhere('prodi', 'like', '%Fakultas%');
             })
-            ->count();
+            ->orderByRaw("CASE hari WHEN 'Senin' THEN 1 WHEN 'Selasa' THEN 2 WHEN 'Rabu' THEN 3 WHEN 'Kamis' THEN 4 WHEN 'Jumat' THEN 5 ELSE 6 END")
+            ->orderBy('jam_mulai')
+            ->get();
 
-        $totalAuditoriums = \App\Models\Ruangan::whereIn('tipe', ['Auditorium', 'Aula'])
+        $totalAuditoriums = Ruangan::whereIn('tipe', ['Auditorium', 'Aula'])
             ->where(function ($q) use ($facultyId) {
                 $q->where('faculty_id', $facultyId)
                     ->orWhereNull('faculty_id');
             })
             ->count();
 
-        // KPI / Ringkasan Fakultas (MKWU, MKWF, Auditorium, Jadwal Fakultas)
+        // KPI / Ringkasan Fakultas (hanya query yang benar-benar digunakan di Dashboard Fakultas)
         $stats = [
             'total_mkwu' => Course::where('faculty_id', $facultyId)->mkwu()->count(),
             'total_mkwf' => Course::where('faculty_id', $facultyId)->mkwf()->count(),
             'total_auditoriums' => $totalAuditoriums,
-            'total_jadwal_fakultas' => $totalJadwalFakultas,
-            'total_rooms' => Room::where('faculty_id', $facultyId)->count(),
-            'total_laboratories' => Laboratory::where('faculty_id', $facultyId)->count(),
-            'total_room_allocations' => StudyProgramRoom::whereHas('room', fn ($q) => $q->where('faculty_id', $facultyId))->count(),
-            'total_lab_allocations' => StudyProgramLaboratory::whereHas('laboratory', fn ($q) => $q->where('faculty_id', $facultyId))->count(),
-            'total_catatan_evaluasi' => CatatanEvaluasiJadwal::whereHas('jurusan', fn ($q) => $q->where('fakultas_id', $facultyId))->count(),
-            'catatan_evaluasi_selesai' => CatatanEvaluasiJadwal::whereHas('jurusan', fn ($q) => $q->where('fakultas_id', $facultyId))->where('status', CatatanEvaluasiJadwal::STATUS_SELESAI)->count(),
+            'total_jadwal_fakultas' => $jadwalsFlat->count(),
         ];
 
-        // Daftar ringkas untuk preview di Dashboard
-        $recentMkwu = Course::with('category')
-            ->where('faculty_id', $facultyId)
-            ->mkwu()
-            ->orderBy('semester')
-            ->orderBy('kode_mk')
-            ->limit(5)
-            ->get();
-
-        $recentMkwf = Course::with('category')
-            ->where('faculty_id', $facultyId)
-            ->mkwf()
-            ->orderBy('semester')
-            ->orderBy('kode_mk')
-            ->limit(5)
-            ->get();
-
-        $rooms = Room::with('studyPrograms')
-            ->where('faculty_id', $facultyId)
-            ->orderBy('id')
-            ->get();
-
-        $laboratories = Laboratory::with('studyPrograms')
-            ->where('faculty_id', $facultyId)
-            ->orderBy('id')
-            ->get();
-
-        $jadwals = Jadwal::with(['rombel.mataKuliah', 'dosen', 'ruangan'])
-            ->where('is_active', true)
-            ->orderByRaw("CASE hari WHEN 'Senin' THEN 1 WHEN 'Selasa' THEN 2 WHEN 'Rabu' THEN 3 WHEN 'Kamis' THEN 4 WHEN 'Jumat' THEN 5 ELSE 6 END")
-            ->orderBy('jam_mulai')
-            ->get()
-            ->groupBy('hari');
+        $jadwals = $jadwalsFlat->groupBy('hari');
 
         return view('fakultas.dashboard', compact(
             'faculty',
             'stats',
-            'recentMkwu',
-            'recentMkwf',
-            'rooms',
-            'laboratories',
             'jadwals'
         ));
     }

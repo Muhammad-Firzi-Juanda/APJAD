@@ -111,201 +111,6 @@ class AdminAcademicManagementTest extends TestCase
         AppSetting::setAllAdminRoleAccess(true, $this->adminUser->id);
     }
 
-    public function test_admin_can_view_prodi_courses_page_with_filtered_lecturers(): void
-    {
-        $response = $this->actingAs($this->adminUser)
-            ->get(route('admin.mata-kuliah.prodi', ['prodi' => $this->prodiTI->id]));
-
-        $response->assertOk();
-        $response->assertSee('Mata Kuliah Teknik Informatika');
-        $response->assertSee('Dosen TI Satu, M.Kom');
-        // Dosen prodi TE tidak boleh muncul di dropdown pilihan dosen prodi TI
-        $response->assertDontSee('Dosen TE Satu, M.T');
-    }
-
-    public function test_admin_can_store_course_for_prodi_with_correct_lecturer(): void
-    {
-        $response = $this->actingAs($this->adminUser)
-            ->post(route('admin.mata-kuliah.prodi.store', ['prodi' => $this->prodiTI->id]), [
-                'kode_mk' => 'TIF101',
-                'nama_mk' => 'Pemrograman Dasar',
-                'sks' => 3,
-                'semester' => 1,
-                'tipe' => 'Wajib',
-                'dosen_ketua_id' => $this->dosenTI->id,
-                'jumlah_kelas' => 2,
-                'kapasitas_per_kelas' => 35,
-                'butuh_lab' => 1,
-                'tanpa_ruangan' => 0,
-            ]);
-
-        $response->assertRedirect(route('admin.mata-kuliah.prodi', ['prodi' => $this->prodiTI->id]));
-        $this->assertDatabaseHas('mata_kuliah', [
-            'kode_mk' => 'TIF101',
-            'nama_mk' => 'Pemrograman Dasar',
-            'prodi' => 'Teknik Informatika',
-            'dosen_ketua_id' => $this->dosenTI->id,
-            'sks' => 3,
-            'butuh_lab' => 1,
-        ]);
-    }
-
-    public function test_admin_cannot_assign_lecturer_from_different_prodi(): void
-    {
-        $response = $this->actingAs($this->adminUser)
-            ->post(route('admin.mata-kuliah.prodi.store', ['prodi' => $this->prodiTI->id]), [
-                'kode_mk' => 'TIF102',
-                'nama_mk' => 'Algoritma & Struktur Data',
-                'sks' => 3,
-                'semester' => 2,
-                'tipe' => 'Wajib',
-                'dosen_ketua_id' => $this->dosenTE->id, // Dosen Elektro tidak boleh di prodi TI
-                'jumlah_kelas' => 1,
-                'kapasitas_per_kelas' => 30,
-            ]);
-
-        $response->assertSessionHasErrors('dosen_ketua_id');
-        $this->assertDatabaseMissing('mata_kuliah', [
-            'kode_mk' => 'TIF102',
-        ]);
-    }
-
-    public function test_admin_can_view_prodi_schedule_page(): void
-    {
-        $response = $this->actingAs($this->adminUser)
-            ->get(route('admin.jadwal.prodi', ['prodi' => $this->prodiTI->id]));
-
-        $response->assertOk();
-        $response->assertSee('Jadwal Kuliah Teknik Informatika');
-    }
-
-    public function test_admin_can_bulk_delete_prodi_courses(): void
-    {
-        $mk1 = \App\Models\MataKuliahDetail::create([
-            'kode_mk' => 'TIF-BULK-1',
-            'nama_mk' => 'MK Bulk 1',
-            'sks' => 2,
-            'semester' => 1,
-            'tipe' => 'Wajib',
-            'kategori' => 'MK Prodi Wajib',
-            'prodi' => $this->prodiTI->nama,
-            'jumlah_kelas' => 1,
-            'kapasitas_per_kelas' => 35,
-            'is_active' => true,
-            'status_tawar' => true,
-        ]);
-
-        $mk2 = \App\Models\MataKuliahDetail::create([
-            'kode_mk' => 'TIF-BULK-2',
-            'nama_mk' => 'MK Bulk 2',
-            'sks' => 3,
-            'semester' => 2,
-            'tipe' => 'Pilihan',
-            'kategori' => 'MK Prodi Pilihan',
-            'prodi' => $this->prodiTI->nama,
-            'jumlah_kelas' => 1,
-            'kapasitas_per_kelas' => 35,
-            'is_active' => true,
-            'status_tawar' => true,
-        ]);
-
-        $mkOtherProdi = \App\Models\MataKuliahDetail::create([
-            'kode_mk' => 'EEL-BULK-1',
-            'nama_mk' => 'MK Elektro Aman',
-            'sks' => 3,
-            'semester' => 1,
-            'tipe' => 'Wajib',
-            'kategori' => 'MK Prodi Wajib',
-            'prodi' => $this->prodiTE->nama,
-            'jumlah_kelas' => 1,
-            'kapasitas_per_kelas' => 35,
-            'is_active' => true,
-            'status_tawar' => true,
-        ]);
-
-        $response = $this->actingAs($this->adminUser)
-            ->post(route('admin.mata-kuliah.prodi.bulk-delete', ['prodi' => $this->prodiTI->id]), [
-                'selected_ids' => [$mk1->id, $mk2->id, $mkOtherProdi->id],
-            ]);
-
-        $response->assertRedirect(route('admin.mata-kuliah.prodi', ['prodi' => $this->prodiTI->id]));
-        $response->assertSessionHas('flash_success');
-
-        $this->assertDatabaseMissing('mata_kuliah', ['id' => $mk1->id]);
-        $this->assertDatabaseMissing('mata_kuliah', ['id' => $mk2->id]);
-        // Prodi lain tidak ikut terhapus
-        $this->assertDatabaseHas('mata_kuliah', ['id' => $mkOtherProdi->id]);
-    }
-
-    public function test_admin_can_download_prodi_excel_template(): void
-    {
-        $response = $this->actingAs($this->adminUser)
-            ->get(route('admin.mata-kuliah.prodi.template', ['prodi' => $this->prodiTI->id]));
-
-        $response->assertOk();
-        $response->assertHeader('content-disposition');
-    }
-
-    public function test_admin_can_preview_and_import_prodi_courses_and_display_clean_kode(): void
-    {
-        $csvContent = "kode_mk,nama_mk,sks,semester,kelas,tipe,jumlah_kelas,kapasitas_per_kelas,butuh_lab\n";
-        $csvContent .= "TIF201,Struktur Data,3,3,,Wajib,2,40,Ya\n";
-        $csvContent .= "TIF501,Kecerdasan Buatan,3,5,A,Pilihan,1,35,Tidak\n";
-
-        $file = \Illuminate\Http\UploadedFile::fake()->createWithContent('prodi_courses.csv', $csvContent);
-
-        $previewResponse = $this->actingAs($this->adminUser)
-            ->post(route('admin.mata-kuliah.prodi.preview-import', ['prodi' => $this->prodiTI->id]), [
-                'file' => $file,
-            ]);
-
-        $previewResponse->assertOk()
-            ->assertJsonPath('success', true);
-
-        $importResponse = $this->actingAs($this->adminUser)
-            ->post(route('admin.mata-kuliah.prodi.import', ['prodi' => $this->prodiTI->id]), [
-                'file' => \Illuminate\Http\UploadedFile::fake()->createWithContent('prodi_courses.csv', $csvContent),
-            ]);
-
-        $importResponse->assertRedirect(route('admin.mata-kuliah.prodi', ['prodi' => $this->prodiTI->id]));
-        $importResponse->assertSessionHas('flash_success');
-
-        $this->assertDatabaseHas('mata_kuliah', [
-            'kode_mk' => 'TIF201-A',
-            'kelas' => 'A',
-            'prodi' => 'Teknik Informatika',
-            'tipe' => 'Wajib',
-            'kategori' => 'MK Prodi Wajib',
-        ]);
-
-        $this->assertDatabaseHas('mata_kuliah', [
-            'kode_mk' => 'TIF201-B',
-            'kelas' => 'B',
-            'prodi' => 'Teknik Informatika',
-            'tipe' => 'Wajib',
-            'kategori' => 'MK Prodi Wajib',
-        ]);
-
-        $this->assertDatabaseHas('mata_kuliah', [
-            'kode_mk' => 'TIF501-A',
-            'kelas' => 'A',
-            'prodi' => 'Teknik Informatika',
-            'tipe' => 'Pilihan',
-            'kategori' => 'MK Prodi Pilihan',
-        ]);
-
-        // Pastikan tampilan tabel menampilkan kode bersih tanpa -A / -B dan kelas terpisah
-        $indexResponse = $this->actingAs($this->adminUser)
-            ->get(route('admin.mata-kuliah.prodi', ['prodi' => $this->prodiTI->id]));
-
-        $indexResponse->assertOk();
-        $indexResponse->assertSee('TIF201');
-        $indexResponse->assertSee('Kelas A');
-        $indexResponse->assertSee('Kelas B');
-        $indexResponse->assertDontSee('>TIF201-A<', false);
-        $indexResponse->assertDontSee('>TIF201-B<', false);
-    }
-
     public function test_admin_can_crud_master_dosen_and_use_kode_dosen_for_excel_import(): void
     {
         // 1. Tambah dosen lewat halaman Data Dosen (hanya Kode Dosen & Nama Dosen)
@@ -331,7 +136,7 @@ class AdminAcademicManagementTest extends TestCase
             ->assertSee('Dr. Budi Santoso, M.Kom');
 
         $this->actingAs($this->adminUser)
-            ->get(route('admin.mata-kuliah.prodi', ['prodi' => $this->prodiTI->id]))
+            ->get(route('prodi.courses.index', ['prodi_id' => $this->prodiTI->id]))
             ->assertOk()
             ->assertSee('Dr. Budi Santoso, M.Kom');
 
@@ -340,11 +145,12 @@ class AdminAcademicManagementTest extends TestCase
         $csvContent .= "TIF301,Basis Data Lanjut,3,4,A,Wajib,BS,ZZZ\n";
 
         $importRes = $this->actingAs($this->adminUser)
-            ->post(route('admin.mata-kuliah.prodi.import', ['prodi' => $this->prodiTI->id]), [
+            ->post(route('prodi.courses.import'), [
+                'prodi_id' => $this->prodiTI->id,
                 'file' => \Illuminate\Http\UploadedFile::fake()->createWithContent('mk_kode_dosen.csv', $csvContent),
             ]);
 
-        $importRes->assertRedirect(route('admin.mata-kuliah.prodi', ['prodi' => $this->prodiTI->id]));
+        $importRes->assertRedirect(route('prodi.courses.index'));
 
         // BS otomatis tertaut ke dosen terdaftar; ZZZ tidak dibuatkan dosen baru
         $this->assertDatabaseHas('mata_kuliah', [
@@ -357,7 +163,7 @@ class AdminAcademicManagementTest extends TestCase
 
         // Tabel MK Prodi otomatis menampilkan nama panjang dosen
         $this->actingAs($this->adminUser)
-            ->get(route('admin.mata-kuliah.prodi', ['prodi' => $this->prodiTI->id]))
+            ->get(route('prodi.courses.index', ['prodi_id' => $this->prodiTI->id]))
             ->assertOk()
             ->assertSee('Ketua: Dr. Budi Santoso, M.Kom');
 
@@ -424,16 +230,6 @@ class AdminAcademicManagementTest extends TestCase
         $saPage->assertDontSee('id="submenuRoleFakultas"', false);
         $saPage->assertDontSee('id="submenuRoleJurusan"', false);
         $saPage->assertDontSee('id="submenuRoleProdi"', false);
-    }
-
-    public function test_penjadwalan_page_no_longer_has_data_mata_kuliah_tab(): void
-    {
-        $response = $this->actingAs($this->adminUser)
-            ->get(route('penjadwalan.index'));
-
-        $response->assertOk();
-        $response->assertDontSee('data-tab="tab-input"', false);
-        $response->assertDontSee('id="tab-input"', false);
     }
 
     public function test_admin_can_download_template_preview_and_import_dosen_via_excel(): void

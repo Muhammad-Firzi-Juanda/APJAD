@@ -723,9 +723,9 @@ class ProdiCoursesAndSchedulingTest extends TestCase
             ->assertDontSee('<tr class="schedule-table-row" onclick=', false);
 
         $htmlTable = $resTable->getContent();
-        $pos0730 = strpos($htmlTable, '07:30 - 09:10');
-        $pos1000 = strpos($htmlTable, '10:00 - 11:40');
-        $pos1300 = strpos($htmlTable, '13:00 - 14:40');
+        $pos0730 = strpos($htmlTable, '07:30 - 10:00');
+        $pos1000 = strpos($htmlTable, '10:00 - 12:30');
+        $pos1300 = strpos($htmlTable, '13:00 - 15:30');
         $this->assertNotFalse($pos0730);
         $this->assertNotFalse($pos1000);
         $this->assertNotFalse($pos1300);

@@ -74,19 +74,6 @@ class ProdiDashboardController extends Controller
             ? collect()
             : Dosen::whereIn('id', $prodiDosenIds)->where('is_active', true)->orderBy('nama')->get();
 
-        $stats = [
-            'total_dosen' => $dosens->count(),
-            'total_mata_kuliah' => MataKuliahDetail::whereIn('prodi', $prodiNames)->where('is_active', true)->count(),
-            'total_rombel' => Rombel::whereHas('mataKuliah', function ($q) use ($prodiNames) {
-                $q->whereIn('prodi', $prodiNames);
-            })->count(),
-            'total_jadwal' => Jadwal::whereHas('rombel.mataKuliah', function ($q) use ($prodiNames) {
-                $q->whereIn('prodi', $prodiNames);
-            })->where('is_active', true)->count(),
-            'total_catatan' => $catatanList->count(),
-            'total_catatan_pending' => $catatanPendingCount,
-        ];
-
         $rombels = Rombel::with(['mataKuliah', 'dosenPengampu'])
             ->whereHas('mataKuliah', function ($q) use ($prodiNames) {
                 $q->whereIn('prodi', $prodiNames);
@@ -94,13 +81,13 @@ class ProdiDashboardController extends Controller
             ->orderBy('kode_rombel')
             ->get();
 
-        $mataKuliahs = MataKuliahDetail::with(['dosenKetua', 'dosenAnggota'])
+        $mataKuliahFlat = MataKuliahDetail::with(['dosenKetua', 'dosenAnggota'])
             ->whereIn('prodi', $prodiNames)
             ->where('is_active', true)
             ->orderBy('semester')
             ->orderBy('kode_mk')
-            ->get()
-            ->groupBy('semester');
+            ->get();
+        $mataKuliahs = $mataKuliahFlat->groupBy('semester');
 
         $jadwals = Jadwal::with(['rombel.mataKuliah', 'dosen', 'ruangan'])
             ->whereHas('rombel.mataKuliah', function ($q) use ($prodiNames) {
@@ -110,6 +97,15 @@ class ProdiDashboardController extends Controller
             ->orderBy('hari')
             ->orderBy('jam_mulai')
             ->get();
+
+        $stats = [
+            'total_dosen' => $dosens->count(),
+            'total_mata_kuliah' => $mataKuliahFlat->count(),
+            'total_rombel' => $rombels->count(),
+            'total_jadwal' => $jadwals->count(),
+            'total_catatan' => $catatanList->count(),
+            'total_catatan_pending' => $catatanPendingCount,
+        ];
 
         // Data untuk modal tambah jadwal (sertakan dosen prodi + katalog master global `prodi = null`)
         $ruangans = Ruangan::where('is_active', true)->orderBy('kode')->get();
@@ -124,19 +120,13 @@ class ProdiDashboardController extends Controller
             })
             ->orderBy('nama')
             ->get();
-        $rombelProdi = Rombel::with('mataKuliah')
-            ->whereHas('mataKuliah', function ($q) use ($prodiNames) {
-                $q->whereIn('prodi', $prodiNames);
-            })
-            ->orderBy('kode_rombel')
-            ->get();
+        $rombelProdi = $rombels;
 
         $hariList = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'];
         $perHari = $jadwals->groupBy('hari');
-        $semesterList = MataKuliahDetail::whereIn('prodi', $prodiNames)
-            ->where('is_active', true)
-            ->distinct()
+        $semesterList = $mataKuliahFlat
             ->pluck('semester')
+            ->unique()
             ->sort()
             ->values();
 

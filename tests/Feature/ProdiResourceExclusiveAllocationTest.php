@@ -211,11 +211,9 @@ class ProdiResourceExclusiveAllocationTest extends TestCase
 
         $this->assertDatabaseMissing('ruangan', ['id' => $room1->id]);
 
-        // 8. Tab Manajemen Ruangan sudah dihapus dari halaman Penjadwalan
+        // 8. Halaman penjadwalan Prodi tetap aktif dan terpisah dari manajemen ruangan
         $this->actingAs($userTI)
-            ->get(route('penjadwalan.index'))
-            ->assertOk()
-            ->assertDontSee('data-tab="tab-ruangan"', false)
-            ->assertDontSee('id="tab-ruangan"', false);
+            ->get(route('prodi.penjadwalan'))
+            ->assertOk();
     }
 }

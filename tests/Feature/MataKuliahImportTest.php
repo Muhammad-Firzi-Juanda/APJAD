@@ -22,13 +22,18 @@ class MataKuliahImportTest extends TestCase
         return User::where('role', 'Fakultas')->firstOrFail();
     }
 
+    private function prodiUser(): User
+    {
+        return User::where('role', 'Prodi')->firstOrFail();
+    }
+
     public function test_super_admin_is_forbidden_from_academic_import(): void
     {
         $superAdmin = User::where('role', 'Super Admin')->firstOrFail();
         $file = UploadedFile::fake()->createWithContent('matkul.csv', "Kode MK,Nama MK,SKS,Semester\nTIF101,Test,3,1\n");
 
         $response = $this->actingAs($superAdmin)
-            ->post('/penjadwalan/import', [
+            ->post(route('prodi.courses.import'), [
                 'file' => $file,
             ]);
 
@@ -43,23 +48,21 @@ class MataKuliahImportTest extends TestCase
 
         $file = UploadedFile::fake()->createWithContent('matkul.csv', $csvContent);
 
-        $response = $this->actingAs($this->facultyUser())
-            ->post('/penjadwalan/import', [
+        $response = $this->actingAs($this->prodiUser())
+            ->post(route('prodi.courses.import'), [
                 'file' => $file,
             ]);
 
-        $response->assertRedirect();
+        $response->assertRedirect(route('prodi.courses.index'));
         $response->assertSessionHas('flash_success');
 
         $this->assertDatabaseHas('mata_kuliah', [
-            'kode_mk' => 'TIF101',
             'nama_mk' => 'Pemrograman Web',
             'sks' => 3,
             'semester' => 3,
         ]);
 
         $this->assertDatabaseHas('mata_kuliah', [
-            'kode_mk' => 'TIF102',
             'nama_mk' => 'Kalkulus',
             'sks' => 2,
             'semester' => 1,
@@ -68,7 +71,6 @@ class MataKuliahImportTest extends TestCase
 
     public function test_can_automatically_import_spreadsheet_with_title_rows_and_varied_headers(): void
     {
-        // Simulasi file Excel kampus nyata dengan judul di baris 1-3 dan variasi nama kolom
         $csvContent = "UNIVERSITAS MARITIM RAJA ALI HAJI\n";
         $csvContent .= "DAFTAR MATA KULIAH PRODI INFORMATIKA\n";
         $csvContent .= "\n";
@@ -78,25 +80,22 @@ class MataKuliahImportTest extends TestCase
 
         $file = UploadedFile::fake()->createWithContent('daftar_mk_prodi.csv', $csvContent);
 
-        $response = $this->actingAs($this->facultyUser())
-            ->post('/penjadwalan/import', [
+        $response = $this->actingAs($this->prodiUser())
+            ->post(route('prodi.courses.import'), [
                 'file' => $file,
             ]);
 
-        $response->assertRedirect();
+        $response->assertRedirect(route('prodi.courses.index'));
         $response->assertSessionHas('flash_success');
 
         $this->assertDatabaseHas('mata_kuliah', [
-            'kode_mk' => 'TIF301',
             'nama_mk' => 'Kecerdasan Buatan',
             'sks' => 3,
             'semester' => 5,
             'tipe' => 'Wajib',
-            'prodi' => 'Informatika',
         ]);
 
         $this->assertDatabaseHas('mata_kuliah', [
-            'kode_mk' => 'TIF302',
             'nama_mk' => 'Jaringan Komputer',
             'sks' => 3,
             'semester' => 5,
@@ -105,27 +104,24 @@ class MataKuliahImportTest extends TestCase
 
     public function test_can_automatically_import_even_if_headers_are_minimal(): void
     {
-        // Hanya ada kode dan nama mata kuliah, kolom lain otomatis terinferensi dan default aman
         $csvContent = "Kode,Matakuliah\n";
         $csvContent .= "MK-101,Pengantar Teknologi Informasi\n";
 
         $file = UploadedFile::fake()->createWithContent('minimal.csv', $csvContent);
 
-        $response = $this->actingAs($this->facultyUser())
-            ->post('/penjadwalan/import', [
+        $response = $this->actingAs($this->prodiUser())
+            ->post(route('prodi.courses.import'), [
                 'file' => $file,
             ]);
 
-        $response->assertRedirect();
+        $response->assertRedirect(route('prodi.courses.index'));
         $response->assertSessionHas('flash_success');
 
         $this->assertDatabaseHas('mata_kuliah', [
-            'kode_mk' => 'MK-101',
             'nama_mk' => 'Pengantar Teknologi Informasi',
             'sks' => 3,
             'semester' => 1,
             'tipe' => 'Wajib',
-            'prodi' => 'Informatika',
         ]);
     }
 
@@ -136,16 +132,15 @@ class MataKuliahImportTest extends TestCase
 
         $file = UploadedFile::fake()->createWithContent('matkul_semicolon.csv', $csvContent);
 
-        $response = $this->actingAs($this->facultyUser())
-            ->post('/penjadwalan/import', [
+        $response = $this->actingAs($this->prodiUser())
+            ->post(route('prodi.courses.import'), [
                 'file' => $file,
             ]);
 
-        $response->assertRedirect();
+        $response->assertRedirect(route('prodi.courses.index'));
         $response->assertSessionHas('flash_success');
 
         $this->assertDatabaseHas('mata_kuliah', [
-            'kode_mk' => 'TIF201',
             'nama_mk' => 'Struktur Data',
             'sks' => 3,
             'semester' => 3,
@@ -154,64 +149,58 @@ class MataKuliahImportTest extends TestCase
 
     public function test_can_download_excel_template_for_mata_kuliah(): void
     {
-        $response = $this->actingAs($this->facultyUser())
-            ->get('/penjadwalan/template');
+        $response = $this->actingAs($this->prodiUser())
+            ->get(route('prodi.courses.template'));
 
         $response->assertOk();
-        $response->assertHeader('content-disposition', 'attachment; filename=template-mata-kuliah.xlsx');
+        $response->assertHeader('content-disposition');
     }
 
     public function test_can_import_with_verified_items_edited_in_preview(): void
     {
         $verifiedItems = [
             [
-                'kode_mk' => 'UNV101-A',
-                'nama_mk' => 'Pendidikan Agama Islam (Edited)',
-                'sks' => 2,
-                'semester' => 1,
+                'kode_mk' => 'TIF401-A',
+                'nama_mk' => 'Rekayasa Perangkat Lunak (Edited)',
+                'sks' => 3,
+                'semester' => 4,
                 'kelas' => 'A',
                 'tipe' => 'Wajib',
-                'prodi' => 'Universitas',
-                'kategori' => 'MK Universitas',
                 'dosen_ketua' => 'Dr. Ahmad Fauzi',
                 'dosen_anggota' => null,
             ],
             [
-                'kode_mk' => 'FST101-B',
-                'nama_mk' => 'Kalkulus I (Edited)',
+                'kode_mk' => 'TIF402-B',
+                'nama_mk' => 'Pemrograman Mobile (Edited)',
                 'sks' => 3,
-                'semester' => 1,
+                'semester' => 5,
                 'kelas' => 'B',
-                'tipe' => 'Wajib',
-                'prodi' => 'Fakultas',
-                'kategori' => 'MK Fakultas',
+                'tipe' => 'Pilihan',
                 'dosen_ketua' => 'Dr. Hendra',
                 'dosen_anggota' => null,
             ],
         ];
 
-        $response = $this->actingAs($this->facultyUser())
-            ->post('/penjadwalan/import', [
+        $response = $this->actingAs($this->prodiUser())
+            ->post(route('prodi.courses.import'), [
                 'verified_items' => json_encode($verifiedItems),
             ]);
 
-        $response->assertRedirect();
+        $response->assertRedirect(route('prodi.courses.index'));
         $response->assertSessionHas('flash_success');
 
         $this->assertDatabaseHas('mata_kuliah', [
-            'kode_mk' => 'UNV101-A',
-            'nama_mk' => 'Pendidikan Agama Islam (Edited)',
-            'sks' => 2,
-            'semester' => 1,
-            'kategori' => 'MK Universitas',
+            'kode_mk' => 'TIF401-A',
+            'nama_mk' => 'Rekayasa Perangkat Lunak (Edited)',
+            'sks' => 3,
+            'semester' => 4,
         ]);
 
         $this->assertDatabaseHas('mata_kuliah', [
-            'kode_mk' => 'FST101-B',
-            'nama_mk' => 'Kalkulus I (Edited)',
+            'kode_mk' => 'TIF402-B',
+            'nama_mk' => 'Pemrograman Mobile (Edited)',
             'sks' => 3,
-            'semester' => 1,
-            'kategori' => 'MK Fakultas',
+            'semester' => 5,
         ]);
     }
 

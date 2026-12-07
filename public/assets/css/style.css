@@ -1450,51 +1450,6 @@ body.sidebar-collapsed .admin-sidebar {
 }
 
 /* ==========================================================================
-   LOGIN SUCCESS POPUP TOAST (IMAGE 2)
-   ========================================================================== */
-.login-success-toast {
-  position: fixed;
-  top: 24px;
-  left: 50%;
-  transform: translateX(-50%);
-  background: #ffffff;
-  padding: 8px 18px;
-  border-radius: 4px;
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.18), 0 1px 3px rgba(0, 0, 0, 0.1);
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  z-index: 9999;
-  border: 1px solid #e2e8f0;
-  animation: slideDownToast 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-.login-success-toast span {
-  font-family: var(--font-sans);
-  font-size: 0.95rem;
-  font-weight: 700;
-  color: #0f172a;
-}
-
-.login-success-toast svg {
-  width: 22px;
-  height: 22px;
-  color: #16a34a;
-  flex-shrink: 0;
-}
-
-@keyframes slideDownToast {
-  0% {
-    opacity: 0;
-    transform: translate(-50%, -16px);
-  }
-  100% {
-    opacity: 1;
-    transform: translate(-50%, 0);
-  }
-}
-
-/* ==========================================================================
    JURUSAN DASHBOARD - MATA KULIAH
    ========================================================================== */
 .filter-select,

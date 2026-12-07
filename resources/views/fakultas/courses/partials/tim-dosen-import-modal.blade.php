@@ -1,8 +1,8 @@
 {{-- MODAL IMPORT TIM DOSEN (DOSEN KETUA & ANGGOTA TERPISAH) --}}
 @php
-    $tdTemplateUrl = $templateUrl ?? route('fakultas.courses.tim-dosen.template');
-    $tdPreviewUrl = $previewUrl ?? route('fakultas.courses.tim-dosen.preview');
-    $tdImportUrl = $importUrl ?? route('fakultas.courses.tim-dosen.import');
+    $tdTemplateUrl = $templateUrl ?? route('prodi.courses.tim-dosen.template');
+    $tdPreviewUrl = $previewUrl ?? route('prodi.courses.tim-dosen.preview');
+    $tdImportUrl = $importUrl ?? route('prodi.courses.tim-dosen.import');
     $tdCategoryCode = $categoryCode ?? '';
 @endphp
 <div class="modal-backdrop" id="modalImportTimDosen">
