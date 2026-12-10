@@ -48,8 +48,127 @@
             </script>
         @endif
 
+        {{-- Global Reusable Confirmation & Notice Modal (Pengganti confirm() / alert() bawaan browser) --}}
+        <div id="modalApjadGlobalConfirm" class="modal-backdrop" style="z-index:100000;">
+            <div class="modal-window" style="max-width:440px; border-radius:14px; overflow:hidden;">
+                <div id="apjadConfirmHeader" class="modal-header-blue" style="background:linear-gradient(135deg, #dc2626 0%, #b91c1c 100%); display:flex; align-items:center; justify-content:space-between; padding:16px 20px;">
+                    <div style="display:flex; align-items:center; gap:10px;">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <line x1="12" y1="8" x2="12" y2="12"></line>
+                            <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                        </svg>
+                        <h3 id="apjadConfirmTitle" style="margin:0; color:#ffffff; font-size:15.5px;">Konfirmasi Tindakan</h3>
+                    </div>
+                    <button type="button" onclick="closeApjadGlobalConfirm()" style="background:none; border:none; color:#ffffff; font-size:18px; cursor:pointer; line-height:1; opacity:0.85;">✕</button>
+                </div>
+                <div class="modal-body" style="padding:20px 22px;">
+                    <p id="apjadConfirmMessage" style="margin:0 0 20px; font-size:13.5px; color:#334155; line-height:1.55;">
+                        Apakah Anda yakin ingin melanjutkan tindakan ini?
+                    </p>
+                    <div id="apjadConfirmButtons" style="display:flex; justify-content:flex-end; gap:10px;">
+                        <button type="button" id="apjadConfirmCancelBtn" onclick="closeApjadGlobalConfirm()" style="background:#f1f5f9; color:#334155; border:1px solid #cbd5e1; padding:8px 18px; border-radius:8px; font-weight:600; font-size:13px; cursor:pointer;">
+                            Tidak
+                        </button>
+                        <button type="button" id="apjadConfirmOkBtn" style="background:#dc2626; color:#ffffff; border:none; padding:8px 18px; border-radius:8px; font-weight:700; font-size:13px; cursor:pointer;">
+                            Iya, Lanjutkan
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         {{-- Fallback Modal Edit Profile jika halaman belum menyediakan #modalEditProfile --}}
         <script>
+            (function () {
+                let pendingConfirmCallback = null;
+
+                window.closeApjadGlobalConfirm = function () {
+                    const modal = document.getElementById('modalApjadGlobalConfirm');
+                    if (modal) modal.classList.remove('show');
+                    pendingConfirmCallback = null;
+                };
+
+                window.apjadConfirmAction = function (options) {
+                    const opts = options || {};
+                    const modal = document.getElementById('modalApjadGlobalConfirm');
+                    if (!modal) return;
+
+                    const header = document.getElementById('apjadConfirmHeader');
+                    const titleEl = document.getElementById('apjadConfirmTitle');
+                    const msgEl = document.getElementById('apjadConfirmMessage');
+                    const cancelBtn = document.getElementById('apjadConfirmCancelBtn');
+                    const okBtn = document.getElementById('apjadConfirmOkBtn');
+
+                    const isInfo = opts.mode === 'alert';
+                    const isPrimary = opts.variant === 'primary' || isInfo;
+
+                    if (header) {
+                        header.style.background = isPrimary
+                            ? 'linear-gradient(135deg, #0860be 0%, #094793 100%)'
+                            : 'linear-gradient(135deg, #dc2626 0%, #b91c1c 100%)';
+                    }
+                    if (titleEl) titleEl.textContent = opts.title || (isInfo ? 'Informasi' : 'Konfirmasi Penghapusan');
+                    if (msgEl) msgEl.textContent = opts.message || 'Apakah Anda yakin ingin melanjutkan tindakan ini?';
+                    if (cancelBtn) {
+                        cancelBtn.style.display = isInfo ? 'none' : 'inline-flex';
+                        cancelBtn.textContent = opts.cancelText || 'Tidak';
+                    }
+                    if (okBtn) {
+                        okBtn.textContent = opts.confirmText || (isInfo ? 'Mengerti' : 'Iya, Hapus');
+                        okBtn.style.background = isPrimary ? '#0860be' : '#dc2626';
+                    }
+
+                    pendingConfirmCallback = typeof opts.onConfirm === 'function' ? opts.onConfirm : null;
+                    modal.classList.add('show');
+                };
+
+                window.apjadConfirmForm = function (event, formEl, options) {
+                    if (formEl && formEl.dataset.apjadConfirmed === '1') {
+                        formEl.dataset.apjadConfirmed = '0';
+                        return true;
+                    }
+                    if (event && typeof event.preventDefault === 'function') {
+                        event.preventDefault();
+                    }
+                    const opts = Object.assign({}, options || {});
+                    opts.onConfirm = function () {
+                        if (formEl) {
+                            formEl.dataset.apjadConfirmed = '1';
+                            formEl.submit();
+                        }
+                    };
+                    window.apjadConfirmAction(opts);
+                    return false;
+                };
+
+                window.apjadAlert = function (message, title) {
+                    window.apjadConfirmAction({
+                        mode: 'alert',
+                        title: title || 'Perhatian',
+                        message: message,
+                        confirmText: 'Mengerti',
+                    });
+                };
+
+                document.addEventListener('DOMContentLoaded', function () {
+                    const okBtn = document.getElementById('apjadConfirmOkBtn');
+                    if (okBtn) {
+                        okBtn.addEventListener('click', function () {
+                            const cb = pendingConfirmCallback;
+                            window.closeApjadGlobalConfirm();
+                            if (typeof cb === 'function') cb();
+                        });
+                    }
+                    const backdrop = document.getElementById('modalApjadGlobalConfirm');
+                    if (backdrop) {
+                        backdrop.addEventListener('click', function (e) {
+                            if (e.target === backdrop) window.closeApjadGlobalConfirm();
+                        });
+                    }
+                });
+            })();
+
             document.addEventListener('DOMContentLoaded', function () {
                 if (!document.getElementById('modalEditProfile')) {
                     const wrapper = document.createElement('div');
@@ -91,6 +210,12 @@
                                             <div class="modal-input-container">
                                                 <input type="password" name="password_baru_confirmation" placeholder="Ulangi password baru">
                                             </div>
+                                        </div>
+                                        <div class="profile-password-toggle-row">
+                                            <label class="profile-password-checkbox-label">
+                                                <input type="checkbox" class="chk-toggle-all-profile-passwords" onchange="toggleEditProfilePasswords(this)">
+                                                <span>Tampilkan Password</span>
+                                            </label>
                                         </div>
                                         <div class="modal-footer-buttons" style="display:flex; justify-content:flex-end; gap:10px; margin-top:20px;">
                                             <button type="button" class="btn-modal-cancel" onclick="closeModal('modalEditProfile')">Batal</button>
@@ -150,8 +275,67 @@
 
                     header.insertBefore(toggleBtn, header.firstChild);
                 }
+
+                // Live Real-time Notification Badge Polling di Sidebar
+                const sidebarBadges = document.querySelectorAll('[data-sidebar-badge]');
+                if (sidebarBadges.length > 0) {
+                    const badgeEndpoint = @js(route('api.sidebar-badges'));
+                    const refreshSidebarBadges = function () {
+                        if (document.hidden) return;
+                        fetch(badgeEndpoint, {
+                            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                            credentials: 'same-origin',
+                        })
+                            .then(function (res) { return res.ok ? res.json() : null; })
+                            .then(function (data) {
+                                if (!data) return;
+                                document.querySelectorAll('[data-sidebar-badge]').forEach(function (el) {
+                                    const key = el.getAttribute('data-sidebar-badge');
+                                    if (!key || typeof data[key] === 'undefined') return;
+                                    const val = parseInt(data[key], 10) || 0;
+                                    el.textContent = val > 99 ? '99+' : String(val);
+                                    el.style.display = val > 0 ? 'inline-flex' : 'none';
+                                });
+                            })
+                            .catch(function () {});
+                    };
+
+                    setInterval(refreshSidebarBadges, 25000);
+                    document.addEventListener('visibilitychange', function () {
+                        if (!document.hidden) refreshSidebarBadges();
+                    });
+                }
             });
         </script>
+        <style>
+            .apjad-sidebar-badge {
+                margin-left: auto;
+                min-width: 20px;
+                height: 20px;
+                padding: 0 6px;
+                border-radius: 999px;
+                font-size: 10.5px;
+                font-weight: 800;
+                align-items: center;
+                justify-content: center;
+                line-height: 1;
+                flex-shrink: 0;
+                box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+            }
+            .apjad-sidebar-badge-warning {
+                background: #f59e0b;
+                color: #ffffff;
+            }
+            .apjad-sidebar-badge-danger {
+                background: #ef4444;
+                color: #ffffff;
+                animation: apjadBadgePulse 2.2s infinite;
+            }
+            @keyframes apjadBadgePulse {
+                0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.55); }
+                50% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+            }
+        </style>
     @endauth
 
     <script src="{{ asset('assets/js/app.js') }}?v={{ filemtime(public_path('assets/js/app.js')) }}"></script>

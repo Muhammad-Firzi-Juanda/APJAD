@@ -726,6 +726,13 @@
                     </div>
                 </div>
 
+                <div class="profile-password-toggle-row">
+                    <label class="profile-password-checkbox-label">
+                        <input type="checkbox" class="chk-toggle-all-profile-passwords" onchange="toggleEditProfilePasswords(this)">
+                        <span>Tampilkan Password</span>
+                    </label>
+                </div>
+
                 <div class="modal-footer-buttons">
                     <button type="button" class="btn-modal-cancel" onclick="closeModal('modalEditProfile')">Batal</button>
                     <button type="submit" class="btn-modal-submit">Simpan</button>

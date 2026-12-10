@@ -16,6 +16,8 @@ use App\Http\Controllers\ProdiCourseController;
 use App\Http\Controllers\ProdiDashboardController;
 use App\Http\Controllers\ProdiManagementController;
 use App\Http\Controllers\ProdiResourceController;
+use App\Http\Controllers\SavedScheduleController;
+use App\Http\Controllers\SidebarBadgeController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -53,6 +55,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/change-password', [AuthController::class, 'changePassword'])->name('password.change');
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
     Route::get('/logout', [AuthController::class, 'logout'])->name('logout.get');
+    Route::get('/api/sidebar-badges', [SidebarBadgeController::class, 'index'])->name('api.sidebar-badges');
 
     // =========================================================================
     // 0. MODUL MASTER DATA ORGANISASI & PENGATURAN (Eksklusif Admin Besar)
@@ -157,6 +160,13 @@ Route::middleware('auth')->group(function () {
         Route::delete('/fakultas/penjadwalan/hapus-semua', [FakultasCourseController::class, 'destroyJadwalFakultas'])->name('fakultas.penjadwalan.destroy-all');
         Route::delete('/fakultas/penjadwalan/{jadwal}', [FakultasCourseController::class, 'destroySingleJadwal'])->name('fakultas.penjadwalan.destroy-single');
 
+        // Riwayat Jadwal Tersimpan Fakultas
+        Route::get('/fakultas/riwayat-jadwal', [SavedScheduleController::class, 'fakultasIndex'])->name('fakultas.riwayat-jadwal.index');
+        Route::post('/fakultas/riwayat-jadwal', [SavedScheduleController::class, 'storeFakultas'])->name('fakultas.riwayat-jadwal.store');
+        Route::get('/fakultas/riwayat-jadwal/{savedSchedule}', [SavedScheduleController::class, 'fakultasShow'])->name('fakultas.riwayat-jadwal.show');
+        Route::get('/fakultas/riwayat-jadwal/{savedSchedule}/export', [SavedScheduleController::class, 'fakultasExport'])->name('fakultas.riwayat-jadwal.export');
+        Route::delete('/fakultas/riwayat-jadwal/{savedSchedule}', [SavedScheduleController::class, 'fakultasDestroy'])->name('fakultas.riwayat-jadwal.destroy');
+
         // Resources - Auditorium & Ruangan (Khusus MKWU & MKWF + Ruangan Kelas Opsional)
         Route::get('/fakultas/auditorium', [FakultasAuditoriumController::class, 'index'])->name('fakultas.auditoriums.index');
         Route::post('/fakultas/auditorium', [FakultasAuditoriumController::class, 'store'])->name('fakultas.auditoriums.store');
@@ -176,6 +186,7 @@ Route::middleware('auth')->group(function () {
     Route::middleware('check_role:Admin,Jurusan')->group(function () {
         Route::get('/jurusan/dashboard', [JurusanDashboardController::class, 'index'])->name('jurusan.dashboard');
         Route::get('/jurusan/jadwal', [JurusanDashboardController::class, 'jadwal'])->name('jurusan.jadwal');
+        Route::get('/jurusan/jadwal/export', [JurusanDashboardController::class, 'exportJadwal'])->name('jurusan.jadwal.export');
         Route::get('/jurusan/evaluasi', [JurusanDashboardController::class, 'evaluasi'])->name('jurusan.evaluasi');
         Route::post('/jurusan/evaluasi', [JurusanDashboardController::class, 'storeCatatan'])->name('jurusan.evaluasi.store');
     });
@@ -209,6 +220,13 @@ Route::middleware('auth')->group(function () {
         Route::put('/prodi/penjadwalan/{jadwal}', [ProdiCourseController::class, 'updateJadwal'])->name('prodi.penjadwalan.update');
         Route::delete('/prodi/penjadwalan/hapus-semua', [ProdiCourseController::class, 'destroyJadwalProdi'])->name('prodi.penjadwalan.destroy-all');
         Route::delete('/prodi/penjadwalan/{jadwal}', [ProdiCourseController::class, 'destroySingleJadwal'])->name('prodi.penjadwalan.destroy-single');
+
+        // Riwayat Jadwal Tersimpan Prodi
+        Route::get('/prodi/riwayat-jadwal', [SavedScheduleController::class, 'prodiIndex'])->name('prodi.riwayat-jadwal.index');
+        Route::post('/prodi/riwayat-jadwal', [SavedScheduleController::class, 'storeProdi'])->name('prodi.riwayat-jadwal.store');
+        Route::get('/prodi/riwayat-jadwal/{savedSchedule}', [SavedScheduleController::class, 'prodiShow'])->name('prodi.riwayat-jadwal.show');
+        Route::get('/prodi/riwayat-jadwal/{savedSchedule}/export', [SavedScheduleController::class, 'prodiExport'])->name('prodi.riwayat-jadwal.export');
+        Route::delete('/prodi/riwayat-jadwal/{savedSchedule}', [SavedScheduleController::class, 'prodiDestroy'])->name('prodi.riwayat-jadwal.destroy');
 
         // Ruangan & Laboratorium khusus Role Prodi (klaim eksklusif per Prodi)
         Route::get('/prodi/ruangan-laboratorium', [ProdiResourceController::class, 'index'])->name('prodi.resources.index');

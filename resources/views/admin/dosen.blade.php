@@ -140,7 +140,7 @@
                                                 </svg>
                                             </button>
 
-                                            <form action="{{ route('admin.dosen.destroy', $d) }}" method="POST" style="display:inline;" onsubmit="return confirm('Apakah Anda yakin ingin menghapus dosen {{ $d->nama }}?');">
+                                            <form action="{{ route('admin.dosen.destroy', $d) }}" method="POST" style="display:inline;" onsubmit="return apjadConfirmForm(event, this, { title: 'Hapus Data Dosen', message: @js('Apakah Anda yakin ingin menghapus dosen ' . $d->nama . '?'), confirmText: 'Iya, Hapus' });">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button type="submit" class="btn-action delete-btn" title="Hapus Dosen">
@@ -338,21 +338,24 @@ function submitBulkDeleteDosen() {
     const selected = document.querySelectorAll('.dosen-checkbox:checked');
     if (selected.length === 0) return;
 
-    if (!confirm(`Apakah Anda yakin ingin menghapus ${selected.length} data dosen terpilih?`)) {
-        return;
-    }
+    apjadConfirmAction({
+        title: 'Hapus Dosen Terpilih',
+        message: `Apakah Anda yakin ingin menghapus ${selected.length} data dosen terpilih?`,
+        confirmText: 'Iya, Hapus Semua',
+        onConfirm: function () {
+            const container = document.getElementById('bulkDeleteInputsContainer');
+            container.innerHTML = '';
+            selected.forEach(cb => {
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'selected_ids[]';
+                input.value = cb.value;
+                container.appendChild(input);
+            });
 
-    const container = document.getElementById('bulkDeleteInputsContainer');
-    container.innerHTML = '';
-    selected.forEach(cb => {
-        const input = document.createElement('input');
-        input.type = 'hidden';
-        input.name = 'selected_ids[]';
-        input.value = cb.value;
-        container.appendChild(input);
+            document.getElementById('formBulkDeleteDosen').submit();
+        }
     });
-
-    document.getElementById('formBulkDeleteDosen').submit();
 }
 
 window.dosenPreviewItems = [];

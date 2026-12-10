@@ -221,15 +221,25 @@
                 <span>Penjadwalan Kuliah</span>
             </a>
 
+            <a href="{{ route('prodi.riwayat-jadwal.index') }}" class="sidebar-link {{ $currentActive === 'riwayat-jadwal' ? 'active' : '' }}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                    <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                    <polyline points="7 3 7 8 15 8"></polyline>
+                </svg>
+                <span>Riwayat Jadwal</span>
+            </a>
+
             <a href="{{ route('prodi.dashboard') }}#section-catatan" class="sidebar-link {{ $currentActive === 'catatan' ? 'active' : '' }}" onclick="if(typeof showSection === 'function') { showSection(event, 'section-catatan', this); }">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
                     <line x1="9" y1="10" x2="15" y2="10"></line>
                 </svg>
                 <span>Catatan Jurusan</span>
-                @if(!empty($sidebarCatatanPendingCount) && $sidebarCatatanPendingCount > 0)
-                    <span style="margin-left:auto; background:#f59e0b; color:#fff; font-size:10px; font-weight:700; padding:1px 6px; border-radius:10px;">{{ $sidebarCatatanPendingCount }}</span>
-                @endif
+                <span class="apjad-sidebar-badge apjad-sidebar-badge-warning"
+                      data-sidebar-badge="prodi_catatan_pending"
+                      title="{{ (int) ($sidebarCatatanPendingCount ?? 0) }} catatan evaluasi jurusan belum ditanggapi"
+                      style="display:{{ !empty($sidebarCatatanPendingCount) && $sidebarCatatanPendingCount > 0 ? 'inline-flex' : 'none' }};">{{ (int) ($sidebarCatatanPendingCount ?? 0) }}</span>
             </a>
         </nav>
     </div>

@@ -68,9 +68,9 @@ class UserManagementTest extends TestCase
         $response->assertSee('Universitas Maritim');
         $response->assertSee('loginSuccessModal');
         $response->assertSee('loginErrorModal');
-        $response->assertSee('Login Berhasil!');
-        $response->assertSee('Oooops!');
-        $response->assertSee('Lanjutkan');
+        $response->assertSee('Login Berhasil');
+        $response->assertSee('Login Gagal');
+        $response->assertSee('Masuk Dashboard');
         $response->assertSee('Coba Lagi');
     }
 

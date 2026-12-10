@@ -167,7 +167,9 @@ class ProfilePasswordAlertTest extends TestCase
                 ->get($dashboardUrl)
                 ->assertOk()
                 ->assertSee('globalProfileAlertToast')
-                ->assertSee('Password Berhasil Diubah');
+                ->assertSee('Password Berhasil Diubah')
+                ->assertSee('chk-toggle-all-profile-passwords')
+                ->assertSee('toggleEditProfilePasswords');
         }
     }
 }

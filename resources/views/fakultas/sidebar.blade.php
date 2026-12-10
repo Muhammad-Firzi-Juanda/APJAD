@@ -231,6 +231,16 @@
                 </svg>
                 <span>Penjadwalan Kuliah</span>
             </a>
+
+            {{-- Riwayat Jadwal Tersimpan Fakultas --}}
+            <a href="{{ route('fakultas.riwayat-jadwal.index') }}" class="sidebar-link {{ ($active ?? '') === 'riwayat-jadwal' ? 'active' : '' }}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                    <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                    <polyline points="7 3 7 8 15 8"></polyline>
+                </svg>
+                <span>Riwayat Jadwal</span>
+            </a>
         </nav>
     </div>
 
@@ -312,6 +322,12 @@
                                     <div class="modal-input-container">
                                         <input type="password" name="password_baru_confirmation" placeholder="Ulangi password baru">
                                     </div>
+                                </div>
+                                <div class="profile-password-toggle-row">
+                                    <label class="profile-password-checkbox-label">
+                                        <input type="checkbox" class="chk-toggle-all-profile-passwords" onchange="toggleEditProfilePasswords(this)">
+                                        <span>Tampilkan Password</span>
+                                    </label>
                                 </div>
                                 <div class="modal-footer-buttons" style="display:flex; justify-content:flex-end; gap:10px; margin-top:20px;">
                                     <button type="button" class="btn-modal-cancel" onclick="closeProfileModalSafe()">Batal</button>

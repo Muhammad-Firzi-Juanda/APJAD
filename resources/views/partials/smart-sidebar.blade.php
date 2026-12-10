@@ -12,6 +12,8 @@
         'mkwf'                     => 'fakultas-mkwf',
         'mk-dosen'                 => 'fakultas-dosen',
         'penjadwalan'              => 'fakultas-penjadwalan',
+        'riwayat-jadwal'           => 'fakultas-riwayat-jadwal',
+        'riwayat-jadwal-prodi'     => 'prodi-riwayat-jadwal',
         'rooms'                    => 'fakultas-rooms',
         'laboratories'             => 'fakultas-rooms',
         'allocations_rooms'        => 'fakultas-rooms',

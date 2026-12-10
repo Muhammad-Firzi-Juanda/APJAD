@@ -329,13 +329,15 @@
                                                     </form>
                                                 @elseif($isMineFakultas)
                                                     {{-- Ikon Batalkan Alokasi Fakultas --}}
-                                                    <form action="{{ route('fakultas.auditoriums.rooms.release', $room) }}" method="POST" style="display:inline;" onsubmit="return confirm('Batalkan alokasi ruangan {{ $room->name }} dari Fakultas?');">
-                                                        @csrf
-                                                        @method('DELETE')
-                                                        <button type="submit" class="icon-action-btn" title="Batalkan Alokasi Fakultas" style="background:#fef3c7; color:#b45309; border-color:#fde68a;">
-                                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
-                                                        </button>
-                                                    </form>
+                                                    <button type="button"
+                                                            class="icon-action-btn"
+                                                            title="Batalkan Alokasi Fakultas"
+                                                            data-release-url="{{ route('fakultas.auditoriums.rooms.release', $room) }}"
+                                                            data-release-label="ruangan {{ $room->name }}"
+                                                            onclick="openReleaseConfirmModal(this)"
+                                                            style="background:#fef3c7; color:#b45309; border-color:#fde68a;">
+                                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
+                                                    </button>
                                                     {{-- Edit & Hapus terkunci sebelum alokasi dibatalkan --}}
                                                     <button type="button" class="icon-action-btn" disabled title="Batalkan alokasi terlebih dahulu sebelum mengedit" style="background:#f1f5f9; color:#94a3b8; border-color:#e2e8f0;">
                                                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
@@ -558,10 +560,45 @@ function openFakultasEditRoom(btn) {
     openModal('modalFakultasEditRoom');
 }
 
+function openReleaseConfirmModal(btn) {
+    const url = btn.getAttribute('data-release-url');
+    const label = btn.getAttribute('data-release-label') || 'ruangan ini';
+
+    const form = document.getElementById('formConfirmRelease');
+    const textEl = document.getElementById('releaseConfirmText');
+    if (form && url) form.action = url;
+    if (textEl) {
+        textEl.textContent = `Batalkan alokasi ${label} dari Fakultas?`;
+    }
+    openModal('modalConfirmRelease');
+}
+
 document.addEventListener('click', function (e) {
     if (e.target && e.target.classList.contains('modal-backdrop')) {
         closeModal(e.target.id);
     }
 });
 </script>
+
+{{-- POP-UP KONFIRMASI BATALKAN ALOKASI RUANGAN FAKULTAS --}}
+<div class="modal-backdrop" id="modalConfirmRelease">
+    <div class="modal-window" style="max-width:420px;">
+        <div class="modal-header-blue" style="background:linear-gradient(135deg, #d97706 0%, #b45309 100%);">
+            <h3 style="color:#ffffff;">Batalkan Alokasi</h3>
+        </div>
+        <div class="modal-body" style="padding:22px; text-align:center;">
+            <p id="releaseConfirmText" style="margin:0 0 20px; font-size:14px; color:#334155; line-height:1.55;">
+                Apakah Anda yakin ingin membatalkan alokasi ruangan ini?
+            </p>
+            <form id="formConfirmRelease" method="POST" style="display:none;">
+                @csrf
+                @method('DELETE')
+            </form>
+            <div style="display:flex; justify-content:center; gap:10px;">
+                <button type="button" onclick="closeModal('modalConfirmRelease')" style="padding:8px 20px; background:#e2e8f0; color:#1e293b; border:none; border-radius:6px; font-size:13px; font-weight:700; cursor:pointer;">Tidak</button>
+                <button type="button" onclick="document.getElementById('formConfirmRelease').submit()" style="padding:8px 20px; background:#d97706; color:#ffffff; border:none; border-radius:6px; font-size:13px; font-weight:700; cursor:pointer;">Iya, Batalkan</button>
+            </div>
+        </div>
+    </div>
+</div>
 @endsection

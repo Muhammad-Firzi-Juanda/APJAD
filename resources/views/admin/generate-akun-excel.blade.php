@@ -713,7 +713,7 @@
         recalculatePreviewClientSide();
         const activeCount = parseInt(document.getElementById('badgeActiveRows')?.textContent || '0', 10);
         if (activeCount <= 0) {
-            alert('Tidak ada baris aktif yang dipilih untuk diproses.');
+            apjadAlert('Tidak ada baris aktif yang dipilih untuk diproses.', 'Peringatan');
             return;
         }
 

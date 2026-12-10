@@ -1,7 +1,8 @@
 @php
     $currentActive = $active ?? 'dashboard';
 
-    $sidebarJurusanPendingCount = null;
+    $sidebarJurusanPendingCount = 0;
+    $sidebarJurusanConflictCount = isset($conflicts) && is_array($conflicts) ? count($conflicts) : null;
     if (Auth::check()) {
         $jId = Auth::user()->jurusan_id ?? \App\Models\Jurusan::orderBy('id')->value('id');
         if ($jId) {
@@ -11,8 +12,16 @@
                     \App\Models\CatatanEvaluasiJadwal::STATUS_DITINJAU,
                 ])
                 ->count();
+
+            if ($sidebarJurusanConflictCount === null) {
+                $sidebarJurusanObj = isset($jurusan) ? $jurusan : \App\Models\Jurusan::with(['prodi', 'fakultas'])->find($jId);
+                if ($sidebarJurusanObj) {
+                    $sidebarJurusanConflictCount = count(app(\App\Services\JurusanMonitoringService::class)->detectCrossProdiConflicts($sidebarJurusanObj));
+                }
+            }
         }
     }
+    $sidebarJurusanConflictCount = (int) ($sidebarJurusanConflictCount ?? 0);
 @endphp
 
 <style>
@@ -119,6 +128,10 @@
                     <line x1="3" y1="10" x2="21" y2="10"></line>
                 </svg>
                 <span>Monitoring Jadwal</span>
+                <span class="apjad-sidebar-badge apjad-sidebar-badge-danger"
+                      data-sidebar-badge="jurusan_conflicts"
+                      title="{{ $sidebarJurusanConflictCount }} potensi jadwal bentrok terdeteksi"
+                      style="display:{{ $sidebarJurusanConflictCount > 0 ? 'inline-flex' : 'none' }};">{{ $sidebarJurusanConflictCount }}</span>
             </a>
 
             <a href="{{ route('jurusan.evaluasi') }}" class="sidebar-link {{ $currentActive === 'evaluasi' ? 'active' : '' }}">
@@ -127,9 +140,10 @@
                     <line x1="9" y1="10" x2="15" y2="10"></line>
                 </svg>
                 <span>Evaluasi &amp; Catatan</span>
-                @if(!empty($sidebarJurusanPendingCount) && $sidebarJurusanPendingCount > 0)
-                    <span style="margin-left:auto; background:#f59e0b; color:#fff; font-size:10px; font-weight:700; padding:1px 6px; border-radius:10px;">{{ $sidebarJurusanPendingCount }}</span>
-                @endif
+                <span class="apjad-sidebar-badge apjad-sidebar-badge-warning"
+                      data-sidebar-badge="jurusan_catatan_pending"
+                      title="{{ $sidebarJurusanPendingCount }} catatan evaluasi menunggu tanggapan"
+                      style="display:{{ $sidebarJurusanPendingCount > 0 ? 'inline-flex' : 'none' }};">{{ $sidebarJurusanPendingCount }}</span>
             </a>
         </nav>
     </div>

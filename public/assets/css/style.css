@@ -269,199 +269,233 @@ body {
 }
 
 /* ==========================================================================
-   2. LOGIN STATUS MODAL ANIMASI (BERHASIL & GAGAL)
+   2. LOGIN STATUS MODAL ANIMASI (BERHASIL & GAGAL — TEMA APJAD / UMRAH)
    ========================================================================== */
 .auth-status-backdrop,
 .error-popup-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.32);
-  backdrop-filter: blur(3px);
+  background: rgba(15, 23, 42, 0.52);
+  backdrop-filter: blur(5px);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px;
+  padding: 20px;
   z-index: 9999;
-  animation: authBackdropFadeIn 0.22s ease-out forwards;
+  animation: authBackdropFadeIn 0.2s ease-out forwards;
 }
 
 .auth-status-card {
   position: relative;
-  background: #ffffff;
+  background: var(--bg-surface);
   width: 100%;
-  max-width: 340px;
-  border-radius: 6px;
-  padding: 40px 28px 68px;
+  max-width: 390px;
+  border-radius: 16px;
   text-align: center;
-  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.16), 0 4px 14px rgba(15, 23, 42, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 24px 48px -12px rgba(15, 23, 42, 0.32), 0 4px 14px rgba(15, 23, 42, 0.08);
   overflow: hidden;
-  animation: authCardPopIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: authCardPopIn 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .auth-status-card--error.is-shaking {
-  animation: authCardPopIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards,
-             authCardShake 0.42s ease-in-out 0.32s;
+  animation: authCardPopIn 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards,
+             authCardShake 0.4s ease-in-out 0.28s;
+}
+
+.auth-status-banner {
+  padding: 22px 24px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  position: relative;
+}
+
+.auth-status-card--success .auth-status-banner {
+  background: linear-gradient(135deg, var(--primary-blue) 0%, var(--umrah-navy) 100%);
+  border-bottom: 3px solid var(--gold-accent);
+}
+
+.auth-status-card--error .auth-status-banner {
+  background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%);
+  border-bottom: 3px solid #fca5a5;
+}
+
+.auth-status-brand {
+  font-family: var(--font-sans);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  padding: 3px 10px;
+  border-radius: var(--radius-full);
+}
+
+.auth-status-card--success .auth-status-brand {
+  color: var(--gold-accent);
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.auth-status-card--error .auth-status-brand {
+  color: #fee2e2;
+  background: rgba(255, 255, 255, 0.14);
 }
 
 .auth-status-icon {
   width: 68px;
   height: 68px;
-  margin: 0 auto 18px;
   display: flex;
   align-items: center;
   justify-content: center;
-  position: relative;
-  z-index: 2;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
 }
 
 .auth-status-icon svg {
-  width: 68px;
-  height: 68px;
+  width: 56px;
+  height: 56px;
   overflow: visible;
+}
+
+.auth-icon-ring {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.22);
+  stroke-width: 2.8;
 }
 
 .auth-icon-circle {
   fill: none;
-  stroke-width: 2.8;
+  stroke-width: 3.2;
   stroke-linecap: round;
   stroke-dasharray: 176;
   stroke-dashoffset: 176;
   transform: rotate(-90deg);
   transform-origin: center;
-  animation: authDrawCircle 0.48s cubic-bezier(0.65, 0, 0.45, 1) 0.08s forwards;
+  animation: authDrawCircle 0.45s cubic-bezier(0.65, 0, 0.45, 1) 0.06s forwards;
 }
 
 .auth-status-card--success .auth-icon-circle {
-  stroke: #4285f4;
+  stroke: var(--gold-accent);
 }
 
 .auth-status-card--error .auth-icon-circle {
-  stroke: #c93b2b;
+  stroke: #ffffff;
 }
 
 .auth-icon-check {
   fill: none;
-  stroke: #4285f4;
-  stroke-width: 3;
+  stroke: #ffffff;
+  stroke-width: 3.5;
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-dasharray: 42;
   stroke-dashoffset: 42;
-  animation: authDrawCheck 0.34s cubic-bezier(0.65, 0, 0.45, 1) 0.38s forwards;
+  animation: authDrawCheck 0.32s cubic-bezier(0.65, 0, 0.45, 1) 0.34s forwards;
 }
 
 .auth-icon-cross-1,
 .auth-icon-cross-2 {
   fill: none;
-  stroke: #c93b2b;
-  stroke-width: 3;
+  stroke: #ffffff;
+  stroke-width: 3.4;
   stroke-linecap: round;
   stroke-dasharray: 30;
   stroke-dashoffset: 30;
 }
 
 .auth-icon-cross-1 {
-  animation: authDrawCross 0.22s cubic-bezier(0.65, 0, 0.45, 1) 0.34s forwards;
+  animation: authDrawCross 0.2s cubic-bezier(0.65, 0, 0.45, 1) 0.32s forwards;
 }
 
 .auth-icon-cross-2 {
-  animation: authDrawCross 0.22s cubic-bezier(0.65, 0, 0.45, 1) 0.48s forwards;
+  animation: authDrawCross 0.2s cubic-bezier(0.65, 0, 0.45, 1) 0.44s forwards;
+}
+
+.auth-status-body {
+  padding: 24px 28px 26px;
 }
 
 .auth-status-title {
-  margin: 0;
-  font-size: 1.5rem;
-  font-weight: 600;
+  margin: 0 0 8px;
+  font-family: var(--font-serif);
+  font-size: 1.45rem;
+  font-weight: 700;
   letter-spacing: -0.01em;
-  position: relative;
-  z-index: 2;
 }
 
 .auth-status-card--success .auth-status-title {
-  color: #4285f4;
+  color: var(--umrah-navy);
 }
 
 .auth-status-card--error .auth-status-title {
-  color: #c93b2b;
-}
-
-.auth-status-divider {
-  width: 36px;
-  height: 2px;
-  background: #e2e8f0;
-  border-radius: 2px;
-  margin: 12px auto 15px;
-  position: relative;
-  z-index: 2;
+  color: #b91c1c;
 }
 
 .auth-status-message {
-  margin: 0 auto 24px;
-  max-width: 252px;
+  margin: 0 auto 20px;
+  max-width: 300px;
   font-size: 0.92rem;
   line-height: 1.55;
-  color: #64748b;
-  font-weight: 400;
-  position: relative;
-  z-index: 2;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.auth-progress-track {
+  width: 100%;
+  height: 5px;
+  background: #e2e8f0;
+  border-radius: var(--radius-full);
+  overflow: hidden;
+  margin: 0 auto 20px;
+}
+
+.auth-progress-bar {
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, var(--primary-blue) 0%, var(--gold-accent) 100%);
+  border-radius: var(--radius-full);
+  animation: authProgressFill 1.5s linear forwards;
 }
 
 .auth-status-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 146px;
-  padding: 11px 28px;
+  width: 100%;
+  padding: 11px 24px;
   border: none;
-  border-radius: 4px;
-  font-size: 0.92rem;
-  font-weight: 600;
-  color: #ffffff;
+  border-radius: var(--radius-md);
+  font-family: var(--font-sans);
+  font-size: 0.95rem;
+  font-weight: 700;
   cursor: pointer;
-  position: relative;
-  z-index: 2;
   transition: transform 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
 }
 
 .auth-status-btn--success {
-  background-color: #4285f4;
-  box-shadow: 0 6px 18px rgba(66, 133, 244, 0.34);
+  background-color: var(--gold-accent);
+  color: #0f172a;
+  box-shadow: 0 4px 12px rgba(246, 199, 56, 0.35);
 }
 
 .auth-status-btn--success:hover {
-  background-color: #3367d6;
+  background-color: var(--gold-hover);
   transform: translateY(-1px);
-  box-shadow: 0 8px 22px rgba(66, 133, 244, 0.42);
+  box-shadow: 0 6px 16px rgba(246, 199, 56, 0.45);
 }
 
 .auth-status-btn--error {
-  background-color: #c93b2b;
-  box-shadow: 0 6px 18px rgba(201, 59, 43, 0.3);
+  background-color: #dc2626;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(220, 38, 38, 0.28);
 }
 
 .auth-status-btn--error:hover {
-  background-color: #b03022;
+  background-color: #b91c1c;
   transform: translateY(-1px);
-  box-shadow: 0 8px 22px rgba(201, 59, 43, 0.38);
-}
-
-.auth-status-waves {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 68px;
-  pointer-events: none;
-  z-index: 1;
-  overflow: hidden;
-}
-
-.auth-status-waves svg {
-  width: 108%;
-  height: 100%;
-  margin-left: -4%;
-  display: block;
-  animation: authWaveDrift 5s ease-in-out infinite alternate;
+  box-shadow: 0 6px 16px rgba(220, 38, 38, 0.36);
 }
 
 @keyframes authBackdropFadeIn {
@@ -472,7 +506,7 @@ body {
 @keyframes authCardPopIn {
   0% {
     opacity: 0;
-    transform: translateY(14px) scale(0.94);
+    transform: translateY(12px) scale(0.95);
   }
   100% {
     opacity: 1;
@@ -500,9 +534,9 @@ body {
   to { stroke-dashoffset: 0; }
 }
 
-@keyframes authWaveDrift {
-  0% { transform: translateX(-2%); }
-  100% { transform: translateX(2%); }
+@keyframes authProgressFill {
+  from { width: 0%; }
+  to { width: 100%; }
 }
 
 /* ==========================================================================
@@ -1285,6 +1319,30 @@ body.sidebar-collapsed .admin-sidebar {
 .btn-toggle-password svg {
   width: 18px;
   height: 18px;
+}
+
+.profile-password-toggle-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: -4px;
+}
+
+.profile-password-checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #475569;
+  cursor: pointer;
+  user-select: none;
+}
+
+.profile-password-checkbox-label input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary-blue);
+  cursor: pointer;
 }
 
 .modal-footer-buttons {

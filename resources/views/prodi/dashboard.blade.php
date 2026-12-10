@@ -3,6 +3,154 @@
 @section('title', 'APJAD - Dashboard Prodi')
 
 @section('content')
+<style>
+    .prodi-hero-banner {
+        background: linear-gradient(135deg, #0860be 0%, #094793 100%);
+        border-radius: 14px;
+        padding: 22px 26px;
+        color: #ffffff;
+        margin-bottom: 22px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 16px;
+        box-shadow: 0 10px 24px -8px rgba(8, 96, 190, 0.32);
+        border-bottom: 3px solid #f6c738;
+    }
+    .prodi-dashboard-grid {
+        display: grid;
+        grid-template-columns: 1.55fr 1fr;
+        gap: 20px;
+        margin-bottom: 20px;
+    }
+    .prodi-dashboard-grid-equal {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px;
+    }
+    @media (max-width: 960px) {
+        .prodi-dashboard-grid,
+        .prodi-dashboard-grid-equal {
+            grid-template-columns: 1fr;
+        }
+    }
+    .prodi-panel-card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 14px;
+        padding: 20px 22px;
+        box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+        display: flex;
+        flex-direction: column;
+    }
+    .prodi-panel-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 12px;
+        margin-bottom: 18px;
+    }
+    .prodi-panel-title {
+        margin: 0;
+        font-size: 15.5px;
+        font-weight: 700;
+        color: #0f172a;
+    }
+    .prodi-panel-subtitle {
+        margin: 3px 0 0;
+        font-size: 12.5px;
+        color: #64748b;
+    }
+    .day-bar-chart {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-around;
+        gap: 14px;
+        height: 210px;
+        padding: 24px 10px 8px;
+        background: linear-gradient(180deg, rgba(248, 250, 252, 0.9) 0%, #ffffff 100%);
+        border: 1px solid #f1f5f9;
+        border-radius: 10px;
+    }
+    .day-bar-col {
+        flex: 1;
+        max-width: 72px;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 6px;
+    }
+    .day-bar-count {
+        font-size: 12px;
+        font-weight: 700;
+        color: #0f172a;
+    }
+    .day-bar-track {
+        width: 100%;
+        max-width: 44px;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        background: #f1f5f9;
+        border-radius: 8px;
+        overflow: hidden;
+    }
+    .day-bar-seg-wajib {
+        background: linear-gradient(180deg, #2563eb 0%, #0860be 100%);
+        transition: height 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .day-bar-seg-pilihan {
+        background: linear-gradient(180deg, #34d399 0%, #10b981 100%);
+        transition: height 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .day-bar-label {
+        font-size: 12px;
+        font-weight: 600;
+        color: #475569;
+    }
+    .donut-wrap {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 22px;
+        flex-wrap: wrap;
+        margin: 6px 0 14px;
+    }
+    .donut-svg-box {
+        position: relative;
+        width: 146px;
+        height: 146px;
+        flex-shrink: 0;
+    }
+    .donut-center-text {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+    }
+    .sem-bar-row {
+        display: grid;
+        grid-template-columns: 78px 1fr 48px;
+        align-items: center;
+        gap: 10px;
+        font-size: 12.5px;
+    }
+    .sem-bar-track {
+        height: 12px;
+        background: #f1f5f9;
+        border-radius: 999px;
+        overflow: hidden;
+        display: flex;
+    }
+</style>
+
 <div class="admin-layout">
     @include('partials.smart-sidebar', ['active' => 'dashboard', 'activeFakultas' => 'dashboard', 'activeAdmin' => 'prodi-dashboard'])
 
@@ -41,14 +189,17 @@
 
             {{-- ============ SECTION: DASHBOARD ============ --}}
             <div id="section-dashboard" class="content-section">
-                <div style="margin-bottom: 24px;">
-                    <h1 class="page-title" style="margin-bottom: 4px;">Dashboard Program Studi</h1>
-                    <p style="color: #64748b; font-size: 0.95rem; margin: 0;">
-                        Program Studi {{ $prodiName }} — Pusat pengelolaan data dosen, mata kuliah, rombel, dan pemantauan jadwal kuliah.
-                    </p>
+                {{-- Hero Banner Prodi --}}
+                <div class="prodi-hero-banner">
+                    <div>
+                        <h1 class="page-title" style="margin:0 0 4px; color:#ffffff;">Dashboard Program Studi</h1>
+                        <p style="color:rgba(255,255,255,0.88); font-size:13.5px; margin:0;">
+                            Program Studi {{ $prodiName }} — Pusat pengelolaan data dosen, mata kuliah, rombel, dan pemantauan jadwal kuliah.
+                        </p>
+                    </div>
                 </div>
 
-                <div class="stats-grid">
+                <div class="stats-grid" style="margin-bottom:22px;">
                     <div class="stat-card">
                         <div class="stat-icon dosen-icon">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -59,6 +210,7 @@
                         <div class="stat-content">
                             <p class="stat-label">Total Dosen</p>
                             <p class="stat-value">{{ $stats['total_dosen'] }}</p>
+                            <div style="font-size:11.5px; color:#64748b; margin-top:2px;">Dosen aktif pengampu Prodi</div>
                         </div>
                     </div>
 
@@ -72,6 +224,9 @@
                         <div class="stat-content">
                             <p class="stat-label">Total Mata Kuliah</p>
                             <p class="stat-value">{{ $stats['total_mata_kuliah'] }}</p>
+                            <div style="font-size:11.5px; color:#64748b; margin-top:2px;">
+                                <strong style="color:#0860be;">{{ $stats['total_wajib'] ?? 0 }}</strong> Wajib &bull; <strong style="color:#10b981;">{{ $stats['total_pilihan'] ?? 0 }}</strong> Pilihan
+                            </div>
                         </div>
                     </div>
 
@@ -87,6 +242,7 @@
                         <div class="stat-content">
                             <p class="stat-label">Total Rombel</p>
                             <p class="stat-value">{{ $stats['total_rombel'] }}</p>
+                            <div style="font-size:11.5px; color:#64748b; margin-top:2px;">Kelas rombongan belajar</div>
                         </div>
                     </div>
 
@@ -100,6 +256,9 @@
                         <div class="stat-content">
                             <p class="stat-label">Jadwal Aktif</p>
                             <p class="stat-value">{{ $stats['total_jadwal'] }}</p>
+                            <div style="font-size:11.5px; color:#64748b; margin-top:2px;">
+                                <strong style="color:#0284c7;">{{ $stats['total_manual'] ?? 0 }}</strong> Manual &bull; <strong style="color:#16a34a;">{{ $stats['total_otomatis'] ?? 0 }}</strong> Otomatis &bull; {{ $stats['total_sks'] ?? 0 }} SKS
+                            </div>
                         </div>
                     </div>
 
@@ -114,6 +273,195 @@
                             <p class="stat-value" style="color:{{ ($stats['total_catatan_pending'] ?? 0) > 0 ? '#d97706' : '#10b981' }};">
                                 {{ $stats['total_catatan_pending'] ?? 0 }} <span style="font-size:0.75rem; color:#64748b; font-weight:normal;">/ {{ $stats['total_catatan'] ?? 0 }}</span>
                             </p>
+                            <div style="font-size:11.5px; color:#64748b; margin-top:2px;">Menunggu / Total catatan</div>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- Baris Grafik 1: Distribusi Jadwal Prodi per Hari + Donut Progres Penjadwalan --}}
+                <div class="prodi-dashboard-grid">
+                    {{-- Grafik Batang: Distribusi Jadwal per Hari --}}
+                    <div class="prodi-panel-card">
+                        <div class="prodi-panel-header">
+                            <div>
+                                <h3 class="prodi-panel-title">Distribusi Jadwal Kuliah per Hari</h3>
+                                <p class="prodi-panel-subtitle">Perbandingan kepadatan kelas MK Wajib dan MK Pilihan pada setiap hari kuliah aktif.</p>
+                            </div>
+                            <div style="display:flex; gap:12px; align-items:center; font-size:12px; font-weight:600; color:#475569; flex-wrap:wrap;">
+                                <span style="display:inline-flex; align-items:center; gap:5px;">
+                                    <span style="width:10px; height:10px; border-radius:3px; background:#0860be; display:inline-block;"></span> Wajib
+                                </span>
+                                <span style="display:inline-flex; align-items:center; gap:5px;">
+                                    <span style="width:10px; height:10px; border-radius:3px; background:#10b981; display:inline-block;"></span> Pilihan
+                                </span>
+                            </div>
+                        </div>
+
+                        <div class="day-bar-chart">
+                            @foreach($chartByDay ?? [] as $dayRow)
+                                @php
+                                    $denom = max(1, (int) ($maxDayTotal ?? 1));
+                                    $wajibPct = round(($dayRow['wajib'] / $denom) * 100);
+                                    $pilihanPct = round(($dayRow['pilihan'] / $denom) * 100);
+                                @endphp
+                                <div class="day-bar-col" title="{{ $dayRow['hari'] }}: {{ $dayRow['wajib'] }} Wajib, {{ $dayRow['pilihan'] }} Pilihan (Total {{ $dayRow['total'] }})">
+                                    <span class="day-bar-count">{{ $dayRow['total'] }}</span>
+                                    <div class="day-bar-track">
+                                        @if($dayRow['pilihan'] > 0)
+                                            <div class="day-bar-seg-pilihan" style="height: {{ $pilihanPct }}%;"></div>
+                                        @endif
+                                        @if($dayRow['wajib'] > 0)
+                                            <div class="day-bar-seg-wajib" style="height: {{ $wajibPct }}%;"></div>
+                                        @endif
+                                    </div>
+                                    <span class="day-bar-label">{{ $dayRow['hari'] }}</span>
+                                </div>
+                            @endforeach
+                        </div>
+
+                        @if(($stats['total_jadwal'] ?? 0) === 0)
+                            <p style="margin:12px 0 0; font-size:12.5px; color:#64748b; text-align:center;">
+                                Belum ada jadwal aktif terplot untuk Program Studi ini. Buka menu <strong>Penjadwalan</strong> untuk menyusun jadwal.
+                            </p>
+                        @endif
+                    </div>
+
+                    {{-- Donut Chart: Progres Penjadwalan MK Prodi --}}
+                    @php
+                        $coverage = (int) ($stats['coverage_percent'] ?? 0);
+                        $radius = 58;
+                        $circumference = 2 * pi() * $radius;
+                        $dashOffset = $circumference * (1 - ($coverage / 100));
+                    @endphp
+                    <div class="prodi-panel-card">
+                        <div class="prodi-panel-header" style="margin-bottom:10px;">
+                            <div>
+                                <h3 class="prodi-panel-title">Progres Penjadwalan MK</h3>
+                                <p class="prodi-panel-subtitle">Cakupan mata kuliah Prodi yang sudah memiliki jadwal aktif.</p>
+                            </div>
+                        </div>
+
+                        <div class="donut-wrap">
+                            <div class="donut-svg-box">
+                                <svg viewBox="0 0 146 146" width="146" height="146" style="transform:rotate(-90deg);">
+                                    <circle cx="73" cy="73" r="{{ $radius }}" fill="none" stroke="#e2e8f0" stroke-width="14"></circle>
+                                    <circle cx="73" cy="73" r="{{ $radius }}" fill="none" stroke="#0860be" stroke-width="14" stroke-linecap="round"
+                                            stroke-dasharray="{{ number_format($circumference, 2, '.', '') }}"
+                                            stroke-dashoffset="{{ number_format($dashOffset, 2, '.', '') }}"></circle>
+                                </svg>
+                                <div class="donut-center-text">
+                                    <span style="font-size:26px; font-weight:800; color:#0f172a; line-height:1;">{{ $coverage }}%</span>
+                                    <span style="font-size:11px; font-weight:600; color:#64748b; margin-top:4px;">Terjadwal</span>
+                                </div>
+                            </div>
+
+                            <div style="display:flex; flex-direction:column; gap:10px; flex:1; min-width:140px;">
+                                <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:9px 12px;">
+                                    <div style="font-size:11px; color:#64748b; font-weight:600;">MK Terjadwal</div>
+                                    <div style="font-size:16px; font-weight:800; color:#0860be;">{{ $stats['scheduled_courses'] ?? 0 }} / {{ $stats['total_mata_kuliah'] ?? 0 }} MK</div>
+                                </div>
+                                <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                                    <div style="background:#eff6ff; border-radius:8px; padding:8px 10px;">
+                                        <div style="font-size:10.5px; color:#1d4ed8; font-weight:600;">Manual</div>
+                                        <div style="font-size:15px; font-weight:800; color:#0f172a;">{{ $stats['total_manual'] ?? 0 }}</div>
+                                    </div>
+                                    <div style="background:#f0fdf4; border-radius:8px; padding:8px 10px;">
+                                        <div style="font-size:10.5px; color:#15803d; font-weight:600;">Otomatis</div>
+                                        <div style="font-size:15px; font-weight:800; color:#0f172a;">{{ $stats['total_otomatis'] ?? 0 }}</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- Baris Grafik 2: Sebaran MK per Semester + Utilisasi Ruangan & Arsip Terbaru --}}
+                <div class="prodi-dashboard-grid-equal">
+                    {{-- Sebaran MK Prodi per Semester --}}
+                    <div class="prodi-panel-card">
+                        <div class="prodi-panel-header">
+                            <div>
+                                <h3 class="prodi-panel-title">Sebaran Mata Kuliah per Semester</h3>
+                                <p class="prodi-panel-subtitle">Distribusi jumlah MK Wajib &amp; Pilihan dari Semester 1 hingga Semester 8.</p>
+                            </div>
+                        </div>
+
+                        <div style="display:flex; flex-direction:column; gap:10px;">
+                            @foreach($chartBySemester ?? [] as $semRow)
+                                @php
+                                    $semDenom = max(1, (int) ($maxSemesterTotal ?? 1));
+                                    $semWajibW = round(($semRow['wajib'] / $semDenom) * 100);
+                                    $semPilihanW = round(($semRow['pilihan'] / $semDenom) * 100);
+                                @endphp
+                                <div class="sem-bar-row" title="Semester {{ $semRow['semester'] }}: {{ $semRow['wajib'] }} Wajib, {{ $semRow['pilihan'] }} Pilihan">
+                                    <span style="font-weight:600; color:#334155;">Semester {{ $semRow['semester'] }}</span>
+                                    <div class="sem-bar-track">
+                                        @if($semRow['wajib'] > 0)
+                                            <div style="width:{{ $semWajibW }}%; background:#0860be;"></div>
+                                        @endif
+                                        @if($semRow['pilihan'] > 0)
+                                            <div style="width:{{ $semPilihanW }}%; background:#10b981;"></div>
+                                        @endif
+                                    </div>
+                                    <span style="text-align:right; font-weight:700; color:#0f172a;">{{ $semRow['total'] }} MK</span>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+
+                    {{-- Utilisasi Ruangan/Lab & Arsip Riwayat Jadwal Terbaru --}}
+                    <div class="prodi-panel-card" style="gap:18px;">
+                        <div>
+                            <div class="prodi-panel-header" style="margin-bottom:12px;">
+                                <div>
+                                    <h3 class="prodi-panel-title">Utilisasi Ruangan &amp; Laboratorium</h3>
+                                    <p class="prodi-panel-subtitle">Ruangan yang paling banyak digunakan pada jadwal Prodi aktif.</p>
+                                </div>
+                                <a href="{{ route('prodi.resources.index') }}" style="font-size:12px; font-weight:600; color:#0860be; text-decoration:none;">Kelola &rarr;</a>
+                            </div>
+
+                            @if(($topRooms ?? collect())->isNotEmpty())
+                                @php $maxRoomUse = max(1, (int) $topRooms->max('count')); @endphp
+                                <div style="display:flex; flex-direction:column; gap:10px;">
+                                    @foreach($topRooms as $rRow)
+                                        @php $roomPct = round(($rRow['count'] / $maxRoomUse) * 100); @endphp
+                                        <div>
+                                            <div style="display:flex; justify-content:space-between; font-size:12.5px; margin-bottom:4px;">
+                                                <span style="font-weight:600; color:#1e293b;">{{ $rRow['nama'] }} <span style="color:#64748b; font-weight:500;">({{ $rRow['tipe'] }})</span></span>
+                                                <span style="font-weight:700; color:#0860be;">{{ $rRow['count'] }} kelas</span>
+                                            </div>
+                                            <div style="height:8px; background:#f1f5f9; border-radius:999px; overflow:hidden;">
+                                                <div style="width:{{ $roomPct }}%; height:100%; background:linear-gradient(90deg, #0860be 0%, #38bdf8 100%); border-radius:999px;"></div>
+                                            </div>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            @else
+                                <div style="background:#f8fafc; border:1px dashed #cbd5e1; border-radius:8px; padding:14px; text-align:center; font-size:12.5px; color:#64748b;">
+                                    Belum ada pemakaian ruangan pada jadwal aktif.
+                                </div>
+                            @endif
+                        </div>
+
+                        <div style="border-top:1px solid #f1f5f9; padding-top:14px;">
+                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                                <h4 style="margin:0; font-size:14px; font-weight:700; color:#0f172a;">Arsip Riwayat Jadwal Terbaru</h4>
+                                <a href="{{ route('prodi.riwayat-jadwal.index') }}" style="font-size:12px; font-weight:600; color:#0860be; text-decoration:none;">Semua &rarr;</a>
+                            </div>
+
+                            @forelse($latestSavedSchedules ?? [] as $arch)
+                                <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:8px 10px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:8px;">
+                                    <div style="min-width:0;">
+                                        <div style="font-size:12.5px; font-weight:700; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ $arch->title }}</div>
+                                        <div style="font-size:11px; color:#64748b;">{{ $arch->created_at?->format('d M Y, H:i') }} &bull; {{ $arch->total_jadwal }} jadwal</div>
+                                    </div>
+                                    <a href="{{ route('prodi.riwayat-jadwal.show', $arch) }}" style="flex-shrink:0; padding:5px 10px; background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; border-radius:6px; font-size:11.5px; font-weight:600; text-decoration:none;">Lihat</a>
+                                </div>
+                            @empty
+                                <div style="font-size:12.5px; color:#94a3b8; font-style:italic;">
+                                    Belum ada arsip jadwal yang disimpan.
+                                </div>
+                            @endforelse
                         </div>
                     </div>
                 </div>
@@ -503,37 +851,25 @@
                     <label for="profile_password_lama">Password lama</label>
                     <div class="modal-input-container">
                         <input type="password" id="profile_password_lama" name="password_lama" placeholder="Isi jika ingin ganti password">
-                        <button type="button" class="btn-toggle-password" onclick="togglePasswordVisibilityModal('profile_password_lama', this)">
-                            <svg id="profile_password_lama_eye" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-                                <circle cx="12" cy="12" r="3"></circle>
-                            </svg>
-                        </button>
                     </div>
                 </div>
                 <div class="modal-form-row">
                     <label for="profile_password_baru">Password Baru</label>
                     <div class="modal-input-container">
                         <input type="password" id="profile_password_baru" name="password_baru" placeholder="Kosongkan jika tidak diubah">
-                        <button type="button" class="btn-toggle-password" onclick="togglePasswordVisibilityModal('profile_password_baru', this)">
-                            <svg id="profile_password_baru_eye" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-                                <circle cx="12" cy="12" r="3"></circle>
-                            </svg>
-                        </button>
                     </div>
                 </div>
                 <div class="modal-form-row">
                     <label for="profile_password_baru_confirmation">Konfirmasi Password Baru</label>
                     <div class="modal-input-container">
                         <input type="password" id="profile_password_baru_confirmation" name="password_baru_confirmation" placeholder="Ulangi password baru">
-                        <button type="button" class="btn-toggle-password" onclick="togglePasswordVisibilityModal('profile_password_baru_confirmation', this)">
-                            <svg id="profile_password_baru_confirmation_eye" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-                                <circle cx="12" cy="12" r="3"></circle>
-                            </svg>
-                        </button>
                     </div>
+                </div>
+                <div class="profile-password-toggle-row">
+                    <label class="profile-password-checkbox-label">
+                        <input type="checkbox" class="chk-toggle-all-profile-passwords" onchange="toggleEditProfilePasswords(this)">
+                        <span>Tampilkan Password</span>
+                    </label>
                 </div>
                 <div class="modal-footer-buttons">
                     <button type="button" class="btn-modal-cancel" onclick="closeModal('modalEditProfile')">Batal</button>

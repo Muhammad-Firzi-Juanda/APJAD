@@ -11,7 +11,9 @@
         || $currentActive === 'penjadwalan-prodi';
 
     $isEmergencyRoleAccessEnabled = false;
-    $adminProdiCatatanPendingCount = null;
+    $adminProdiCatatanPendingCount = 0;
+    $adminJurusanPendingCount = 0;
+    $adminJurusanConflictCount = 0;
     if (Auth::check() && Auth::user()->role === \App\Enums\UserRole::ADMIN) {
         $isEmergencyRoleAccessEnabled = \App\Models\AppSetting::isAdminEmergencyAccessEnabled();
 
@@ -33,6 +35,26 @@
                         ])
                         ->count();
                 }
+            }
+
+            $activeJurusanId = (int) (request('jurusan_id') ?: session('admin_active_jurusan_id') ?: 0);
+            $adminJurusanObj = isset($jurusan) && $isRoleJurusanOpen
+                ? $jurusan
+                : ($activeJurusanId > 0
+                    ? \App\Models\Jurusan::with(['prodi', 'fakultas'])->find($activeJurusanId)
+                    : \App\Models\Jurusan::with(['prodi', 'fakultas'])->orderBy('id')->first());
+
+            if ($adminJurusanObj) {
+                $adminJurusanPendingCount = \App\Models\CatatanEvaluasiJadwal::where('jurusan_id', $adminJurusanObj->id)
+                    ->whereIn('status', [
+                        \App\Models\CatatanEvaluasiJadwal::STATUS_MENUNGGU,
+                        \App\Models\CatatanEvaluasiJadwal::STATUS_DITINJAU,
+                    ])
+                    ->count();
+
+                $adminJurusanConflictCount = isset($conflicts) && is_array($conflicts) && $isRoleJurusanOpen
+                    ? count($conflicts)
+                    : count(app(\App\Services\JurusanMonitoringService::class)->detectCrossProdiConflicts($adminJurusanObj));
             }
         }
     }
@@ -303,6 +325,14 @@
                         </svg>
                         <span>Penjadwalan Kuliah</span>
                     </a>
+                    <a href="{{ route('fakultas.riwayat-jadwal.index') }}" class="sidebar-link {{ $currentActive === 'fakultas-riwayat-jadwal' ? 'active' : '' }}">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                            <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                            <polyline points="7 3 7 8 15 8"></polyline>
+                        </svg>
+                        <span>Riwayat Jadwal</span>
+                    </a>
                 </div>
 
                 <!-- 2. GRUP ROLE JURUSAN -->
@@ -337,6 +367,10 @@
                             <line x1="3" y1="10" x2="21" y2="10"></line>
                         </svg>
                         <span>Monitoring Jadwal</span>
+                        <span class="apjad-sidebar-badge apjad-sidebar-badge-danger"
+                              data-sidebar-badge="jurusan_conflicts"
+                              title="{{ $adminJurusanConflictCount }} potensi jadwal bentrok terdeteksi"
+                              style="display:{{ $adminJurusanConflictCount > 0 ? 'inline-flex' : 'none' }};">{{ $adminJurusanConflictCount }}</span>
                     </a>
                     <a href="{{ route('jurusan.evaluasi') }}" class="sidebar-link {{ $currentActive === 'jurusan-evaluasi' ? 'active' : '' }}">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -344,6 +378,10 @@
                             <line x1="9" y1="10" x2="15" y2="10"></line>
                         </svg>
                         <span>Evaluasi &amp; Catatan</span>
+                        <span class="apjad-sidebar-badge apjad-sidebar-badge-warning"
+                              data-sidebar-badge="jurusan_catatan_pending"
+                              title="{{ $adminJurusanPendingCount }} catatan evaluasi menunggu tanggapan"
+                              style="display:{{ $adminJurusanPendingCount > 0 ? 'inline-flex' : 'none' }};">{{ $adminJurusanPendingCount }}</span>
                     </a>
                 </div>
 
@@ -391,15 +429,24 @@
                         </svg>
                         <span>Penjadwalan Kuliah</span>
                     </a>
+                    <a href="{{ route('prodi.riwayat-jadwal.index') }}" class="sidebar-link {{ $currentActive === 'prodi-riwayat-jadwal' ? 'active' : '' }}">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                            <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                            <polyline points="7 3 7 8 15 8"></polyline>
+                        </svg>
+                        <span>Riwayat Jadwal</span>
+                    </a>
                     <a href="{{ route('prodi.dashboard') }}#section-catatan" class="sidebar-link {{ $currentActive === 'prodi-catatan' ? 'active' : '' }}" onclick="if(typeof showSection === 'function') { showSection(event, 'section-catatan', this); }">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
                             <line x1="9" y1="10" x2="15" y2="10"></line>
                         </svg>
                         <span>Catatan Jurusan</span>
-                        @if(!empty($adminProdiCatatanPendingCount) && $adminProdiCatatanPendingCount > 0)
-                            <span style="margin-left:auto; background:#f59e0b; color:#fff; font-size:10px; font-weight:700; padding:1px 6px; border-radius:10px;">{{ $adminProdiCatatanPendingCount }}</span>
-                        @endif
+                        <span class="apjad-sidebar-badge apjad-sidebar-badge-warning"
+                              data-sidebar-badge="prodi_catatan_pending"
+                              title="{{ $adminProdiCatatanPendingCount }} catatan evaluasi jurusan belum ditanggapi"
+                              style="display:{{ $adminProdiCatatanPendingCount > 0 ? 'inline-flex' : 'none' }};">{{ $adminProdiCatatanPendingCount }}</span>
                     </a>
                 </div>
             @endif

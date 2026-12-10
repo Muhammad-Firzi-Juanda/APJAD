@@ -64,6 +64,13 @@ class UserController extends Controller
                 'total_nonaktif' => User::where('status', 'nonaktif')->count(),
                 'total_generate_history' => AccountGenerationHistory::count(),
             ];
+
+            $roleBuckets = [
+                ['label' => 'Super Admin', 'role' => UserRole::SUPER_ADMIN],
+                ['label' => 'Fakultas', 'role' => UserRole::FAKULTAS],
+                ['label' => 'Jurusan', 'role' => UserRole::JURUSAN],
+                ['label' => 'Prodi', 'role' => UserRole::PRODI],
+            ];
         } else {
             $operationalUsers = User::whereIn('role', [UserRole::FAKULTAS, UserRole::JURUSAN, UserRole::PRODI]);
             $stats = [
@@ -78,9 +85,85 @@ class UserController extends Controller
                 'total_nonaktif' => (clone $operationalUsers)->where('status', 'nonaktif')->count(),
                 'total_generate_history' => AccountGenerationHistory::count(),
             ];
+
+            $roleBuckets = [
+                ['label' => 'Fakultas', 'role' => UserRole::FAKULTAS],
+                ['label' => 'Jurusan', 'role' => UserRole::JURUSAN],
+                ['label' => 'Prodi', 'role' => UserRole::PRODI],
+            ];
         }
 
-        return view('dashboard', compact('users', 'stats', 'isSuperAdmin', 'isAdmin'));
+        // Grafik Distribusi Akun per Role (Aktif vs Nonaktif)
+        $chartByRole = [];
+        foreach ($roleBuckets as $bucket) {
+            $aktif = User::where('role', $bucket['role'])->where('status', 'aktif')->count();
+            $nonaktif = User::where('role', $bucket['role'])->where('status', '!=', 'aktif')->count();
+            $chartByRole[] = [
+                'label' => $bucket['label'],
+                'aktif' => $aktif,
+                'nonaktif' => $nonaktif,
+                'total' => $aktif + $nonaktif,
+            ];
+        }
+        $maxRoleTotal = max(1, (int) collect($chartByRole)->max('total'));
+
+        $activePercent = ($stats['total_users'] ?? 0) > 0
+            ? (int) round((($stats['total_aktif'] ?? 0) / $stats['total_users']) * 100)
+            : 0;
+
+        // Data tambahan khusus Admin (Distribusi Jadwal Global per Hari & Sebaran Prodi per Jurusan)
+        $chartGlobalByDay = [];
+        $maxGlobalDayTotal = 1;
+        $jurusanProdiDistribution = collect();
+        $maxJurusanProdi = 1;
+
+        if ($isAdmin) {
+            $activeJadwals = Jadwal::where('is_active', true)->get(['hari', 'is_manual']);
+            $days = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'];
+            if ($activeJadwals->contains(fn ($j) => $j->hari === 'Sabtu')) {
+                $days[] = 'Sabtu';
+            }
+            foreach ($days as $dayName) {
+                $dayRows = $activeJadwals->where('hari', $dayName);
+                $manualCount = $dayRows->where('is_manual', true)->count();
+                $autoCount = $dayRows->count() - $manualCount;
+                $chartGlobalByDay[] = [
+                    'hari' => $dayName,
+                    'manual' => $manualCount,
+                    'otomatis' => $autoCount,
+                    'total' => $dayRows->count(),
+                ];
+            }
+            $maxGlobalDayTotal = max(1, (int) collect($chartGlobalByDay)->max('total'));
+
+            $jurusanProdiDistribution = Jurusan::withCount('prodi')
+                ->orderByDesc('prodi_count')
+                ->orderBy('nama')
+                ->limit(6)
+                ->get();
+            $maxJurusanProdi = max(1, (int) $jurusanProdiDistribution->max('prodi_count'));
+        }
+
+        // 3 Riwayat Generate Akun Excel Terbaru
+        $latestGenerateHistory = AccountGenerationHistory::with('actor')
+            ->latest()
+            ->limit(3)
+            ->get();
+
+        return view('dashboard', compact(
+            'users',
+            'stats',
+            'isSuperAdmin',
+            'isAdmin',
+            'chartByRole',
+            'maxRoleTotal',
+            'activePercent',
+            'chartGlobalByDay',
+            'maxGlobalDayTotal',
+            'jurusanProdiDistribution',
+            'maxJurusanProdi',
+            'latestGenerateHistory'
+        ));
     }
 
     /**

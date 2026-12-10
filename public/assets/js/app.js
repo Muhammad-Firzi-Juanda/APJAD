@@ -13,6 +13,7 @@ document.addEventListener('DOMContentLoaded', function() {
         backdrop.addEventListener('click', function(e) {
             if (e.target === backdrop) {
                 backdrop.classList.remove('show');
+                resetEditProfilePasswordVisibility(backdrop);
             }
         });
     });
@@ -79,16 +80,39 @@ function openModal(modalId) {
     }
 }
 
+function resetEditProfilePasswordVisibility(modal) {
+    if (!modal || modal.id !== 'modalEditProfile') return;
+    modal.querySelectorAll('input[name="password_lama"], input[name="password_baru"], input[name="password_baru_confirmation"]').forEach(function(input) {
+        input.type = 'password';
+    });
+    const chk = modal.querySelector('.chk-toggle-all-profile-passwords');
+    if (chk) {
+        chk.checked = false;
+    }
+}
+
+function toggleEditProfilePasswords(checkboxEl) {
+    const modal = checkboxEl ? checkboxEl.closest('#modalEditProfile') : document.getElementById('modalEditProfile');
+    if (!modal) return;
+
+    const show = Boolean(checkboxEl ? checkboxEl.checked : false);
+    modal.querySelectorAll('input[name="password_lama"], input[name="password_baru"], input[name="password_baru_confirmation"]').forEach(function(input) {
+        input.type = show ? 'text' : 'password';
+    });
+}
+
 function closeModal(modalId) {
     const modal = document.getElementById(modalId);
     if (modal) {
         modal.classList.remove('show');
+        resetEditProfilePasswordVisibility(modal);
     }
 }
 
 function closeAllModals() {
     document.querySelectorAll('.modal-backdrop').forEach(function(modal) {
         modal.classList.remove('show');
+        resetEditProfilePasswordVisibility(modal);
     });
 }
 
@@ -101,6 +125,12 @@ function replayAuthStatusAnimation(modal, withShake = false) {
     if (iconSvg && iconSvg.parentNode) {
         const clone = iconSvg.cloneNode(true);
         iconSvg.parentNode.replaceChild(clone, iconSvg);
+    }
+    const progressBar = modal.querySelector('.auth-progress-bar');
+    if (progressBar) {
+        progressBar.style.animation = 'none';
+        void progressBar.offsetWidth;
+        progressBar.style.animation = '';
     }
     if (card) {
         card.style.animation = 'none';
@@ -158,23 +188,20 @@ function showErrorPopup(message) {
         modal.id = 'loginErrorModal';
         modal.innerHTML = `
             <div class="auth-status-card auth-status-card--error is-shaking">
-                <div class="auth-status-icon">
-                    <svg viewBox="0 0 64 64" aria-hidden="true">
-                        <circle class="auth-icon-circle" cx="32" cy="32" r="28"></circle>
-                        <path class="auth-icon-cross-1" d="M23 23 L41 41"></path>
-                        <path class="auth-icon-cross-2" d="M41 23 L23 41"></path>
-                    </svg>
+                <div class="auth-status-banner">
+                    <div class="auth-status-icon">
+                        <svg viewBox="0 0 64 64" aria-hidden="true">
+                            <circle class="auth-icon-ring" cx="32" cy="32" r="28"></circle>
+                            <circle class="auth-icon-circle" cx="32" cy="32" r="28"></circle>
+                            <path class="auth-icon-cross-1" d="M23 23 L41 41"></path>
+                            <path class="auth-icon-cross-2" d="M41 23 L23 41"></path>
+                        </svg>
+                    </div>
                 </div>
-                <h3 class="auth-status-title">Oooops!</h3>
-                <div class="auth-status-divider"></div>
-                <p class="auth-status-message error-message"></p>
-                <button type="button" class="auth-status-btn auth-status-btn--error" onclick="closeErrorPopup()">Coba Lagi</button>
-                <div class="auth-status-waves" aria-hidden="true">
-                    <svg viewBox="0 0 360 72" preserveAspectRatio="none">
-                        <path d="M0,44 C55,22 115,58 180,36 C245,14 305,46 360,26 L360,72 L0,72 Z" fill="#f3e3e1" opacity="0.8"></path>
-                        <path d="M0,54 C75,30 140,64 215,44 C275,28 320,54 360,40 L360,72 L0,72 Z" fill="#ebd4d1" opacity="0.72"></path>
-                        <path d="M0,62 C90,42 165,68 255,50 C305,40 335,58 360,52 L360,72 L0,72 Z" fill="#e2c6c2" opacity="0.65"></path>
-                    </svg>
+                <div class="auth-status-body">
+                    <h3 class="auth-status-title">Login Gagal</h3>
+                    <p class="auth-status-message error-message"></p>
+                    <button type="button" class="auth-status-btn auth-status-btn--error" onclick="closeErrorPopup()">Coba Lagi</button>
                 </div>
             </div>
         `;

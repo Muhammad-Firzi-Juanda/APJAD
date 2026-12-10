@@ -10,6 +10,7 @@ use App\Models\MataKuliahDetail;
 use App\Models\Prodi;
 use App\Models\Rombel;
 use App\Models\Ruangan;
+use App\Models\SavedSchedule;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
@@ -98,14 +99,94 @@ class ProdiDashboardController extends Controller
             ->orderBy('jam_mulai')
             ->get();
 
+        $totalWajib = $mataKuliahFlat->filter(fn ($m) => strtolower((string) $m->tipe) === 'wajib')->count();
+        $totalPilihan = $mataKuliahFlat->count() - $totalWajib;
+        $totalManual = $jadwals->where('is_manual', true)->count();
+        $totalOtomatis = $jadwals->where('is_manual', false)->count();
+        $totalSks = (int) $jadwals->sum(fn ($j) => (int) ($j->rombel?->mataKuliah?->sks ?? 0));
+        $scheduledCourses = $jadwals
+            ->map(fn ($j) => $j->rombel?->mata_kuliah_detail_id)
+            ->filter()
+            ->unique()
+            ->count();
+        $coveragePercent = $mataKuliahFlat->count() > 0
+            ? (int) min(100, round(($scheduledCourses / $mataKuliahFlat->count()) * 100))
+            : 0;
+
         $stats = [
             'total_dosen' => $dosens->count(),
             'total_mata_kuliah' => $mataKuliahFlat->count(),
+            'total_wajib' => $totalWajib,
+            'total_pilihan' => $totalPilihan,
             'total_rombel' => $rombels->count(),
             'total_jadwal' => $jadwals->count(),
+            'total_manual' => $totalManual,
+            'total_otomatis' => $totalOtomatis,
+            'total_sks' => $totalSks,
+            'scheduled_courses' => $scheduledCourses,
+            'coverage_percent' => $coveragePercent,
             'total_catatan' => $catatanList->count(),
             'total_catatan_pending' => $catatanPendingCount,
         ];
+
+        // Grafik 1: Distribusi Jadwal Prodi per Hari (Wajib vs Pilihan)
+        $chartDays = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'];
+        if ($jadwals->contains(fn ($j) => $j->hari === 'Sabtu')) {
+            $chartDays[] = 'Sabtu';
+        }
+        $chartByDay = [];
+        foreach ($chartDays as $dayName) {
+            $dayItems = $jadwals->where('hari', $dayName);
+            $wajibCount = $dayItems->filter(fn ($j) => strtolower((string) ($j->rombel?->mataKuliah?->tipe ?? 'wajib')) === 'wajib')->count();
+            $pilihanCount = $dayItems->count() - $wajibCount;
+            $chartByDay[] = [
+                'hari' => $dayName,
+                'wajib' => $wajibCount,
+                'pilihan' => $pilihanCount,
+                'total' => $wajibCount + $pilihanCount,
+            ];
+        }
+        $maxDayTotal = max(1, (int) collect($chartByDay)->max('total'));
+
+        // Grafik 2: Sebaran Mata Kuliah Prodi per Semester (1..8)
+        $chartBySemester = [];
+        for ($s = 1; $s <= 8; $s++) {
+            $semItems = $mataKuliahFlat->where('semester', $s);
+            $wajibCount = $semItems->filter(fn ($m) => strtolower((string) $m->tipe) === 'wajib')->count();
+            $pilihanCount = $semItems->count() - $wajibCount;
+            $chartBySemester[] = [
+                'semester' => $s,
+                'wajib' => $wajibCount,
+                'pilihan' => $pilihanCount,
+                'total' => $wajibCount + $pilihanCount,
+            ];
+        }
+        $maxSemesterTotal = max(1, (int) collect($chartBySemester)->max('total'));
+
+        // Top 5 Utilisasi Ruangan & Laboratorium pada jadwal Prodi aktif
+        $topRooms = $jadwals
+            ->groupBy(fn ($j) => $j->ruangan_id ? 'id_'.$j->ruangan_id : 'nama_'.($j->lokasi ?: 'Belum Ditentukan'))
+            ->map(function ($group) {
+                $first = $group->first();
+
+                return [
+                    'nama' => $first->ruangan?->nama ?? ($first->lokasi ?: 'Belum Ditentukan'),
+                    'tipe' => $first->ruangan?->tipe ?? 'Ruangan',
+                    'count' => $group->count(),
+                ];
+            })
+            ->sortByDesc('count')
+            ->take(5)
+            ->values();
+
+        // 3 Arsip Riwayat Jadwal Terbaru Prodi
+        $latestSavedSchedules = $prodi
+            ? SavedSchedule::where('scope_type', 'prodi')
+                ->where('prodi_id', $prodi->id)
+                ->latest()
+                ->limit(3)
+                ->get()
+            : collect();
 
         // Data untuk modal tambah jadwal (sertakan dosen prodi + katalog master global `prodi = null`)
         $ruangans = Ruangan::where('is_active', true)->orderBy('kode')->get();
@@ -146,7 +227,9 @@ class ProdiDashboardController extends Controller
             'stats', 'dosens', 'rombels', 'mataKuliahs',
             'jadwals', 'perHari', 'hariList', 'semesterList',
             'prodi', 'prodiName', 'ruangans', 'dosenProdi', 'rombelProdi',
-            'catatanList', 'catatanPendingCount', 'occupiedScheduleSlots'
+            'catatanList', 'catatanPendingCount', 'occupiedScheduleSlots',
+            'chartByDay', 'maxDayTotal', 'chartBySemester', 'maxSemesterTotal',
+            'topRooms', 'latestSavedSchedules'
         ));
     }
 }

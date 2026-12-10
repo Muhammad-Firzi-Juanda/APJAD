@@ -190,17 +190,17 @@
                     </button>
 
                     @if($totalJadwal > 0)
-                        <form action="{{ route('prodi.penjadwalan.destroy-all') }}" method="POST" onsubmit="return confirm('Apakah Anda yakin ingin mereset jadwal otomatis {{ $scopeDisplayName }}? Catatan: Jadwal yang diinput manual tetap aman dan tidak akan terhapus.');" style="display:inline;">
-                            @csrf
-                            @method('DELETE')
-                            @if($isAdminAllProdiMode && $selectedFilterProdi)
-                                <input type="hidden" name="filter_prodi_id" value="{{ $selectedFilterProdi->id }}">
-                            @endif
-                            <button type="submit" style="display:inline-flex; align-items:center; gap:6px; background:#fee2e2; color:#dc2626; border:1px solid #fecaca; padding:9px 14px; border-radius:6px; font-weight:600; cursor:pointer; font-size:13px;" title="Reset hanya jadwal otomatis (jadwal manual aman)">
-                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-                                <span>Reset Jadwal Otomatis</span>
-                            </button>
-                        </form>
+                        {{-- Tombol Simpan Jadwal ke Riwayat --}}
+                        <button type="button" onclick="openModal('modalSaveSchedule')" style="display:inline-flex; align-items:center; gap:6px; background:#16a34a; color:#fff; border:none; padding:9px 15px; border-radius:6px; font-weight:600; cursor:pointer; font-size:13px; box-shadow:0 2px 6px rgba(22,163,74,0.25);">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+                            <span>Simpan Jadwal</span>
+                        </button>
+
+                        {{-- Tombol Reset Jadwal (Buka Modal Pilihan Manual/Otomatis/Keduanya + Verifikasi) --}}
+                        <button type="button" onclick="openResetJadwalModal()" style="display:inline-flex; align-items:center; gap:6px; background:#fee2e2; color:#dc2626; border:1px solid #fecaca; padding:9px 14px; border-radius:6px; font-weight:600; cursor:pointer; font-size:13px;" title="Pilih reset jadwal otomatis, manual, atau keduanya">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                            <span>Reset Jadwal</span>
+                        </button>
                     @endif
                 </div>
             </div>
@@ -1035,6 +1035,14 @@
 
             @include('partials.grouped-class-modal')
 
+            @include('partials.schedule-save-and-reset-modals', [
+                'saveAction' => route('prodi.riwayat-jadwal.store'),
+                'resetAction' => route('prodi.penjadwalan.destroy-all'),
+                'defaultTitle' => 'Jadwal Kuliah ' . $scopeDisplayName . ' ' . ($jadwalMeta['judul'] ?? (date('Y').'/'.(date('Y')+1).' Ganjil')),
+                'scopeLabel' => $scopeDisplayName,
+                'filterProdiId' => ($isAdminAllProdiMode && $selectedFilterProdi) ? $selectedFilterProdi->id : null,
+            ])
+
             {{-- MODAL DETAIL JADWAL (MUNCUL SAAT CARD DIKLIK) --}}
             <div class="modal-backdrop" id="modalDetailJadwal">
                 <div class="modal-window" style="max-width:540px;">
@@ -1076,7 +1084,7 @@
                         </div>
 
                         <div class="modal-footer-buttons" style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
-                            <form id="formDeleteFromDetail" method="POST" style="display:inline;" onsubmit="return confirm('Hapus jadwal ini?');">
+                            <form id="formDeleteFromDetail" method="POST" style="display:inline;" onsubmit="return apjadConfirmForm(event, this, { title: 'Hapus Jadwal Kuliah', message: 'Apakah Anda yakin ingin menghapus jadwal kuliah ini?', confirmText: 'Iya, Hapus' });">
                                 @csrf
                                 @method('DELETE')
                                 <button type="submit" style="background:#fee2e2; color:#dc2626; border:1px solid #fecaca; padding:8px 14px; border-radius:6px; font-weight:600; font-size:13px; cursor:pointer;">Hapus Jadwal</button>

@@ -1984,7 +1984,14 @@ class ProdiCourseController extends Controller
 
     public function destroyJadwalProdi(Request $request): RedirectResponse
     {
-        $includeManual = $request->boolean('include_manual', false);
+        $request->validate([
+            'reset_scope' => 'nullable|in:otomatis,manual,keduanya',
+        ]);
+
+        $resetScope = $request->input('reset_scope');
+        if (! in_array($resetScope, ['otomatis', 'manual', 'keduanya'], true)) {
+            $resetScope = $request->boolean('include_manual', false) ? 'keduanya' : 'otomatis';
+        }
 
         if ($this->isAdminAllProdiMode()) {
             $allProdis = $this->getAllActiveProdis();
@@ -1996,10 +2003,14 @@ class ProdiCourseController extends Controller
             $prodiNames = [];
             foreach ($targetProdis as $p) {
                 $prodiNames = array_merge($prodiNames, $this->getProdiNames($p));
-                cache()->forget("prodi_jadwal_report_{$p->id}");
+                if ($resetScope !== 'manual') {
+                    cache()->forget("prodi_jadwal_report_{$p->id}");
+                }
             }
             $prodiNames = array_values(array_unique($prodiNames));
-            cache()->forget('prodi_jadwal_report_all');
+            if ($resetScope !== 'manual') {
+                cache()->forget('prodi_jadwal_report_all');
+            }
 
             $idsMk = ! empty($prodiNames)
                 ? MataKuliahDetail::whereIn('prodi', $prodiNames)->pluck('id')
@@ -2010,15 +2021,19 @@ class ProdiCourseController extends Controller
                 $idsRombel = Rombel::whereIn('mata_kuliah_detail_id', $idsMk)->pluck('id');
 
                 $queryJadwal = Jadwal::whereIn('rombel_id', $idsRombel);
-                if (! $includeManual) {
+                if ($resetScope === 'otomatis') {
                     $queryJadwal->where('is_manual', false);
+                } elseif ($resetScope === 'manual') {
+                    $queryJadwal->where('is_manual', true);
                 }
                 $count = $queryJadwal->count();
                 $queryJadwal->delete();
 
                 $queryRombel = Rombel::whereIn('mata_kuliah_detail_id', $idsMk)->whereDoesntHave('jadwals');
-                if (! $includeManual) {
+                if ($resetScope === 'otomatis') {
                     $queryRombel->where('is_manual', false);
+                } elseif ($resetScope === 'manual') {
+                    $queryRombel->where('is_manual', true);
                 }
                 $queryRombel->delete();
             }
@@ -2027,9 +2042,11 @@ class ProdiCourseController extends Controller
                 ? $targetProdis->first()->nama
                 : 'seluruh Program Studi';
 
-            $info = $includeManual
-                ? "Berhasil menghapus seluruh ({$count}) jadwal {$scopeLabel}."
-                : "Berhasil mereset {$count} jadwal otomatis {$scopeLabel}. Jadwal manual tetap dipertahankan aman.";
+            $info = match ($resetScope) {
+                'keduanya' => "Berhasil mereset seluruh ({$count}) jadwal {$scopeLabel} (input manual & otomatis).",
+                'manual' => "Berhasil mereset {$count} jadwal input manual {$scopeLabel}. Jadwal otomatis tetap dipertahankan aman.",
+                default => "Berhasil mereset {$count} jadwal otomatis {$scopeLabel}. Jadwal manual tetap dipertahankan aman.",
+            };
 
             return redirect()->route('prodi.penjadwalan')->with('flash_success', $info);
         }
@@ -2044,24 +2061,32 @@ class ProdiCourseController extends Controller
             $idsRombel = Rombel::whereIn('mata_kuliah_detail_id', $idsMk)->pluck('id');
 
             $queryJadwal = Jadwal::whereIn('rombel_id', $idsRombel);
-            if (! $includeManual) {
+            if ($resetScope === 'otomatis') {
                 $queryJadwal->where('is_manual', false);
+            } elseif ($resetScope === 'manual') {
+                $queryJadwal->where('is_manual', true);
             }
             $count = $queryJadwal->count();
             $queryJadwal->delete();
 
             $queryRombel = Rombel::whereIn('mata_kuliah_detail_id', $idsMk)->whereDoesntHave('jadwals');
-            if (! $includeManual) {
+            if ($resetScope === 'otomatis') {
                 $queryRombel->where('is_manual', false);
+            } elseif ($resetScope === 'manual') {
+                $queryRombel->where('is_manual', true);
             }
             $queryRombel->delete();
         }
 
-        cache()->forget("prodi_jadwal_report_{$prodi->id}");
+        if ($resetScope !== 'manual') {
+            cache()->forget("prodi_jadwal_report_{$prodi->id}");
+        }
 
-        $info = $includeManual
-            ? "Berhasil menghapus seluruh ({$count}) jadwal {$prodi->nama}."
-            : "Berhasil mereset {$count} jadwal otomatis {$prodi->nama}. Jadwal manual tetap dipertahankan aman.";
+        $info = match ($resetScope) {
+            'keduanya' => "Berhasil mereset seluruh ({$count}) jadwal {$prodi->nama} (input manual & otomatis).",
+            'manual' => "Berhasil mereset {$count} jadwal input manual {$prodi->nama}. Jadwal otomatis tetap dipertahankan aman.",
+            default => "Berhasil mereset {$count} jadwal otomatis {$prodi->nama}. Jadwal manual tetap dipertahankan aman.",
+        };
 
         return redirect()->route('prodi.penjadwalan')->with('flash_success', $info);
     }

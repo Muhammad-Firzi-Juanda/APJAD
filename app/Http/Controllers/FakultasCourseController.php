@@ -1394,10 +1394,19 @@ class FakultasCourseController extends Controller
     }
 
     /**
-     * Hapus semua jadwal MK Fakultas dan MK Universitas.
+     * Hapus jadwal MK Fakultas dan MK Universitas sesuai cakupan reset (otomatis, manual, atau keduanya).
      */
     public function destroyJadwalFakultas(Request $request)
     {
+        $request->validate([
+            'reset_scope' => 'nullable|in:otomatis,manual,keduanya',
+        ]);
+
+        $resetScope = $request->input('reset_scope');
+        if (! in_array($resetScope, ['otomatis', 'manual', 'keduanya'], true)) {
+            $resetScope = $request->boolean('include_manual', false) ? 'keduanya' : 'otomatis';
+        }
+
         $idsMk = MataKuliahDetail::where(function ($q) {
             $q->whereIn('kategori', ['MK Universitas', 'MK Fakultas'])
                 ->orWhere('kode_mk', 'like', 'UNV%')
@@ -1409,28 +1418,35 @@ class FakultasCourseController extends Controller
         $count = 0;
         if ($idsMk->isNotEmpty()) {
             $idsRombel = Rombel::whereIn('mata_kuliah_detail_id', $idsMk)->pluck('id');
-            $includeManual = $request->boolean('include_manual', false);
 
             $queryJadwal = Jadwal::whereIn('rombel_id', $idsRombel);
-            if (! $includeManual) {
+            if ($resetScope === 'otomatis') {
                 $queryJadwal->where('is_manual', false);
+            } elseif ($resetScope === 'manual') {
+                $queryJadwal->where('is_manual', true);
             }
             $count = $queryJadwal->count();
             $queryJadwal->delete();
 
             $queryRombel = Rombel::whereIn('mata_kuliah_detail_id', $idsMk)->whereDoesntHave('jadwals');
-            if (! $includeManual) {
+            if ($resetScope === 'otomatis') {
                 $queryRombel->where('is_manual', false);
+            } elseif ($resetScope === 'manual') {
+                $queryRombel->where('is_manual', true);
             }
             $queryRombel->delete();
         }
 
         $facultyId = $this->getFacultyId();
-        cache()->forget("fakultas_jadwal_report_{$facultyId}");
+        if ($resetScope !== 'manual') {
+            cache()->forget("fakultas_jadwal_report_{$facultyId}");
+        }
 
-        $info = $request->boolean('include_manual', false)
-            ? "Berhasil menghapus seluruh ({$count}) jadwal MK Fakultas & Universitas."
-            : "Berhasil mereset {$count} jadwal otomatis. Jadwal manual tetap dipertahankan aman.";
+        $info = match ($resetScope) {
+            'keduanya' => "Berhasil mereset seluruh ({$count}) jadwal MK Fakultas & Universitas (input manual & otomatis).",
+            'manual' => "Berhasil mereset {$count} jadwal input manual. Jadwal otomatis tetap dipertahankan aman.",
+            default => "Berhasil mereset {$count} jadwal otomatis. Jadwal manual tetap dipertahankan aman.",
+        };
 
         return redirect()->route('fakultas.penjadwalan')->with('flash_success', $info);
     }

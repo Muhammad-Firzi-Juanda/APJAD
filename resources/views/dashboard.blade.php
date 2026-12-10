@@ -3,6 +3,146 @@
 @section('title', 'APJAD - Dashboard ' . ($isSuperAdmin ? 'Super Admin' : 'Admin'))
 
 @section('content')
+<style>
+    .adm-hero-banner {
+        background: linear-gradient(135deg, #0860be 0%, #094793 100%);
+        border-radius: 14px;
+        padding: 22px 26px;
+        color: #ffffff;
+        margin-bottom: 22px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 16px;
+        box-shadow: 0 10px 24px -8px rgba(8, 96, 190, 0.32);
+        border-bottom: 3px solid #f6c738;
+    }
+    .adm-dashboard-grid {
+        display: grid;
+        grid-template-columns: 1.55fr 1fr;
+        gap: 20px;
+        margin-bottom: 22px;
+    }
+    .adm-dashboard-grid-equal {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px;
+        margin-bottom: 22px;
+    }
+    @media (max-width: 960px) {
+        .adm-dashboard-grid,
+        .adm-dashboard-grid-equal {
+            grid-template-columns: 1fr;
+        }
+    }
+    .adm-panel-card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 14px;
+        padding: 20px 22px;
+        box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+        display: flex;
+        flex-direction: column;
+    }
+    .adm-panel-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 12px;
+        margin-bottom: 16px;
+    }
+    .adm-panel-title {
+        margin: 0;
+        font-size: 15.5px;
+        font-weight: 700;
+        color: #0f172a;
+    }
+    .adm-panel-subtitle {
+        margin: 3px 0 0;
+        font-size: 12.5px;
+        color: #64748b;
+    }
+    .day-bar-chart {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-around;
+        gap: 14px;
+        height: 205px;
+        padding: 24px 10px 8px;
+        background: linear-gradient(180deg, rgba(248, 250, 252, 0.9) 0%, #ffffff 100%);
+        border: 1px solid #f1f5f9;
+        border-radius: 10px;
+    }
+    .day-bar-col {
+        flex: 1;
+        max-width: 78px;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 6px;
+    }
+    .day-bar-count {
+        font-size: 12px;
+        font-weight: 700;
+        color: #0f172a;
+    }
+    .day-bar-track {
+        width: 100%;
+        max-width: 44px;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        background: #f1f5f9;
+        border-radius: 8px;
+        overflow: hidden;
+    }
+    .day-bar-seg-primary {
+        background: linear-gradient(180deg, #2563eb 0%, #0860be 100%);
+        transition: height 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .day-bar-seg-emerald {
+        background: linear-gradient(180deg, #34d399 0%, #10b981 100%);
+        transition: height 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .day-bar-seg-danger {
+        background: linear-gradient(180deg, #f87171 0%, #ef4444 100%);
+        transition: height 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .day-bar-label {
+        font-size: 12px;
+        font-weight: 600;
+        color: #475569;
+        text-align: center;
+    }
+    .donut-wrap {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 22px;
+        flex-wrap: wrap;
+        margin: 6px 0 12px;
+    }
+    .donut-svg-box {
+        position: relative;
+        width: 146px;
+        height: 146px;
+        flex-shrink: 0;
+    }
+    .donut-center-text {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+    }
+</style>
+
 <div class="admin-layout">
     @include('admin.sidebar', ['active' => 'dashboard'])
 
@@ -28,11 +168,14 @@
                 </div>
             @endif
 
-            <div style="margin-bottom: 24px;">
-                <h1 class="page-title" style="margin-bottom: 4px;">Dashboard {{ $isSuperAdmin ? 'Super Admin' : 'Admin' }}</h1>
-                <p style="color: #64748b; font-size: 0.95rem; margin: 0;">
-                    {{ $isSuperAdmin ? 'Ringkasan operasional akun pengguna dan statistik sistem APJAD.' : 'Pusat tata kelola Master Data Organisasi dan statistik akun pengguna sistem APJAD.' }}
-                </p>
+            {{-- Hero Banner Admin / Super Admin --}}
+            <div class="adm-hero-banner">
+                <div>
+                    <h1 class="page-title" style="margin:0 0 4px; color:#ffffff;">Dashboard {{ $isSuperAdmin ? 'Super Admin' : 'Admin' }}</h1>
+                    <p style="color:rgba(255,255,255,0.88); font-size:13.5px; margin:0;">
+                        {{ $isSuperAdmin ? 'Ringkasan operasional akun pengguna dan statistik sistem APJAD.' : 'Pusat tata kelola Master Data Organisasi, penjadwalan global, dan statistik akun sistem APJAD.' }}
+                    </p>
+                </div>
             </div>
 
             @if(!$isSuperAdmin)
@@ -229,6 +372,216 @@
             @endif
 
 
+            {{-- Grafik Analitik Akun (Admin & Super Admin) --}}
+            <div class="adm-dashboard-grid">
+                {{-- Distribusi Akun per Role --}}
+                <div class="adm-panel-card">
+                    <div class="adm-panel-header">
+                        <div>
+                            <h3 class="adm-panel-title">Distribusi Akun per Role</h3>
+                            <p class="adm-panel-subtitle">Komposisi akun {{ $isSuperAdmin ? 'operasional' : 'pengguna sistem' }} berdasarkan role dan status aktif.</p>
+                        </div>
+                        <div style="display:flex; gap:12px; align-items:center; font-size:12px; font-weight:600; color:#475569; flex-wrap:wrap;">
+                            <span style="display:inline-flex; align-items:center; gap:5px;">
+                                <span style="width:10px; height:10px; border-radius:3px; background:#0860be; display:inline-block;"></span> Aktif
+                            </span>
+                            <span style="display:inline-flex; align-items:center; gap:5px;">
+                                <span style="width:10px; height:10px; border-radius:3px; background:#ef4444; display:inline-block;"></span> Nonaktif
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="day-bar-chart">
+                        @foreach($chartByRole ?? [] as $rRow)
+                            @php
+                                $roleDenom = max(1, (int) ($maxRoleTotal ?? 1));
+                                $aktifPct = round(($rRow['aktif'] / $roleDenom) * 100);
+                                $nonAktifPct = round(($rRow['nonaktif'] / $roleDenom) * 100);
+                            @endphp
+                            <div class="day-bar-col" title="{{ $rRow['label'] }}: {{ $rRow['aktif'] }} Aktif, {{ $rRow['nonaktif'] }} Nonaktif (Total {{ $rRow['total'] }})">
+                                <span class="day-bar-count">{{ $rRow['total'] }}</span>
+                                <div class="day-bar-track">
+                                    @if($rRow['nonaktif'] > 0)
+                                        <div class="day-bar-seg-danger" style="height: {{ $nonAktifPct }}%;"></div>
+                                    @endif
+                                    @if($rRow['aktif'] > 0)
+                                        <div class="day-bar-seg-primary" style="height: {{ $aktifPct }}%;"></div>
+                                    @endif
+                                </div>
+                                <span class="day-bar-label">{{ $rRow['label'] }}</span>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+
+                {{-- Donut Chart Status Keaktifan Akun --}}
+                @php
+                    $actPct = (int) ($activePercent ?? 0);
+                    $radius = 58;
+                    $circumference = 2 * pi() * $radius;
+                    $dashOffset = $circumference * (1 - ($actPct / 100));
+                @endphp
+                <div class="adm-panel-card">
+                    <div class="adm-panel-header" style="margin-bottom:10px;">
+                        <div>
+                            <h3 class="adm-panel-title">Status Keaktifan Akun</h3>
+                            <p class="adm-panel-subtitle">Rasio akun aktif terhadap total akun terdaftar.</p>
+                        </div>
+                    </div>
+
+                    <div class="donut-wrap">
+                        <div class="donut-svg-box">
+                            <svg viewBox="0 0 146 146" width="146" height="146" style="transform:rotate(-90deg);">
+                                <circle cx="73" cy="73" r="{{ $radius }}" fill="none" stroke="{{ ($stats['total_users'] ?? 0) > 0 ? '#fecaca' : '#e2e8f0' }}" stroke-width="14"></circle>
+                                @if(($stats['total_users'] ?? 0) > 0)
+                                    <circle cx="73" cy="73" r="{{ $radius }}" fill="none" stroke="#10b981" stroke-width="14" stroke-linecap="round"
+                                            stroke-dasharray="{{ number_format($circumference, 2, '.', '') }}"
+                                            stroke-dashoffset="{{ number_format($dashOffset, 2, '.', '') }}"></circle>
+                                @endif
+                            </svg>
+                            <div class="donut-center-text">
+                                <span style="font-size:25px; font-weight:800; color:#0f172a; line-height:1;">{{ $actPct }}%</span>
+                                <span style="font-size:11px; font-weight:600; color:#64748b; margin-top:4px;">Aktif</span>
+                            </div>
+                        </div>
+
+                        <div style="display:flex; flex-direction:column; gap:9px; flex:1; min-width:140px;">
+                            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:8px 12px;">
+                                <div style="font-size:11px; color:#64748b; font-weight:600;">Total Akun</div>
+                                <div style="font-size:16px; font-weight:800; color:#0860be;">{{ $stats['total_users'] ?? 0 }} Akun</div>
+                            </div>
+                            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                                <div style="background:#f0fdf4; border-radius:8px; padding:8px 10px;">
+                                    <div style="font-size:10.5px; color:#15803d; font-weight:600;">Aktif</div>
+                                    <div style="font-size:15px; font-weight:800; color:#0f172a;">{{ $stats['total_aktif'] ?? 0 }}</div>
+                                </div>
+                                <div style="background:#fef2f2; border-radius:8px; padding:8px 10px;">
+                                    <div style="font-size:10.5px; color:#b91c1c; font-weight:600;">Nonaktif</div>
+                                    <div style="font-size:15px; font-weight:800; color:#0f172a;">{{ $stats['total_nonaktif'] ?? 0 }}</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            @if(!$isSuperAdmin)
+                {{-- Grafik Tambahan Khusus Admin: Kepadatan Jadwal Global & Sebaran Prodi per Jurusan --}}
+                <div class="adm-dashboard-grid-equal">
+                    <div class="adm-panel-card">
+                        <div class="adm-panel-header">
+                            <div>
+                                <h3 class="adm-panel-title">Kepadatan Jadwal Global per Hari</h3>
+                                <p class="adm-panel-subtitle">Sebaran seluruh jadwal kuliah aktif di sistem (Otomatis vs Input Manual).</p>
+                            </div>
+                            <div style="display:flex; gap:10px; align-items:center; font-size:12px; font-weight:600; color:#475569; flex-wrap:wrap;">
+                                <span style="display:inline-flex; align-items:center; gap:5px;">
+                                    <span style="width:10px; height:10px; border-radius:3px; background:#10b981; display:inline-block;"></span> Otomatis
+                                </span>
+                                <span style="display:inline-flex; align-items:center; gap:5px;">
+                                    <span style="width:10px; height:10px; border-radius:3px; background:#0860be; display:inline-block;"></span> Manual
+                                </span>
+                            </div>
+                        </div>
+
+                        <div class="day-bar-chart">
+                            @foreach($chartGlobalByDay ?? [] as $dRow)
+                                @php
+                                    $gDenom = max(1, (int) ($maxGlobalDayTotal ?? 1));
+                                    $autoPct = round(($dRow['otomatis'] / $gDenom) * 100);
+                                    $manualPct = round(($dRow['manual'] / $gDenom) * 100);
+                                @endphp
+                                <div class="day-bar-col" title="{{ $dRow['hari'] }}: {{ $dRow['otomatis'] }} Otomatis, {{ $dRow['manual'] }} Manual (Total {{ $dRow['total'] }})">
+                                    <span class="day-bar-count">{{ $dRow['total'] }}</span>
+                                    <div class="day-bar-track">
+                                        @if($dRow['manual'] > 0)
+                                            <div class="day-bar-seg-primary" style="height: {{ $manualPct }}%;"></div>
+                                        @endif
+                                        @if($dRow['otomatis'] > 0)
+                                            <div class="day-bar-seg-emerald" style="height: {{ $autoPct }}%;"></div>
+                                        @endif
+                                    </div>
+                                    <span class="day-bar-label">{{ $dRow['hari'] }}</span>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+
+                    <div class="adm-panel-card" style="gap:16px;">
+                        <div>
+                            <div class="adm-panel-header" style="margin-bottom:12px;">
+                                <div>
+                                    <h3 class="adm-panel-title">Sebaran Prodi per Jurusan</h3>
+                                    <p class="adm-panel-subtitle">Jumlah Program Studi yang terdaftar pada tiap Jurusan.</p>
+                                </div>
+                                <a href="{{ route('master-data.jurusan.index') }}" style="font-size:12px; font-weight:600; color:#0860be; text-decoration:none;">Kelola &rarr;</a>
+                            </div>
+
+                            @if(($jurusanProdiDistribution ?? collect())->isNotEmpty())
+                                <div style="display:flex; flex-direction:column; gap:10px;">
+                                    @foreach($jurusanProdiDistribution as $jurRow)
+                                        @php $jPct = round(($jurRow->prodi_count / max(1, (int) ($maxJurusanProdi ?? 1))) * 100); @endphp
+                                        <div>
+                                            <div style="display:flex; justify-content:space-between; font-size:12.5px; margin-bottom:4px;">
+                                                <span style="font-weight:600; color:#1e293b;">{{ $jurRow->nama }} <span style="color:#64748b; font-weight:500;">({{ $jurRow->kode }})</span></span>
+                                                <span style="font-weight:700; color:#0860be;">{{ $jurRow->prodi_count }} Prodi</span>
+                                            </div>
+                                            <div style="height:8px; background:#f1f5f9; border-radius:999px; overflow:hidden;">
+                                                <div style="width:{{ $jPct }}%; height:100%; background:linear-gradient(90deg, #0860be 0%, #38bdf8 100%); border-radius:999px;"></div>
+                                            </div>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            @else
+                                <div style="background:#f8fafc; border:1px dashed #cbd5e1; border-radius:8px; padding:14px; text-align:center; font-size:12.5px; color:#64748b;">
+                                    Belum ada data Jurusan terdaftar.
+                                </div>
+                            @endif
+                        </div>
+
+                        <div style="border-top:1px solid #f1f5f9; padding-top:14px;">
+                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                                <h4 style="margin:0; font-size:14px; font-weight:700; color:#0f172a;">Riwayat Generate Akun Excel</h4>
+                                <a href="{{ route('manajemen-akun.riwayat-generate') }}" style="font-size:12px; font-weight:600; color:#0860be; text-decoration:none;">Semua ({{ $stats['total_generate_history'] ?? 0 }}) &rarr;</a>
+                            </div>
+                            @forelse($latestGenerateHistory ?? [] as $gh)
+                                <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:8px 10px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:6px;">
+                                    <div style="min-width:0;">
+                                        <div style="font-size:12.5px; font-weight:700; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ $gh->file_name ?? 'Import Excel Akun' }}</div>
+                                        <div style="font-size:11px; color:#64748b;">{{ $gh->created_at?->format('d M Y, H:i') }} &bull; {{ $gh->total_created ?? 0 }} berhasil</div>
+                                    </div>
+                                    <span style="flex-shrink:0; font-size:11px; font-weight:700; padding:3px 8px; border-radius:6px; background:#dcfce7; color:#15803d;">Selesai</span>
+                                </div>
+                            @empty
+                                <div style="font-size:12.5px; color:#94a3b8; font-style:italic;">Belum ada riwayat generate akun massal.</div>
+                            @endforelse
+                        </div>
+                    </div>
+                </div>
+            @else
+                {{-- Ringkasan Riwayat Generate Excel untuk Super Admin --}}
+                <div class="adm-panel-card">
+                    <div class="adm-panel-header" style="margin-bottom:12px;">
+                        <div>
+                            <h3 class="adm-panel-title">Riwayat Generate Akun Excel Terbaru</h3>
+                            <p class="adm-panel-subtitle">Aktivitas import akun massal terakhir oleh Super Admin / Admin.</p>
+                        </div>
+                        <a href="{{ route('manajemen-akun.riwayat-generate') }}" style="font-size:12.5px; font-weight:600; color:#0860be; text-decoration:none;">Lihat Semua ({{ $stats['total_generate_history'] ?? 0 }}) &rarr;</a>
+                    </div>
+                    @forelse($latestGenerateHistory ?? [] as $gh)
+                        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:8px;">
+                            <div style="min-width:0;">
+                                <div style="font-size:13px; font-weight:700; color:#0f172a;">{{ $gh->file_name ?? 'Import Excel Akun' }}</div>
+                                <div style="font-size:11.5px; color:#64748b;">{{ $gh->created_at?->format('d M Y, H:i') }} &bull; Oleh {{ $gh->actor?->nama ?? $gh->actor_name ?? 'Sistem' }} &bull; {{ $gh->total_created ?? 0 }} akun berhasil dibuat</div>
+                            </div>
+                            <span style="flex-shrink:0; font-size:11.5px; font-weight:700; padding:3px 10px; border-radius:12px; background:#dcfce7; color:#15803d;">Selesai</span>
+                        </div>
+                    @empty
+                        <div style="font-size:13px; color:#94a3b8; font-style:italic; padding:8px 0;">Belum ada riwayat generate akun massal via Excel.</div>
+                    @endforelse
+                </div>
+            @endif
+
         </section>
     </main>
 </div>
@@ -275,6 +628,13 @@
                     <div class="modal-input-container">
                         <input type="password" id="profile_password_baru_confirmation" name="password_baru_confirmation" placeholder="Ulangi password baru">
                     </div>
+                </div>
+
+                <div class="profile-password-toggle-row">
+                    <label class="profile-password-checkbox-label">
+                        <input type="checkbox" class="chk-toggle-all-profile-passwords" onchange="toggleEditProfilePasswords(this)">
+                        <span>Tampilkan Password</span>
+                    </label>
                 </div>
 
                 <div class="modal-footer-buttons">
