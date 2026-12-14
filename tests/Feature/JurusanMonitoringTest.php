@@ -240,11 +240,11 @@ class JurusanMonitoringTest extends TestCase
     public function test_admin_jurusan_cannot_modify_or_create_schedule_directly(): void
     {
         // Admin Jurusan mencoba memanggil route tambah jadwal milik Prodi
-        $response = $this->actingAs($this->userJtei)->post(route('prodi.jadwal.store'), [
-            'rombel_id' => 1,
+        $response = $this->actingAs($this->userJtei)->post(route('prodi.penjadwalan.manual.store'), [
+            'mata_kuliah_detail_id' => 1,
             'hari' => 'Senin',
-            'jam_mulai' => '08:00',
-            'jam_selesai' => '09:40',
+            'jam_mulai' => '07:30',
+            'jam_selesai' => '09:10',
         ]);
 
         $response->assertStatus(403);

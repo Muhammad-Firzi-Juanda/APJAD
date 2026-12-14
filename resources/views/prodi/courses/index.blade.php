@@ -671,7 +671,7 @@
     </div>
 </div>
 
-@include('fakultas.courses.partials.tim-dosen-import-modal', [
+@include('prodi.courses.partials.tim-dosen-import-modal', [
     'categoryLabel' => 'MK Prodi (' . $prodi->nama . ')',
     'categoryCode' => '',
     'templateUrl' => route('prodi.courses.tim-dosen.template'),

@@ -43,7 +43,7 @@
                     $activePenjadwalanTab = 'log';
                 } elseif (
                     request('tab') === 'jadwal'
-                    || request()->hasAny(['tipe_jadwal', 'hari', 'ruangan_id', 'kategori', 'sem', 'view'])
+                    || request()->hasAny(['tipe_jadwal', 'hari', 'ruangan_id', 'kategori', 'kelas', 'q', 'sem', 'view'])
                     || session()->has('flash_success')
                 ) {
                     $activePenjadwalanTab = 'jadwal';

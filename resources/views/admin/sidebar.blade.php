@@ -415,6 +415,13 @@
                         </svg>
                         <span>Mata Kuliah Prodi</span>
                     </a>
+                    <a href="{{ route('admin.dosen.index') }}" class="sidebar-link {{ in_array($currentActive, ['prodi-dosen', 'mk-dosen'], true) ? 'active' : '' }}">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                            <circle cx="12" cy="7" r="4"></circle>
+                        </svg>
+                        <span>Data Dosen</span>
+                    </a>
                     <a href="{{ route('prodi.resources.index') }}" class="sidebar-link {{ $currentActive === 'prodi-resources' ? 'active' : '' }}">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>

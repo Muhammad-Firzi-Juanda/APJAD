@@ -8,7 +8,6 @@ use App\Http\Controllers\FakultasAuditoriumController;
 use App\Http\Controllers\FakultasController;
 use App\Http\Controllers\FakultasCourseController;
 use App\Http\Controllers\FakultasDashboardController;
-use App\Http\Controllers\JadwalKuliahController;
 use App\Http\Controllers\JurusanController;
 use App\Http\Controllers\JurusanDashboardController;
 use App\Http\Controllers\ProdiController;
@@ -52,9 +51,7 @@ Route::middleware('guest')->group(function () {
 // Authenticated routes
 Route::middleware('auth')->group(function () {
     Route::post('/profile', [AuthController::class, 'updateProfile'])->name('profile.update');
-    Route::post('/change-password', [AuthController::class, 'changePassword'])->name('password.change');
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
-    Route::get('/logout', [AuthController::class, 'logout'])->name('logout.get');
     Route::get('/api/sidebar-badges', [SidebarBadgeController::class, 'index'])->name('api.sidebar-badges');
 
     // =========================================================================
@@ -68,12 +65,6 @@ Route::middleware('auth')->group(function () {
         Route::post('/master-data/fakultas/{fakultas}/toggle-status', [FakultasController::class, 'toggleStatus'])->name('master-data.fakultas.toggle-status');
         Route::delete('/master-data/fakultas/{fakultas}', [FakultasController::class, 'destroy'])->name('master-data.fakultas.destroy');
 
-        Route::get('/fakultas', [FakultasController::class, 'index'])->name('fakultas.index');
-        Route::post('/fakultas', [FakultasController::class, 'store'])->name('fakultas.store');
-        Route::put('/fakultas/{fakultas}', [FakultasController::class, 'update'])->name('fakultas.update');
-        Route::post('/fakultas/{fakultas}/toggle-status', [FakultasController::class, 'toggleStatus'])->name('fakultas.toggle-status');
-        Route::delete('/fakultas/{fakultas}', [FakultasController::class, 'destroy'])->name('fakultas.destroy');
-
         // Master Jurusan
         Route::get('/master-data/jurusan', [JurusanController::class, 'index'])->name('master-data.jurusan.index');
         Route::post('/master-data/jurusan', [JurusanController::class, 'store'])->name('master-data.jurusan.store');
@@ -81,24 +72,12 @@ Route::middleware('auth')->group(function () {
         Route::post('/master-data/jurusan/{jurusan}/toggle-status', [JurusanController::class, 'toggleStatus'])->name('master-data.jurusan.toggle-status');
         Route::delete('/master-data/jurusan/{jurusan}', [JurusanController::class, 'destroy'])->name('master-data.jurusan.destroy');
 
-        Route::get('/jurusan', [JurusanController::class, 'index'])->name('jurusan.index');
-        Route::post('/jurusan', [JurusanController::class, 'store'])->name('jurusan.store');
-        Route::put('/jurusan/{jurusan}', [JurusanController::class, 'update'])->name('jurusan.update');
-        Route::post('/jurusan/{jurusan}/toggle-status', [JurusanController::class, 'toggleStatus'])->name('jurusan.toggle-status');
-        Route::delete('/jurusan/{jurusan}', [JurusanController::class, 'destroy'])->name('jurusan.destroy');
-
         // Master Program Studi
         Route::get('/master-data/prodi', [ProdiController::class, 'index'])->name('master-data.prodi.index');
         Route::post('/master-data/prodi', [ProdiController::class, 'store'])->name('master-data.prodi.store');
         Route::put('/master-data/prodi/{prodi}', [ProdiController::class, 'update'])->name('master-data.prodi.update');
         Route::post('/master-data/prodi/{prodi}/toggle-status', [ProdiController::class, 'toggleStatus'])->name('master-data.prodi.toggle-status');
         Route::delete('/master-data/prodi/{prodi}', [ProdiController::class, 'destroy'])->name('master-data.prodi.destroy');
-
-        Route::get('/prodi', [ProdiController::class, 'index'])->name('prodi.index');
-        Route::post('/prodi', [ProdiController::class, 'store'])->name('prodi.store');
-        Route::put('/prodi/{prodi}', [ProdiController::class, 'update'])->name('prodi.update');
-        Route::post('/prodi/{prodi}/toggle-status', [ProdiController::class, 'toggleStatus'])->name('prodi.toggle-status');
-        Route::delete('/prodi/{prodi}', [ProdiController::class, 'destroy'])->name('prodi.destroy');
 
         // Pengaturan Admin Besar (Switch ON/OFF Akses Role Darurat)
         Route::get('/admin/pengaturan', [AdminSettingsController::class, 'index'])->name('admin.settings.index');
@@ -111,8 +90,11 @@ Route::middleware('auth')->group(function () {
     Route::middleware('check_role:Super Admin,Admin')->group(function () {
         Route::get('/dashboard', [UserController::class, 'index'])->name('dashboard');
         Route::get('/manajemen-akun', [UserController::class, 'manajemenAkun'])->name('manajemen-akun');
-        Route::get('/manajemen-akun/daftar', [UserController::class, 'akunFakultas'])->name('manajemen-akun.daftar');
-        Route::get('/manajemen-akun/tambah-manual', [UserController::class, 'tambahManual'])->name('manajemen-akun.tambah-manual');
+        Route::get('/manajemen-akun/super-admin', [UserController::class, 'akunSuperAdmin'])->name('manajemen-akun.super-admin');
+        Route::get('/manajemen-akun/admin', [UserController::class, 'akunAdmin'])->name('manajemen-akun.admin');
+        Route::get('/manajemen-akun/fakultas', [UserController::class, 'akunFakultas'])->name('manajemen-akun.fakultas');
+        Route::get('/manajemen-akun/jurusan', [UserController::class, 'akunJurusan'])->name('manajemen-akun.jurusan');
+        Route::get('/manajemen-akun/prodi', [UserController::class, 'akunProdi'])->name('manajemen-akun.prodi');
         Route::get('/manajemen-akun/generate-excel', [UserController::class, 'generateExcel'])->name('manajemen-akun.generate-excel');
         Route::post('/manajemen-akun/generate-excel/preview', [UserController::class, 'previewExcel'])->name('manajemen-akun.generate-excel.preview');
         Route::post('/manajemen-akun/generate-excel/revalidate', [UserController::class, 'revalidatePreview'])->name('manajemen-akun.generate-excel.revalidate');
@@ -120,12 +102,6 @@ Route::middleware('auth')->group(function () {
         Route::get('/manajemen-akun/generate-excel/credentials/{token}', [UserController::class, 'downloadTemporaryCredentials'])->name('manajemen-akun.generate-excel.credentials');
         Route::get('/manajemen-akun/riwayat-generate', [UserController::class, 'riwayatGenerate'])->name('manajemen-akun.riwayat-generate');
         Route::get('/manajemen-akun/template-excel', [UserController::class, 'downloadTemplateExcel'])->name('manajemen-akun.template-excel');
-
-        Route::get('/manajemen-akun/super-admin', [UserController::class, 'akunSuperAdmin'])->name('manajemen-akun.super-admin');
-        Route::get('/manajemen-akun/admin', [UserController::class, 'akunAdmin'])->name('manajemen-akun.admin');
-        Route::get('/manajemen-akun/fakultas', [UserController::class, 'akunFakultas'])->name('manajemen-akun.fakultas');
-        Route::get('/manajemen-akun/jurusan', [UserController::class, 'akunJurusan'])->name('manajemen-akun.jurusan');
-        Route::get('/manajemen-akun/prodi', [UserController::class, 'akunProdi'])->name('manajemen-akun.prodi');
         Route::post('/users', [UserController::class, 'store'])->name('users.store');
         Route::put('/users/{user}', [UserController::class, 'update'])->name('users.update');
         Route::delete('/users/{user}', [UserController::class, 'destroy'])->name('users.destroy');
@@ -196,7 +172,6 @@ Route::middleware('auth')->group(function () {
     // =========================================================================
     Route::middleware('check_role:Admin,Prodi')->group(function () {
         Route::get('/prodi/dashboard', [ProdiDashboardController::class, 'index'])->name('prodi.dashboard');
-        Route::post('/prodi/jadwal', [ProdiManagementController::class, 'storeJadwal'])->name('prodi.jadwal.store');
         Route::post('/prodi/catatan-evaluasi/{catatan}/tanggapi', [ProdiManagementController::class, 'tanggapiCatatan'])->name('prodi.evaluasi.tanggapi');
 
         // Mata Kuliah Prodi
@@ -243,7 +218,7 @@ Route::middleware('auth')->group(function () {
     });
 
     // =========================================================================
-    // 5. MODUL BERSAMA: DATA DOSEN & REDIRECT JADWAL (Admin Besar [Darurat], Fakultas, Prodi)
+    // 5. MODUL BERSAMA: DATA DOSEN (Admin Besar [Darurat], Fakultas, Prodi)
     // =========================================================================
     Route::middleware('check_role:Admin,Fakultas,Prodi')->group(function () {
         Route::get('/mata-kuliah/dosen', [DosenController::class, 'index'])->name('admin.dosen.index');
@@ -254,7 +229,5 @@ Route::middleware('auth')->group(function () {
         Route::put('/mata-kuliah/dosen/{dosen}', [DosenController::class, 'update'])->name('admin.dosen.update');
         Route::delete('/mata-kuliah/dosen/{dosen}', [DosenController::class, 'destroy'])->name('admin.dosen.destroy');
         Route::post('/mata-kuliah/dosen/bulk-delete', [DosenController::class, 'bulkDestroy'])->name('admin.dosen.bulk-delete');
-
-        Route::get('/jadwal-kuliah', [JadwalKuliahController::class, 'index'])->name('jadwal-kuliah.index');
     });
 });

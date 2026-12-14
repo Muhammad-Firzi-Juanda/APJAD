@@ -116,58 +116,6 @@ class AuthController extends Controller
         return redirect()->route('login');
     }
 
-    public function changePassword(Request $request): RedirectResponse
-    {
-        $validator = Validator::make($request->all(), [
-            'password_lama' => 'required',
-            'password_baru' => 'required|min:6|confirmed',
-        ], [
-            'password_lama.required' => 'Password lama wajib diisi!',
-            'password_baru.required' => 'Password baru wajib diisi!',
-            'password_baru.min' => 'Password baru minimal 6 karakter!',
-            'password_baru.confirmed' => 'Konfirmasi password baru tidak cocok!',
-        ]);
-
-        if ($validator->fails()) {
-            $firstError = $validator->errors()->first();
-
-            return redirect()->back()
-                ->withErrors($validator)
-                ->with('flash_error', $firstError)
-                ->with('profile_alert', [
-                    'type' => 'error',
-                    'title' => 'Gagal Mengubah Password',
-                    'message' => $firstError,
-                ]);
-        }
-
-        $user = Auth::user();
-
-        if (! Hash::check($request->input('password_lama'), $user->password)) {
-            $msg = 'Password lama yang Anda masukkan salah!';
-
-            return redirect()->back()
-                ->with('flash_error', $msg)
-                ->with('profile_alert', [
-                    'type' => 'error',
-                    'title' => 'Gagal Mengubah Password',
-                    'message' => $msg,
-                ]);
-        }
-
-        $user->password = $request->input('password_baru');
-        $user->must_change_password = false;
-        $user->save();
-
-        return redirect()->back(fallback: route('dashboard'))
-            ->with('flash_success', 'Password berhasil diubah!')
-            ->with('profile_alert', [
-                'type' => 'success',
-                'title' => 'Password Berhasil Diubah',
-                'message' => 'Password akun Anda telah berhasil diperbarui.',
-            ]);
-    }
-
     public function updateProfile(Request $request): RedirectResponse
     {
         $user = Auth::user();

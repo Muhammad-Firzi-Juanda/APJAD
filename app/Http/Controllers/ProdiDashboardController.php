@@ -9,7 +9,6 @@ use App\Models\Jadwal;
 use App\Models\MataKuliahDetail;
 use App\Models\Prodi;
 use App\Models\Rombel;
-use App\Models\Ruangan;
 use App\Models\SavedSchedule;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
@@ -82,15 +81,13 @@ class ProdiDashboardController extends Controller
             ->orderBy('kode_rombel')
             ->get();
 
-        $mataKuliahFlat = MataKuliahDetail::with(['dosenKetua', 'dosenAnggota'])
-            ->whereIn('prodi', $prodiNames)
+        $mataKuliahFlat = MataKuliahDetail::whereIn('prodi', $prodiNames)
             ->where('is_active', true)
             ->orderBy('semester')
             ->orderBy('kode_mk')
             ->get();
-        $mataKuliahs = $mataKuliahFlat->groupBy('semester');
 
-        $jadwals = Jadwal::with(['rombel.mataKuliah', 'dosen', 'ruangan'])
+        $jadwals = Jadwal::with(['rombel.mataKuliah', 'ruangan'])
             ->whereHas('rombel.mataKuliah', function ($q) use ($prodiNames) {
                 $q->whereIn('prodi', $prodiNames);
             })
@@ -188,46 +185,9 @@ class ProdiDashboardController extends Controller
                 ->get()
             : collect();
 
-        // Data untuk modal tambah jadwal (sertakan dosen prodi + katalog master global `prodi = null`)
-        $ruangans = Ruangan::where('is_active', true)->orderBy('kode')->get();
-        $dosenProdi = Dosen::where('is_active', true)
-            ->where(function ($q) use ($prodiNames, $prodiDosenIds) {
-                $q->whereIn('prodi', $prodiNames)
-                    ->orWhereNull('prodi')
-                    ->orWhere('prodi', '');
-                if (! empty($prodiDosenIds)) {
-                    $q->orWhereIn('id', $prodiDosenIds);
-                }
-            })
-            ->orderBy('nama')
-            ->get();
-        $rombelProdi = $rombels;
-
-        $hariList = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'];
-        $perHari = $jadwals->groupBy('hari');
-        $semesterList = $mataKuliahFlat
-            ->pluck('semester')
-            ->unique()
-            ->sort()
-            ->values();
-
-        $occupiedScheduleSlots = Jadwal::where('is_active', true)
-            ->get(['id', 'hari', 'ruangan_id', 'jam_mulai', 'jam_selesai'])
-            ->map(fn (Jadwal $j) => [
-                'id' => (int) $j->id,
-                'hari' => (string) $j->hari,
-                'ruangan_id' => $j->ruangan_id ? (int) $j->ruangan_id : null,
-                'jam_mulai' => substr((string) $j->jam_mulai, 0, 5),
-                'jam_selesai' => substr((string) $j->jam_selesai, 0, 5),
-            ])
-            ->values()
-            ->all();
-
         return view('prodi.dashboard', compact(
-            'stats', 'dosens', 'rombels', 'mataKuliahs',
-            'jadwals', 'perHari', 'hariList', 'semesterList',
-            'prodi', 'prodiName', 'ruangans', 'dosenProdi', 'rombelProdi',
-            'catatanList', 'catatanPendingCount', 'occupiedScheduleSlots',
+            'stats', 'prodi', 'prodiName',
+            'catatanList', 'catatanPendingCount',
             'chartByDay', 'maxDayTotal', 'chartBySemester', 'maxSemesterTotal',
             'topRooms', 'latestSavedSchedules'
         ));

@@ -28,24 +28,34 @@ class RoleAuditFixesTest extends TestCase
         AppSetting::setAllAdminRoleAccess(true);
     }
 
-    public function test_legacy_jadwal_kuliah_route_redirects_cleanly_without_500_for_operational_roles(): void
+    public function test_admin_dashboard_kpi_links_respect_emergency_access_and_legacy_routes_are_removed(): void
     {
         $admin = User::where('role', UserRole::ADMIN)->firstOrFail();
-        $fakultas = User::where('role', UserRole::FAKULTAS)->firstOrFail();
-        $jurusan = User::where('role', UserRole::JURUSAN)->firstOrFail();
-        $prodi = User::where('role', UserRole::PRODI)->firstOrFail();
 
-        $this->actingAs($admin)->get('/jadwal-kuliah')
-            ->assertRedirect(route('fakultas.penjadwalan', ['tab' => 'jadwal']));
+        // Saat Emergency Access OFF, 4 KPI Akademik di Dashboard Admin tidak menjadi link yang memicu error redirect
+        AppSetting::setAllAdminRoleAccess(false);
+        $dashOff = $this->actingAs($admin)->get(route('dashboard'))->assertOk();
+        $dashOff->assertDontSee('href="'.route('fakultas.mkwu').'"', false);
+        $dashOff->assertDontSee('href="'.route('admin.dosen.index').'"', false);
+        $dashOff->assertDontSee('href="'.route('prodi.resources.index').'"', false);
 
-        $this->actingAs($fakultas)->get('/jadwal-kuliah')
-            ->assertRedirect(route('fakultas.penjadwalan', ['tab' => 'jadwal']));
+        // Saat Emergency Access ON, link KPI Akademik aktif & Data Dosen juga tersedia di grup Prodi sidebar
+        AppSetting::setAllAdminRoleAccess(true);
+        $dashOn = $this->actingAs($admin)->get(route('dashboard'))->assertOk();
+        $dashOn->assertSee('href="'.route('fakultas.mkwu').'"', false);
+        $dashOn->assertSee('href="'.route('admin.dosen.index').'"', false);
+        $dashOn->assertSee('href="'.route('prodi.resources.index').'"', false);
 
-        $this->actingAs($jurusan)->get('/jadwal-kuliah')
-            ->assertStatus(403);
+        // GET /logout tidak lagi diizinkan (hanya POST /logout)
+        $this->actingAs($admin)->get('/logout')->assertStatus(405);
 
-        $this->actingAs($prodi)->get('/jadwal-kuliah')
-            ->assertRedirect(route('prodi.penjadwalan', ['tab' => 'jadwal']));
+        // Route legacy/duplikat sudah dihapus
+        $this->assertFalse(\Illuminate\Support\Facades\Route::has('prodi.jadwal.store'));
+        $this->assertFalse(\Illuminate\Support\Facades\Route::has('jadwal-kuliah.index'));
+        $this->assertFalse(\Illuminate\Support\Facades\Route::has('password.change'));
+        $this->assertFalse(\Illuminate\Support\Facades\Route::has('fakultas.index'));
+        $this->assertFalse(\Illuminate\Support\Facades\Route::has('jurusan.index'));
+        $this->assertFalse(\Illuminate\Support\Facades\Route::has('prodi.index'));
     }
 
     public function test_super_admin_readonly_account_list_hides_create_buttons(): void
@@ -192,10 +202,14 @@ class RoleAuditFixesTest extends TestCase
         $resJurusan->assertOk();
         $resJurusan->assertSee('Dr. Global Pengampu');
 
-        // Prodi TI dashboard harus memuat Dr. Global Pengampu (total_dosen > 0)
+        // Prodi TI dashboard menghitung Dr. Global Pengampu pada statistik total_dosen dan halaman Data Dosen menampilkannya
         $resProdi = $this->actingAs($prodiTiUser)->get(route('prodi.dashboard'));
         $resProdi->assertOk();
-        $resProdi->assertSee('Dr. Global Pengampu');
+        $this->assertGreaterThan(0, $resProdi->viewData('stats')['total_dosen']);
+
+        $resProdiDosen = $this->actingAs($prodiTiUser)->get(route('admin.dosen.index'));
+        $resProdiDosen->assertOk();
+        $resProdiDosen->assertSee('Dr. Global Pengampu');
 
         // Buat jadwal milik TI (kelas A saja) lalu cek:
         // 1) MK paralel (A, B) masih muncul di availableCourses input manual Prodi TI karena Kelas B belum terjadwal

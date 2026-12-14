@@ -180,16 +180,6 @@ class UserController extends Controller
     }
 
     /**
-     * Halaman Tambah Akun Manual (Fix.md Bagian 3 & 10).
-     */
-    public function tambahManual(Request $request): View
-    {
-        $request->merge(['open_manual' => '1']);
-
-        return $this->renderRolePage($request, 'Semua', 'manajemen-akun');
-    }
-
-    /**
      * Halaman Akun Super Admin (Eksklusif ADMIN Global).
      */
     public function akunSuperAdmin(Request $request): View

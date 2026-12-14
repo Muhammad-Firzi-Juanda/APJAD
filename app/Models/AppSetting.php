@@ -10,12 +10,6 @@ class AppSetting extends Model
 {
     public const KEY_ADMIN_ROLE_ACCESS = 'admin_emergency_role_access';
 
-    public const KEY_ADMIN_ROLE_FAKULTAS = 'admin_emergency_role_fakultas';
-
-    public const KEY_ADMIN_ROLE_JURUSAN = 'admin_emergency_role_jurusan';
-
-    public const KEY_ADMIN_ROLE_PRODI = 'admin_emergency_role_prodi';
-
     protected $table = 'app_settings';
 
     protected $fillable = [
@@ -47,15 +41,11 @@ class AppSetting extends Model
     }
 
     /**
-     * @return array<string, string>
+     * @return list<string>
      */
-    public static function adminRoleAccessKeys(): array
+    public static function operationalRoleKeys(): array
     {
-        return [
-            'fakultas' => self::KEY_ADMIN_ROLE_FAKULTAS,
-            'jurusan' => self::KEY_ADMIN_ROLE_JURUSAN,
-            'prodi' => self::KEY_ADMIN_ROLE_PRODI,
-        ];
+        return ['fakultas', 'jurusan', 'prodi'];
     }
 
     public static function getBool(string $key, bool $default = false): bool
@@ -143,7 +133,7 @@ class AppSetting extends Model
     public static function isAdminRoleAccessEnabled(string $roleKey): bool
     {
         $normalized = strtolower(trim($roleKey));
-        if (! isset(self::adminRoleAccessKeys()[$normalized])) {
+        if (! in_array($normalized, self::operationalRoleKeys(), true)) {
             return false;
         }
 

@@ -239,10 +239,10 @@ class SynchronizedRoleScheduleTest extends TestCase
             'role' => UserRole::PRODI,
             'prodi_id' => $prodi->id,
         ]);
-        $responseProdi = $this->actingAs($userProdi)->get(route('prodi.dashboard'));
+        $responseProdi = $this->actingAs($userProdi)->get(route('prodi.penjadwalan', ['tab' => 'jadwal']));
         $responseProdi->assertOk();
         $responseProdi->assertSee('UNV12101');
-        $responseProdi->assertSee('SM');
+        $responseProdi->assertSee('Dr. Suparman Manjan, Lc., M.Ed');
     }
 
     public function test_jurusan_dashboard_is_streamlined_without_data_dosen_or_penjadwalan(): void

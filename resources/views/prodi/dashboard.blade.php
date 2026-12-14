@@ -467,255 +467,6 @@
                 </div>
             </div>
 
-            {{-- ============ SECTION: DATA DOSEN ============ --}}
-            <div id="section-dosen" class="content-section" style="margin-top: 32px; display: none;">
-                <div class="tab-header">
-                    <h2>Data Dosen - {{ $prodiName }}</h2>
-                </div>
-                <table class="data-table">
-                    <thead>
-                        <tr>
-                            <th style="width: 50px;">No</th>
-                            <th style="width: 120px;">Kode Dosen</th>
-                            <th>NIDN</th>
-                            <th>Nama Dosen</th>
-                            <th>Jabatan</th>
-                            <th>Email</th>
-                            <th>Telepon</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @forelse ($dosens as $i => $d)
-                            <tr>
-                                <td>{{ $i + 1 }}</td>
-                                <td>
-                                    <span class="badge-kode" style="display:inline-block; font-weight:700; color:#0369a1; background:#e0f2fe; padding:3px 10px; border-radius:6px; font-size:0.85rem; border:1px solid #bae6fd; letter-spacing:0.5px;">
-                                        {{ $d->inisial ?? '-' }}
-                                    </span>
-                                </td>
-                                <td><strong>{{ $d->nidn ?? '-' }}</strong></td>
-                                <td>{{ $d->nama }}</td>
-                                <td>{{ $d->jabatan ?? '-' }}</td>
-                                <td>{{ $d->email ?? '-' }}</td>
-                                <td>{{ $d->telepon ?? '-' }}</td>
-                            </tr>
-                        @empty
-                            <tr><td colspan="7" style="text-align:center; padding:24px;">Belum ada data dosen.</td></tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-
-            {{-- ============ SECTION: MATA KULIAH ============ --}}
-            <div id="section-mk" class="content-section" style="margin-top: 40px; display: none;">
-                <div class="tab-header" style="flex-wrap:wrap; gap:12px;">
-                    <h2>Mata Kuliah - {{ $prodiName }}</h2>
-                    <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
-                        <select id="filterSemester" onchange="filterMk()" class="filter-select">
-                            <option value="">Semua Semester</option>
-                            @foreach($mataKuliahs->keys()->sort() as $smt)
-                                <option value="{{ $smt }}">Semester {{ $smt }}</option>
-                            @endforeach
-                        </select>
-                        <select id="filterTipe" onchange="filterMk()" class="filter-select">
-                            <option value="">Semua Tipe</option>
-                            <option value="Wajib">Wajib</option>
-                            <option value="Pilihan">Pilihan</option>
-                        </select>
-                        <input type="text" id="searchMk" placeholder="Cari kode / nama MK..." oninput="filterMk()" class="filter-input">
-                    </div>
-                </div>
-                @forelse ($mataKuliahs as $semester => $listMk)
-                    <div class="mk-semester-card table-card" data-semester="{{ $semester }}">
-                        <div class="semester-header">
-                            <h3>Semester {{ $semester }}</h3>
-                            <span class="semester-stats">{{ $listMk->count() }} MK &middot; {{ $listMk->sum('sks') }} SKS &middot; {{ $listMk->sum('jumlah_kelas') }} kelas</span>
-                        </div>
-                        <div class="table-responsive">
-                        <table class="data-table mk-table">
-                            <thead>
-                                <tr>
-                                    <th style="white-space:nowrap;">Kode MK</th>
-                                    <th>Nama Mata Kuliah</th>
-                                    <th style="text-align:center;">SKS</th>
-                                    <th style="text-align:center;">Tipe</th>
-                                    <th>Dosen Ketua</th>
-                                    <th>Dosen Anggota</th>
-                                    <th style="text-align:center;">Kelas</th>
-                                    <th style="text-align:center;">Kapasitas</th>
-                                    <th style="text-align:center;">Jenis</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach ($listMk as $mk)
-                                    <tr data-tipe="{{ $mk->tipe }}" data-kode="{{ strtolower($mk->clean_kode_mk) }}" data-nama="{{ strtolower($mk->nama_mk) }}">
-                                        <td><span class="badge-kode">{{ $mk->clean_kode_mk }}</span></td>
-                                        <td style="font-weight:600; color:#0f172a;">{{ $mk->nama_mk }}</td>
-                                        <td style="text-align:center;"><span class="badge-sks">{{ $mk->sks }} SKS</span></td>
-                                        <td style="text-align:center;"><span class="badge-tipe {{ strtolower($mk->tipe) }}">{{ $mk->tipe }}</span></td>
-                                        <td>{{ $mk->dosenKetua->nama ?? '-' }}</td>
-                                        <td>{{ $mk->dosenAnggota->nama ?? '-' }}</td>
-                                        <td style="text-align:center;">
-                                            <span style="display:inline-block; padding:2px 8px; background:#dbeafe; color:#1e40af; border-radius:12px; font-weight:700; font-size:0.8rem;">
-                                                {{ $mk->kelas_label }}
-                                            </span>
-                                        </td>
-                                        <td style="text-align:center;">{{ $mk->kapasitas_per_kelas }}</td>
-                                        <td style="text-align:center;">
-                                            @if($mk->butuh_lab)
-                                                <span class="badge-tipe pilihan">Praktikum{{ !empty($mk->jenis_praktikum) ? ' ('.$mk->jenis_praktikum.')' : '' }}</span>
-                                            @else
-                                                <span class="badge-tipe wajib">Teori</span>
-                                            @endif
-                                        </td>
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
-                        </div>
-                    </div>
-                @empty
-                    <div class="table-card" style="text-align:center; padding:40px 20px; border-style:dashed; border-color:#cbd5e1;">
-                        <p style="font-size:15px; color:#64748b;">Belum ada data mata kuliah.</p>
-                    </div>
-                @endforelse
-                <p id="mkNoResult" class="no-result" style="display:none;">Tidak ada mata kuliah sesuai filter.</p>
-            </div>
-
-            {{-- ============ SECTION: ROMBEL ============ --}}
-            <div id="section-rombel" class="content-section" style="margin-top: 40px; display: none;">
-                <div class="tab-header">
-                    <h2>Data Rombel / Kelas - {{ $prodiName }}</h2>
-                </div>
-                <table class="data-table">
-                    <thead>
-                        <tr>
-                            <th style="width: 50px;">No</th>
-                            <th>Kode MK</th>
-                            <th>Mata Kuliah</th>
-                            <th style="text-align:center; width: 80px;">Kelas</th>
-                            <th style="text-align:center; width: 90px;">Semester</th>
-                            <th style="text-align:center; width: 70px;">SKS</th>
-                            <th>Dosen Pengampu</th>
-                            <th style="text-align:center;">Peran</th>
-                            <th style="text-align:center;">Kapasitas</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @forelse ($rombels as $i => $r)
-                            <tr>
-                                <td>{{ $i + 1 }}</td>
-                                <td style="white-space:nowrap;"><strong>{{ $r->clean_kode_mk }}</strong></td>
-                                <td>{{ $r->mataKuliah->nama_mk ?? '-' }}</td>
-                                <td style="text-align:center;">
-                                    <span style="display:inline-block; padding:2px 8px; background:#dbeafe; color:#1e40af; border-radius:12px; font-weight:700; font-size:0.8rem;">
-                                        {{ $r->kelas_label }}
-                                    </span>
-                                </td>
-                                <td style="text-align:center;">{{ $r->mataKuliah->semester ?? '-' }}</td>
-                                <td style="text-align:center;">{{ $r->mataKuliah->sks ?? '-' }}</td>
-                                <td>{{ $r->dosenPengampu->nama ?? '-' }}</td>
-                                <td style="text-align:center;">
-                                    <span class="badge-tipe {{ strtolower($r->peran_dosen) }}">
-                                        {{ $r->peran_dosen }}
-                                    </span>
-                                </td>
-                                <td style="text-align:center;">{{ $r->kapasitas ?? $r->mataKuliah->kapasitas_per_kelas ?? '-' }}</td>
-                            </tr>
-                        @empty
-                            <tr><td colspan="9" style="text-align:center; padding:24px;">Belum ada data rombel.</td></tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-
-            {{-- ============ SECTION: JADWAL ============ --}}
-            <div id="section-jadwal" class="content-section" style="margin-top: 32px; display: none;">
-                <div class="tab-header">
-                    <h2>Jadwal Kuliah - {{ $prodiName }}</h2>
-                    <button type="button" class="btn-add" onclick="openModal('modalTambahJadwal')">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                            <line x1="12" y1="5" x2="12" y2="19"></line>
-                            <line x1="5" y1="12" x2="19" y2="12"></line>
-                        </svg>
-                        Tambah Jadwal
-                    </button>
-                </div>
-
-                {{-- Filter Semester --}}
-                <div style="margin-bottom: 16px; display:flex; gap:10px; flex-wrap:wrap;">
-                    <button type="button" class="btn-add semester-filter active" data-sem="all"
-                        onclick="filterSemester('all', this)" style="padding:6px 16px; font-size:13px;">
-                        Semua
-                    </button>
-                    @foreach ($semesterList as $sem)
-                        <button type="button" class="btn-add semester-filter" data-sem="{{ $sem }}"
-                            onclick="filterSemester('{{ $sem }}', this)"
-                            style="padding:6px 16px; font-size:13px; background:#475569;">
-                            Semester {{ $sem }}
-                        </button>
-                    @endforeach
-                </div>
-
-                @foreach ($hariList as $hari)
-                    @if (isset($perHari[$hari]) && $perHari[$hari]->isNotEmpty())
-                        <h3 style="margin: 18px 0 8px; font-size:15px; color:#1e3a5f;">{{ $hari }}</h3>
-                        <div class="table-card">
-                            <div class="table-responsive">
-                            <table class="data-table">
-                                <thead>
-                                    <tr>
-                                        <th>Jam</th>
-                                        <th>Kode MK</th>
-                                        <th>Mata Kuliah</th>
-                                        <th style="text-align:center;">Semester</th>
-                                        <th style="text-align:center;">SKS</th>
-                                        <th>Dosen</th>
-                                        <th>Ruangan</th>
-                                        <th style="text-align:center;">Kelas</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @foreach ($perHari[$hari] as $j)
-                                        <tr class="jadwal-row" data-sem="{{ $j->rombel->mataKuliah->semester ?? '' }}">
-                                            <td style="white-space:nowrap; font-weight:600; color:#0860be;">{{ substr($j->jam_mulai, 0, 5) }} &ndash; {{ substr($j->jam_selesai, 0, 5) }}</td>
-                                            <td style="white-space:nowrap;"><strong>{{ $j->clean_kode_mk }}</strong></td>
-                                            <td style="font-weight:600; color:#0f172a;">{{ $j->rombel->mataKuliah->nama_mk ?? '-' }}</td>
-                                            <td style="text-align:center;">{{ $j->rombel->mataKuliah->semester ?? '-' }}</td>
-                                            <td style="text-align:center;"><span style="display:inline-block; padding:2px 8px; background:#e2e8f0; border-radius:12px; font-size:0.85rem; font-weight:600;">{{ $j->rombel->mataKuliah->sks ?? '-' }}</span></td>
-                                            <td>
-                                                <span title="{{ $j->dosen->nama ?? '-' }}" style="font-weight:700; color:#1e3a5f; cursor:help; background:#f8fafc; padding:3px 8px; border-radius:6px; font-size:0.85rem; display:inline-block; border:1px solid #cbd5e1;">
-                                                    {{ $j->dosen_inisial }}
-                                                </span>
-                                            </td>
-                                            <td>
-                                                @if($j->ruangan?->kode)
-                                                    <span style="display:inline-block; padding:3px 8px; background:#ecfdf5; color:#047857; font-weight:600; border-radius:6px; font-size:0.85rem;">{{ $j->ruangan->kode }}</span>
-                                                @else
-                                                    <span style="color:#94a3b8; font-style:italic;">-</span>
-                                                @endif
-                                            </td>
-                                            <td style="text-align:center;">
-                                                <span style="display:inline-block; padding:2px 8px; background:#dbeafe; color:#1e40af; border-radius:12px; font-weight:700; font-size:0.8rem;">
-                                                    {{ $j->kelas_label }}
-                                                </span>
-                                            </td>
-                                        </tr>
-                                    @endforeach
-                                </tbody>
-                            </table>
-                            </div>
-                        </div>
-                    @endif
-                @endforeach
-
-                @if ($jadwals->isEmpty())
-                    <div class="table-card" style="text-align:center; padding:40px 20px; border-style:dashed; border-color:#cbd5e1;">
-                        <p style="font-size:15px; color:#64748b;">Belum ada jadwal aktif.</p>
-                    </div>
-                @endif
-            </div>
-
             {{-- ============ SECTION: CATATAN JURUSAN ============ --}}
             <div id="section-catatan" class="content-section" style="margin-top: 32px; display: none;">
                 <div class="tab-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
@@ -880,179 +631,26 @@
     </div>
 </div>
 
-{{-- MODAL: TAMBAH JADWAL --}}
-<div class="modal-backdrop" id="modalTambahJadwal">
-    <div class="modal-window">
-        <div class="modal-header-blue">
-            <h3>Tambah Jadwal Kuliah</h3>
-        </div>
-        <div class="modal-body">
-            <form action="{{ route('prodi.jadwal.store') }}" method="POST" class="modal-form">
-                @csrf
-                <div class="modal-form-row">
-                    <label for="jadwal_rombel">Rombel</label>
-                    <div class="modal-input-container">
-                        <select id="jadwal_rombel" name="rombel_id" required onchange="refreshDashboardScheduleSlots()">
-                            <option value="">Pilih Rombel</option>
-                            @foreach ($rombelProdi as $r)
-                                <option value="{{ $r->id }}" data-sks="{{ $r->mataKuliah->sks ?? 2 }}" data-butuh-lab="{{ ($r->mataKuliah?->butuh_lab ?? false) ? '1' : '0' }}">{{ $r->kode_rombel }} @if($r->kelas) ({{ $r->kelas }})@endif - {{ $r->mataKuliah->nama_mk ?? '' }} ({{ $r->mataKuliah->sks ?? 2 }} SKS)</option>
-                            @endforeach
-                        </select>
-                    </div>
-                </div>
-
-                <div class="modal-form-row">
-                    <label for="jadwal_hari">Hari</label>
-                    <div class="modal-input-container">
-                        <select id="jadwal_hari" name="hari" required onchange="refreshDashboardScheduleSlots()">
-                            <option value="Senin">Senin</option>
-                            <option value="Selasa">Selasa</option>
-                            <option value="Rabu">Rabu</option>
-                            <option value="Kamis">Kamis</option>
-                            <option value="Jumat">Jumat</option>
-                        </select>
-                    </div>
-                </div>
-
-                <div class="modal-form-row">
-                    <label for="jadwal_ruangan">Ruangan</label>
-                    <div class="modal-input-container">
-                        <select id="jadwal_ruangan" name="ruangan_id" required onchange="refreshDashboardScheduleSlots()">
-                            <option value="">Pilih Ruangan</option>
-                            @foreach ($ruangans as $r)
-                                <option value="{{ $r->id }}">{{ $r->kode }} ({{ $r->nama ?? '' }})</option>
-                            @endforeach
-                        </select>
-                    </div>
-                </div>
-
-                <div class="modal-form-row">
-                    <label for="jadwal_slot_waktu">Slot Waktu Tersisa (Sesuai SKS, Hari &amp; Ruangan)</label>
-                    <div class="modal-input-container">
-                        <select id="jadwal_slot_waktu" required onchange="onDashboardSlotChange(this)">
-                            <option value="">-- Pilih Rombel &amp; Ruangan dulu --</option>
-                        </select>
-                        <input type="hidden" id="jadwal_jam_mulai" name="jam_mulai" value="07:30">
-                        <input type="hidden" id="jadwal_jam_selesai" name="jam_selesai" value="09:10">
-                    </div>
-                </div>
-
-                <div class="modal-form-row">
-                    <label for="jadwal_dosen">Dosen Pengampu</label>
-                    <div class="modal-input-container">
-                        <select id="jadwal_dosen" name="dosen_id" required>
-                            <option value="">Pilih Dosen</option>
-                            @foreach ($dosenProdi as $d)
-                                <option value="{{ $d->id }}">{{ $d->nama }} ({{ $d->jabatan ?? '' }})</option>
-                            @endforeach
-                        </select>
-                    </div>
-                </div>
-
-                <div class="modal-footer-buttons">
-                    <button type="button" class="btn-modal-cancel" onclick="closeModal('modalTambahJadwal')">Batal</button>
-                    <button type="submit" class="btn-modal-submit">Simpan Jadwal</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
 <script>
-const DASHBOARD_OCCUPIED_SLOTS = @json($occupiedScheduleSlots ?? []);
-
-function refreshDashboardScheduleSlots() {
-    const rombelEl = document.getElementById('jadwal_rombel');
-    const hariEl = document.getElementById('jadwal_hari');
-    const ruanganEl = document.getElementById('jadwal_ruangan');
-    const slotSelect = document.getElementById('jadwal_slot_waktu');
-    const mulaiInput = document.getElementById('jadwal_jam_mulai');
-    const selesaiInput = document.getElementById('jadwal_jam_selesai');
-    if (!rombelEl || !hariEl || !slotSelect) return;
-
-    const opt = rombelEl.options[rombelEl.selectedIndex];
-    if (!opt || !opt.value) {
-        slotSelect.innerHTML = '<option value="">-- Pilih Rombel dulu --</option>';
-        return;
-    }
-
-    const sksNum = Math.max(1, parseInt(opt.getAttribute('data-sks') || '2', 10));
-    const isPraktikum = opt.getAttribute('data-butuh-lab') === '1';
-    const durasiMenit = sksNum * (isPraktikum ? 150 : 50);
-    const selectedHari = hariEl.value || 'Senin';
-    const selectedRuanganId = ruanganEl ? ruanganEl.value : '';
-    const startSlots = ['07:30', '10:00', '13:00', '14:50', '15:30'];
-
-    const toMinutes = (hhmm) => {
-        const [h, m] = (hhmm || '00:00').split(':').map(Number);
-        return h * 60 + m;
-    };
-    const toHHMM = (mins) => {
-        const h = String(Math.floor(mins / 60)).padStart(2, '0');
-        const m = String(mins % 60).padStart(2, '0');
-        return `${h}:${m}`;
-    };
-
-    slotSelect.innerHTML = '';
-    const validOptions = [];
-
-    startSlots.forEach(startStr => {
-        const startMin = toMinutes(startStr);
-        const endMin = startMin + durasiMenit;
-        if ((startMin < 750 && endMin > 750) || endMin > 1110) return;
-        if (selectedHari === 'Jumat' && startMin < 770 && endMin > 710) return;
-        if (selectedRuanganId) {
-            const occupied = DASHBOARD_OCCUPIED_SLOTS.some(s =>
-                s.hari === selectedHari &&
-                String(s.ruangan_id || '') === String(selectedRuanganId) &&
-                startMin < toMinutes(s.jam_selesai) &&
-                endMin > toMinutes(s.jam_mulai)
-            );
-            if (occupied) return;
-        }
-        validOptions.push({ start: startStr, end: toHHMM(endMin) });
-    });
-
-    if (validOptions.length === 0) {
-        slotSelect.innerHTML = '<option value="">-- Semua slot waktu di ruangan & hari ini sudah terpakai --</option>';
-        if (mulaiInput) mulaiInput.value = '';
-        if (selesaiInput) selesaiInput.value = '';
-        return;
-    }
-
-    validOptions.forEach((o, idx) => {
-        const el = document.createElement('option');
-        el.value = `${o.start}|${o.end}`;
-        el.textContent = `${o.start} - ${o.end} (${sksNum} SKS${isPraktikum ? ' Praktikum' : ''})`;
-        if (idx === 0) el.selected = true;
-        slotSelect.appendChild(el);
-    });
-
-    if (mulaiInput && selesaiInput) {
-        mulaiInput.value = validOptions[0].start;
-        selesaiInput.value = validOptions[0].end;
-    }
+function openModal(id) {
+    const el = document.getElementById(id);
+    if (el) el.classList.add('show');
 }
-
-function onDashboardSlotChange(select) {
-    const [mulai, selesai] = (select.value || '').split('|');
-    const mulaiInput = document.getElementById('jadwal_jam_mulai');
-    const selesaiInput = document.getElementById('jadwal_jam_selesai');
-    if (mulai && selesai && mulaiInput && selesaiInput) {
-        mulaiInput.value = mulai;
-        selesaiInput.value = selesai;
-    }
+function closeModal(id) {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove('show');
 }
-
-function openModal(id) { document.getElementById(id).classList.add('show'); }
-function closeModal(id) { document.getElementById(id).classList.remove('show'); }
 function showSection(event, id, element) {
     if (event) event.preventDefault();
-    document.querySelectorAll('.content-section').forEach(function(sec) { sec.style.display = 'none'; });
-    let target = document.getElementById(id);
-    if(target) target.style.display = 'block';
+    document.querySelectorAll('.content-section').forEach(function (sec) {
+        sec.style.display = 'none';
+    });
+    const target = document.getElementById(id);
+    if (target) target.style.display = 'block';
     if (element) {
-        document.querySelectorAll('.sidebar-nav a.sidebar-link').forEach(function(link) { link.classList.remove('active'); });
+        document.querySelectorAll('.sidebar-nav a.sidebar-link').forEach(function (link) {
+            link.classList.remove('active');
+        });
         element.classList.add('active');
     }
     if (id) {
@@ -1061,58 +659,17 @@ function showSection(event, id, element) {
 }
 
 function applyHashSection() {
-    let hash = window.location.hash.replace('#', '');
+    const hash = window.location.hash.replace('#', '');
     if (hash && document.getElementById(hash)) {
-        let targetLink = document.querySelector(`.sidebar-nav a[href*="#${hash}"]`);
+        const targetLink = document.querySelector(`.sidebar-nav a[href*="#${hash}"]`);
         showSection(null, hash, targetLink);
     } else {
-        let defaultLink = document.querySelector('.sidebar-nav a[href="{{ route('prodi.dashboard') }}"]');
+        const defaultLink = document.querySelector('.sidebar-nav a[href="{{ route('prodi.dashboard') }}"]');
         showSection(null, 'section-dashboard', defaultLink);
     }
 }
 
 window.addEventListener('DOMContentLoaded', applyHashSection);
 window.addEventListener('hashchange', applyHashSection);
-
-function filterSemester(sem, btn) {
-    document.querySelectorAll('.semester-filter').forEach(b => {
-        b.classList.remove('active');
-        b.style.background = '#475569';
-    });
-    btn.classList.add('active');
-    btn.style.background = '';
-
-    document.querySelectorAll('.jadwal-row').forEach(row => {
-        if (sem === 'all' || row.dataset.sem == sem) {
-            row.style.display = '';
-        } else {
-            row.style.display = 'none';
-        }
-    });
-}
-
-function filterMk() {
-    let smt = document.getElementById('filterSemester').value;
-    let tipe = document.getElementById('filterTipe').value;
-    let q = document.getElementById('searchMk').value.toLowerCase().trim();
-    let visibleCards = 0;
-    document.querySelectorAll('.mk-semester-card').forEach(function(card) {
-        let cardSmt = card.dataset.semester;
-        let matchSmt = !smt || cardSmt === smt;
-        let rows = card.querySelectorAll('tbody tr');
-        let visibleRows = 0;
-        rows.forEach(function(tr) {
-            let matchTipe = !tipe || tr.dataset.tipe === tipe;
-            let matchSearch = !q || tr.dataset.kode.includes(q) || tr.dataset.nama.includes(q);
-            let show = matchTipe && matchSearch;
-            tr.style.display = show ? '' : 'none';
-            if(show) visibleRows++;
-        });
-        let showCard = matchSmt && visibleRows > 0;
-        card.style.display = showCard ? '' : 'none';
-        if(showCard) visibleCards++;
-    });
-    document.getElementById('mkNoResult').style.display = visibleCards === 0 ? 'block' : 'none';
-}
 </script>
 @endsection

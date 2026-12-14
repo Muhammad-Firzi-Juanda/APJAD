@@ -224,12 +224,19 @@
             @endif
 
             @if(!$isSuperAdmin)
+                @php
+                    $canOpenEmergencyLinks = \App\Models\AppSetting::isAdminEmergencyAccessEnabled();
+                @endphp
                 <!-- Ringkasan Akademik & Penjadwalan (Khusus Admin) -->
                 <div style="margin-bottom: 12px; font-size: 0.85rem; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: 0.5px;">
                     Ringkasan Akademik &amp; Penjadwalan
                 </div>
                 <div class="stats-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 28px;">
+                    @if($canOpenEmergencyLinks)
                     <a href="{{ route('fakultas.mkwu') }}" class="stat-card" style="text-decoration: none; color: inherit;">
+                    @else
+                    <div class="stat-card" title="Aktifkan Akses Role Darurat di menu Pengaturan untuk membuka modul ini" style="cursor: default;">
+                    @endif
                         <div class="stat-icon mata-kuliah-icon">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
@@ -240,9 +247,13 @@
                             <p class="stat-label">Total Mata Kuliah</p>
                             <p class="stat-value">{{ $stats['total_mata_kuliah'] ?? 0 }}</p>
                         </div>
-                    </a>
+                    @if($canOpenEmergencyLinks)</a>@else</div>@endif
 
+                    @if($canOpenEmergencyLinks)
                     <a href="{{ route('admin.dosen.index') }}" class="stat-card" style="text-decoration: none; color: inherit;">
+                    @else
+                    <div class="stat-card" title="Aktifkan Akses Role Darurat di menu Pengaturan untuk membuka modul ini" style="cursor: default;">
+                    @endif
                         <div class="stat-icon dosen-icon">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
@@ -253,9 +264,13 @@
                             <p class="stat-label">Total Dosen Aktif</p>
                             <p class="stat-value">{{ $stats['total_dosen'] ?? 0 }}</p>
                         </div>
-                    </a>
+                    @if($canOpenEmergencyLinks)</a>@else</div>@endif
 
+                    @if($canOpenEmergencyLinks)
                     <a href="{{ route('prodi.resources.index') }}" class="stat-card" style="text-decoration: none; color: inherit;">
+                    @else
+                    <div class="stat-card" title="Aktifkan Akses Role Darurat di menu Pengaturan untuk membuka modul ini" style="cursor: default;">
+                    @endif
                         <div class="stat-icon ruangan-icon" style="background:#eff6ff; color:#2563eb;">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
@@ -266,9 +281,13 @@
                             <p class="stat-label">Total Ruangan</p>
                             <p class="stat-value">{{ $stats['total_ruangan'] ?? 0 }}</p>
                         </div>
-                    </a>
+                    @if($canOpenEmergencyLinks)</a>@else</div>@endif
 
+                    @if($canOpenEmergencyLinks)
                     <a href="{{ route('fakultas.penjadwalan', ['tab' => 'jadwal']) }}" class="stat-card" style="text-decoration: none; color: inherit;">
+                    @else
+                    <div class="stat-card" title="Aktifkan Akses Role Darurat di menu Pengaturan untuk membuka modul ini" style="cursor: default;">
+                    @endif
                         <div class="stat-icon jadwal-icon">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
@@ -281,7 +300,7 @@
                             <p class="stat-label">Jadwal Kuliah Aktif</p>
                             <p class="stat-value">{{ $stats['total_jadwal'] ?? 0 }}</p>
                         </div>
-                    </a>
+                    @if($canOpenEmergencyLinks)</a>@else</div>@endif
                 </div>
             @endif
 

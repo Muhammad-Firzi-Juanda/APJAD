@@ -954,7 +954,7 @@ class UserManagementTest extends TestCase
         ])->assertRedirect();
 
         // Langsung tersedia di halaman form pembuatan akun Super Admin
-        $formPage = $this->actingAs($superAdmin)->get(route('manajemen-akun.prodi'));
+        $formPage = $this->actingAs($superAdmin)->get(route('manajemen-akun', ['role' => 'Prodi']));
         $formPage->assertOk();
         $formPage->assertSee('S1 Teknologi Rekayasa Perangkat Lunak');
 
