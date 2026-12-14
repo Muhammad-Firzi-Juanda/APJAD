@@ -131,6 +131,67 @@ class Jadwal extends Model
         return $query->where('is_active', true);
     }
 
+    /**
+     * Filter query jadwal berdasarkan kata kunci (nama MK, kode MK, nama dosen, atau kode/inisial dosen).
+     */
+    public function scopeFilterByKeyword($query, ?string $keyword)
+    {
+        $trimmed = trim((string) $keyword);
+        if ($trimmed === '') {
+            return $query;
+        }
+
+        return $query->where(function ($q) use ($trimmed) {
+            $q->whereHas('rombel.mataKuliah', function ($sub) use ($trimmed) {
+                $sub->where('nama_mk', 'like', "%{$trimmed}%")
+                    ->orWhere('kode_mk', 'like', "%{$trimmed}%");
+            })->orWhereHas('rombel', function ($sub) use ($trimmed) {
+                $sub->where('kode_rombel', 'like', "%{$trimmed}%");
+            });
+
+            foreach (['dosen', 'dosenAnggota1', 'dosenAnggota2', 'dosenAnggota3'] as $rel) {
+                $q->orWhereHas($rel, function ($sub) use ($trimmed) {
+                    $sub->where('nama', 'like', "%{$trimmed}%")
+                        ->orWhere('inisial', 'like', "%{$trimmed}%");
+                });
+            }
+        });
+    }
+
+    /**
+     * Ambil daftar label kelas unik yang tersedia dari koleksi jadwal.
+     *
+     * @param  \Illuminate\Support\Collection<int, Jadwal>  $jadwals
+     * @return \Illuminate\Support\Collection<int, string>
+     */
+    public static function extractAvailableKelas(\Illuminate\Support\Collection $jadwals): \Illuminate\Support\Collection
+    {
+        return $jadwals
+            ->map(fn (self $j) => strtoupper(trim($j->kelas_label)))
+            ->filter(fn ($k) => $k !== '')
+            ->unique()
+            ->sort(SORT_NATURAL | SORT_FLAG_CASE)
+            ->values();
+    }
+
+    /**
+     * Filter koleksi jadwal berdasarkan label kelas terpilih.
+     *
+     * @param  \Illuminate\Support\Collection<int, Jadwal>  $jadwals
+     * @return \Illuminate\Support\Collection<int, Jadwal>
+     */
+    public static function filterCollectionByKelas(\Illuminate\Support\Collection $jadwals, ?string $kelas): \Illuminate\Support\Collection
+    {
+        $target = strtoupper(trim((string) $kelas));
+        if ($target === '' || $target === 'ALL') {
+            return $jadwals;
+        }
+
+        return $jadwals
+            ->filter(fn (self $j) => strtoupper(trim($j->kelas_label)) === $target)
+            ->values();
+    }
+
     public function getDurasiMenitAttribute(): int
     {
         $mulai = Carbon::parse($this->jam_mulai);

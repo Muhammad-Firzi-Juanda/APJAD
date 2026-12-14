@@ -738,4 +738,65 @@ class SlotAndLaboratoryOptimizationTest extends TestCase
         $this->assertSame('10:00', $j5->jam_mulai, 'Jadwal Fadil Semester 5 harus naik ke 10:00 agar berurutan dengan Semester 1.');
         $this->assertSame('13:00', $j3->jam_mulai, 'Jadwal Marteleli Semester 3 bergeser ke 13:00.');
     }
+
+    public function test_practicum_uses_150_minutes_per_sks_while_theory_uses_50_minutes_per_sks(): void
+    {
+        $dosen1 = Dosen::where('inisial', 'DU')->firstOrFail();
+        $dosen2 = Dosen::where('inisial', 'DP')->firstOrFail();
+
+        $mkPraktikum = MataKuliahDetail::create([
+            'kode_mk' => 'IF190-A',
+            'nama_mk' => 'Praktikum Basis Data',
+            'sks' => 1,
+            'semester' => 2,
+            'kelas' => 'A',
+            'tipe' => 'Wajib',
+            'prodi' => 'Teknik Informatika',
+            'jumlah_kelas' => 1,
+            'kapasitas_per_kelas' => 30,
+            'butuh_lab' => true,
+            'is_active' => true,
+            'status_tawar' => true,
+            'dosen_ketua_id' => $dosen1->id,
+        ]);
+
+        $mkTeori = MataKuliahDetail::create([
+            'kode_mk' => 'IF191-A',
+            'nama_mk' => 'Pengantar Logika',
+            'sks' => 1,
+            'semester' => 2,
+            'kelas' => 'A',
+            'tipe' => 'Wajib',
+            'prodi' => 'Teknik Informatika',
+            'jumlah_kelas' => 1,
+            'kapasitas_per_kelas' => 30,
+            'butuh_lab' => false,
+            'is_active' => true,
+            'status_tawar' => true,
+            'dosen_ketua_id' => $dosen2->id,
+        ]);
+
+        $service = app(SchedulerService::class);
+
+        // Slot Jumat 10:00: 1 SKS Praktikum (150 menit -> 12:30) menabrak Sholat Jumat, sedangkan 1 SKS Teori (50 menit -> 10:50) aman
+        $slotsJumatPraktikum = $service->getModularSlotMulaiForSks(1, 'Jumat', true);
+        $slotsJumatTeori = $service->getModularSlotMulaiForSks(1, 'Jumat', false);
+        $this->assertNotContains('10:00', $slotsJumatPraktikum);
+        $this->assertContains('10:00', $slotsJumatTeori);
+
+        $hasil = $service->generate(2, 'Teknik Informatika');
+        $this->assertSame(2, $hasil['jumlah_jadwal']);
+
+        $rombelPraktikum = $mkPraktikum->rombels()->firstOrFail();
+        $rombelTeori = $mkTeori->rombels()->firstOrFail();
+
+        $toMinutes = static function (string $hhmm): int {
+            [$h, $m] = array_map('intval', explode(':', substr($hhmm, 0, 5)));
+
+            return ($h * 60) + $m;
+        };
+
+        $this->assertSame(150, $toMinutes($rombelPraktikum->jam_selesai) - $toMinutes($rombelPraktikum->jam_mulai));
+        $this->assertSame(50, $toMinutes($rombelTeori->jam_selesai) - $toMinutes($rombelTeori->jam_mulai));
+    }
 }

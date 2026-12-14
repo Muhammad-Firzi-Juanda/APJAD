@@ -76,6 +76,37 @@ class ProdiCourseController extends Controller
         return null;
     }
 
+    private function buildGenerateReportPayload(
+        string $judulPeriode,
+        array $semesters,
+        int $totalTerjadwal,
+        array $kegagalan,
+        array $dilewati,
+        array $logs = [],
+        array $peringatan = [],
+        array $extra = []
+    ): array {
+        $ringkasanAlasan = [];
+        foreach ($kegagalan as $gagal) {
+            $kat = $gagal['kategori_alasan'] ?? 'Gagal Terjadwal';
+            $ringkasanAlasan[$kat] = ($ringkasanAlasan[$kat] ?? 0) + 1;
+        }
+
+        return array_merge([
+            'generated_at' => now()->format('d M Y, H:i'),
+            'judul_periode' => $judulPeriode,
+            'semesters' => $semesters,
+            'total_terjadwal' => $totalTerjadwal,
+            'total_gagal' => count($kegagalan),
+            'total_dilewati' => count($dilewati),
+            'kegagalan' => $kegagalan,
+            'dilewati' => $dilewati,
+            'ringkasan_alasan' => $ringkasanAlasan,
+            'logs' => array_values($logs),
+            'peringatan' => array_values(array_unique(array_filter($peringatan))),
+        ], $extra);
+    }
+
     private function removeMkFromCachedReport(string $reportKey, string $kodeMk): void
     {
         $existingReport = cache()->get($reportKey);
@@ -1255,6 +1286,8 @@ class ProdiCourseController extends Controller
             ->where('is_active', true)
             ->whereHas('rombel.mataKuliah', fn ($q) => $q->whereIn('prodi', $prodiNames));
 
+        $availableKelas = Jadwal::extractAvailableKelas((clone $jadwalQuery)->get());
+
         if ($request->filled('hari')) {
             $jadwalQuery->where('hari', $request->hari);
         }
@@ -1275,6 +1308,10 @@ class ProdiCourseController extends Controller
             $jadwalQuery->whereHas('rombel.mataKuliah', fn ($q) => $q->where('tipe', $request->tipe_mk));
         }
 
+        if ($request->filled('q')) {
+            $jadwalQuery->filterByKeyword($request->input('q'));
+        }
+
         $jadwals = $jadwalQuery->orderByRaw("CASE 
             WHEN hari = 'Senin' THEN 1
             WHEN hari = 'Selasa' THEN 2
@@ -1285,6 +1322,8 @@ class ProdiCourseController extends Controller
             ELSE 7 END")
             ->orderBy('jam_mulai')
             ->get();
+
+        $jadwals = Jadwal::filterCollectionByKelas($jadwals, $request->input('kelas'));
 
         // Statistik KPI
         $totalJadwal = $jadwals->count();
@@ -1321,7 +1360,9 @@ class ProdiCourseController extends Controller
             ->sortKeys();
 
         $generateReport = $isAdminAllProdiMode
-            ? cache()->get('prodi_jadwal_report_all')
+            ? ($selectedFilterProdi
+                ? cache()->get("prodi_jadwal_report_{$selectedFilterProdi->id}")
+                : cache()->get('prodi_jadwal_report_all'))
             : cache()->get("prodi_jadwal_report_{$prodi->id}");
 
         // Daftar seluruh slot jadwal aktif untuk memfilter slot waktu yang sudah terpakai per hari & ruangan di input/edit manual
@@ -1353,6 +1394,7 @@ class ProdiCourseController extends Controller
             'allocatedLabCount',
             'needsAllocationWarning',
             'availableCourses',
+            'availableKelas',
             'occupiedScheduleSlots',
             'jadwals',
             'jadwalsPerSemester',
@@ -1421,6 +1463,8 @@ class ProdiCourseController extends Controller
             $grandTotalTerjadwal = 0;
             $grandKegagalan = [];
             $grandDilewati = [];
+            $grandLogs = [];
+            $grandPeringatan = [];
             $processedProdis = [];
             $skippedNoResource = [];
 
@@ -1448,6 +1492,8 @@ class ProdiCourseController extends Controller
 
                 $prodiTerjadwal = 0;
                 $prodiKegagalan = [];
+                $prodiLogs = [];
+                $prodiPeringatan = [];
 
                 foreach ($semesters as $sem) {
                     $hasil = $scheduler->generate($sem, $targetProdi->nama, $options);
@@ -1455,6 +1501,15 @@ class ProdiCourseController extends Controller
                     foreach ($hasil['kegagalan'] ?? [] as $gagal) {
                         $gagal['prodi'] = $gagal['prodi'] ?? $targetProdi->nama;
                         $prodiKegagalan[] = $gagal;
+                    }
+                    foreach ($hasil['log'] ?? [] as $logLine) {
+                        $prodiLogs[] = "[{$targetProdi->nama} | Smt {$sem}] {$logLine}";
+                    }
+                    if (! empty($hasil['catatan'])) {
+                        $prodiLogs[] = "[{$targetProdi->nama} | Smt {$sem}] INFO   {$hasil['catatan']}";
+                    }
+                    foreach ($hasil['peringatan'] ?? [] as $warnLine) {
+                        $prodiPeringatan[] = "[{$targetProdi->nama} | Smt {$sem}] {$warnLine}";
                     }
                 }
 
@@ -1493,27 +1548,23 @@ class ProdiCourseController extends Controller
                     }
                 }
 
-                $ringkasanProdi = [];
-                foreach ($prodiKegagalan as $gagal) {
-                    $kat = $gagal['kategori_alasan'] ?? 'Gagal Terjadwal';
-                    $ringkasanProdi[$kat] = ($ringkasanProdi[$kat] ?? 0) + 1;
-                }
-
-                cache()->forever("prodi_jadwal_report_{$targetProdi->id}", [
-                    'generated_at' => now()->format('d M Y, H:i'),
-                    'judul_periode' => $judulPeriode,
-                    'semesters' => $semesters,
-                    'total_terjadwal' => $prodiTerjadwal,
-                    'total_gagal' => count($prodiKegagalan),
-                    'total_dilewati' => count($prodiDilewati),
-                    'kegagalan' => $prodiKegagalan,
-                    'dilewati' => $prodiDilewati,
-                    'ringkasan_alasan' => $ringkasanProdi,
-                ]);
+                $prodiReportPayload = $this->buildGenerateReportPayload(
+                    $judulPeriode,
+                    $semesters,
+                    $prodiTerjadwal,
+                    $prodiKegagalan,
+                    $prodiDilewati,
+                    $prodiLogs,
+                    $prodiPeringatan,
+                    ['prodis_generated' => [$targetProdi->nama]]
+                );
+                cache()->forever("prodi_jadwal_report_{$targetProdi->id}", $prodiReportPayload);
 
                 $grandTotalTerjadwal += $prodiTerjadwal;
                 $grandKegagalan = array_merge($grandKegagalan, $prodiKegagalan);
                 $grandDilewati = array_merge($grandDilewati, $prodiDilewati);
+                $grandLogs = array_merge($grandLogs, $prodiLogs);
+                $grandPeringatan = array_merge($grandPeringatan, $prodiPeringatan);
                 $processedProdis[] = $targetProdi->nama;
             }
 
@@ -1522,25 +1573,17 @@ class ProdiCourseController extends Controller
                     ->with('flash_error', 'Belum ada Ruangan atau Laboratorium yang dialokasikan untuk Prodi: '.implode(', ', $skippedNoResource).'. Silakan alokasikan ruangan/laboratorium terlebih dahulu!');
             }
 
-            $grandRingkasan = [];
-            foreach ($grandKegagalan as $gagal) {
-                $kat = $gagal['kategori_alasan'] ?? 'Gagal Terjadwal';
-                $grandRingkasan[$kat] = ($grandRingkasan[$kat] ?? 0) + 1;
-            }
-
             cache()->forever('prodi_jadwal_meta_all', $metaPayload);
-            cache()->forever('prodi_jadwal_report_all', [
-                'generated_at' => now()->format('d M Y, H:i'),
-                'judul_periode' => $judulPeriode,
-                'semesters' => $semesters,
-                'prodis_generated' => $processedProdis,
-                'total_terjadwal' => $grandTotalTerjadwal,
-                'total_gagal' => count($grandKegagalan),
-                'total_dilewati' => count($grandDilewati),
-                'kegagalan' => $grandKegagalan,
-                'dilewati' => $grandDilewati,
-                'ringkasan_alasan' => $grandRingkasan,
-            ]);
+            cache()->forever('prodi_jadwal_report_all', $this->buildGenerateReportPayload(
+                $judulPeriode,
+                $semesters,
+                $grandTotalTerjadwal,
+                $grandKegagalan,
+                $grandDilewati,
+                $grandLogs,
+                $grandPeringatan,
+                ['prodis_generated' => $processedProdis]
+            ));
 
             $scopeLabel = $targetParam === 'all'
                 ? 'Seluruh Program Studi ('.count($processedProdis).' Prodi: '.implode(', ', $processedProdis).')'
@@ -1583,15 +1626,24 @@ class ProdiCourseController extends Controller
         $totalTerjadwal = 0;
         $messages = [];
         $allKegagalan = [];
+        $allLogs = [];
+        $allPeringatan = [];
 
         foreach ($semesters as $sem) {
             $hasil = $scheduler->generate($sem, $prodi->nama, $options);
             $totalTerjadwal += $hasil['jumlah_jadwal'] ?? ($hasil['terjadwal'] ?? 0);
             if (! empty($hasil['catatan'])) {
                 $messages[] = "Semester {$sem}: {$hasil['catatan']}";
+                $allLogs[] = "[Smt {$sem}] INFO   {$hasil['catatan']}";
             }
             foreach ($hasil['kegagalan'] ?? [] as $gagal) {
                 $allKegagalan[] = $gagal;
+            }
+            foreach ($hasil['log'] ?? [] as $logLine) {
+                $allLogs[] = "[Smt {$sem}] {$logLine}";
+            }
+            foreach ($hasil['peringatan'] ?? [] as $warnLine) {
+                $allPeringatan[] = "[Smt {$sem}] {$warnLine}";
             }
         }
 
@@ -1630,23 +1682,18 @@ class ProdiCourseController extends Controller
             }
         }
 
-        $ringkasanAlasan = [];
-        foreach ($allKegagalan as $gagal) {
-            $kat = $gagal['kategori_alasan'] ?? 'Gagal Terjadwal';
-            $ringkasanAlasan[$kat] = ($ringkasanAlasan[$kat] ?? 0) + 1;
-        }
-
-        cache()->forever("prodi_jadwal_report_{$prodi->id}", [
-            'generated_at' => now()->format('d M Y, H:i'),
-            'judul_periode' => $judulPeriode,
-            'semesters' => $semesters,
-            'total_terjadwal' => $totalTerjadwal,
-            'total_gagal' => count($allKegagalan),
-            'total_dilewati' => count($allDilewati),
-            'kegagalan' => $allKegagalan,
-            'dilewati' => $allDilewati,
-            'ringkasan_alasan' => $ringkasanAlasan,
-        ]);
+        $reportPayload = $this->buildGenerateReportPayload(
+            $judulPeriode,
+            $semesters,
+            $totalTerjadwal,
+            $allKegagalan,
+            $allDilewati,
+            $allLogs,
+            $allPeringatan,
+            ['prodis_generated' => [$prodi->nama]]
+        );
+        cache()->forever("prodi_jadwal_report_{$prodi->id}", $reportPayload);
+        cache()->forever('prodi_jadwal_report_all', $reportPayload);
 
         $flashMessage = "Penjadwalan {$prodi->nama} ({$judulPeriode}) berhasil di-generate! {$totalTerjadwal} kelas aktif terjadwal (jadwal manual tetap dipertahankan).";
         if (! empty($allKegagalan)) {

@@ -365,22 +365,37 @@ class JurusanMonitoringService
         }
 
         if (! empty($filters['q'])) {
-            $keyword = trim($filters['q']);
-            $query->where(function ($q) use ($keyword) {
-                $q->whereHas('rombel.mataKuliah', function ($sub) use ($keyword) {
-                    $sub->where('nama_mk', 'like', "%{$keyword}%")
-                        ->orWhere('kode_mk', 'like', "%{$keyword}%");
-                })->orWhereHas('dosen', function ($sub) use ($keyword) {
-                    $sub->where('nama', 'like', "%{$keyword}%")
-                        ->orWhere('inisial', 'like', "%{$keyword}%");
-                });
-            });
+            $query->filterByKeyword($filters['q']);
         }
 
-        return $query
+        $jadwals = $query
             ->orderByRaw("CASE hari WHEN 'Senin' THEN 1 WHEN 'Selasa' THEN 2 WHEN 'Rabu' THEN 3 WHEN 'Kamis' THEN 4 WHEN 'Jumat' THEN 5 WHEN 'Sabtu' THEN 6 ELSE 7 END")
             ->orderBy('jam_mulai')
             ->get();
+
+        return Jadwal::filterCollectionByKelas($jadwals, $filters['kelas'] ?? null);
+    }
+
+    /**
+     * Ambil daftar kelas unik yang tersedia pada jadwal Prodi di bawah Jurusan.
+     *
+     * @return Collection<int, string>
+     */
+    public function getAvailableKelasProdi(Jurusan $jurusan, ?int $prodiId = null): Collection
+    {
+        return Jadwal::extractAvailableKelas($this->getFilteredJadwals($jurusan, [
+            'prodi_id' => $prodiId,
+        ]));
+    }
+
+    /**
+     * Ambil daftar kelas unik yang tersedia pada jadwal Fakultas (MKWU & MKWF).
+     *
+     * @return Collection<int, string>
+     */
+    public function getAvailableKelasFakultas(Jurusan $jurusan): Collection
+    {
+        return Jadwal::extractAvailableKelas($this->getFilteredFakultasJadwals($jurusan));
     }
 
     /**
@@ -426,22 +441,15 @@ class JurusanMonitoringService
         }
 
         if (! empty($filters['q'])) {
-            $keyword = trim($filters['q']);
-            $query->where(function ($q) use ($keyword) {
-                $q->whereHas('rombel.mataKuliah', function ($sub) use ($keyword) {
-                    $sub->where('nama_mk', 'like', "%{$keyword}%")
-                        ->orWhere('kode_mk', 'like', "%{$keyword}%");
-                })->orWhereHas('dosen', function ($sub) use ($keyword) {
-                    $sub->where('nama', 'like', "%{$keyword}%")
-                        ->orWhere('inisial', 'like', "%{$keyword}%");
-                });
-            });
+            $query->filterByKeyword($filters['q']);
         }
 
-        return $query
+        $jadwals = $query
             ->orderByRaw("CASE hari WHEN 'Senin' THEN 1 WHEN 'Selasa' THEN 2 WHEN 'Rabu' THEN 3 WHEN 'Kamis' THEN 4 WHEN 'Jumat' THEN 5 WHEN 'Sabtu' THEN 6 ELSE 7 END")
             ->orderBy('jam_mulai')
             ->get();
+
+        return Jadwal::filterCollectionByKelas($jadwals, $filters['kelas'] ?? null);
     }
 
     /**

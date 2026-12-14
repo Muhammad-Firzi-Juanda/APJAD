@@ -4,8 +4,12 @@
     $gagalList = $generateReport['kegagalan'] ?? [];
     $dilewatiList = $generateReport['dilewati'] ?? [];
     $ringkasanAlasan = $generateReport['ringkasan_alasan'] ?? [];
+    $processLogs = $generateReport['logs'] ?? [];
+    $peringatanList = $generateReport['peringatan'] ?? [];
     $hasGagal = ! empty($gagalList);
     $hasDilewati = ! empty($dilewatiList);
+    $hasProcessLogs = ! empty($processLogs);
+    $hasPeringatan = ! empty($peringatanList);
 @endphp
 
 @if(! $hasReport)
@@ -43,6 +47,11 @@
             @if($hasDilewati)
                 <span style="background:#f1f5f9; color:#475569; font-size:12px; font-weight:700; padding:5px 12px; border-radius:20px;">
                     Dilewati Otomatis: {{ count($dilewatiList) }}
+                </span>
+            @endif
+            @if($hasProcessLogs)
+                <span style="background:#eff6ff; color:#1d4ed8; font-size:12px; font-weight:700; padding:5px 12px; border-radius:20px;">
+                    Catatan Proses: {{ count($processLogs) }}
                 </span>
             @endif
         </div>
@@ -156,6 +165,49 @@
                         @endforeach
                     </tbody>
                 </table>
+            </div>
+        </div>
+    @endif
+
+    @if($hasPeringatan)
+        <div id="generateWarningLogBox" style="background:#fffbeb; border:1px solid #fde68a; border-left:4px solid #f59e0b; border-radius:10px; padding:14px 16px; margin-bottom:18px;">
+            <div style="font-size:13px; font-weight:700; color:#92400e; margin-bottom:8px;">
+                Peringatan Penjadwalan ({{ count($peringatanList) }})
+            </div>
+            <ul style="margin:0; padding-left:18px; font-size:12.5px; color:#78350f; line-height:1.55;">
+                @foreach($peringatanList as $warn)
+                    <li>{{ $warn }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
+    @if($hasProcessLogs)
+        <div id="generateProcessLogBox" style="background:#0f172a; border:1px solid #1e293b; border-radius:10px; padding:14px 16px; margin-bottom:18px; box-shadow:0 2px 6px rgba(15,23,42,0.08);">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+                <div style="font-size:13px; font-weight:700; color:#f8fafc;">
+                    Log Proses Generate ({{ count($processLogs) }} baris)
+                </div>
+                <span style="font-size:11px; color:#94a3b8;">Urutan eksekusi scheduler</span>
+            </div>
+            <div style="max-height:360px; overflow-y:auto; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size:12px; line-height:1.6;">
+                @foreach($processLogs as $logLine)
+                    @php
+                        $logColor = '#cbd5e1';
+                        if (str_contains($logLine, 'GAGAL')) {
+                            $logColor = '#fca5a5';
+                        } elseif (str_contains($logLine, 'OPTIMASI')) {
+                            $logColor = '#93c5fd';
+                        } elseif (str_contains($logLine, 'OK ')) {
+                            $logColor = '#86efac';
+                        } elseif (str_contains($logLine, 'INFO')) {
+                            $logColor = '#fde68a';
+                        }
+                    @endphp
+                    <div style="color:{{ $logColor }}; padding:2px 0; border-bottom:1px solid rgba(148,163,184,0.12); word-break:break-word;">
+                        {{ $logLine }}
+                    </div>
+                @endforeach
             </div>
         </div>
     @endif

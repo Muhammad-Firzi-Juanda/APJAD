@@ -505,5 +505,15 @@ class JurusanMonitoringTest extends TestCase
             ->assertSee('Mode Tabel')
             ->assertSee('schedule-day-table-card')
             ->assertDontSee('<tr class="schedule-table-row" onclick=', false);
+
+        // Filter kelas dropdown pada Jurusan (tab Prodi & tab Fakultas)
+        $this->assertSame(['A', 'B'], $resProdi->viewData('availableKelasProdi')->all());
+        $this->assertSame(['A', 'B', 'C', 'D'], $resFak->viewData('availableKelasFakultas')->all());
+
+        $filteredJurusanProdi = $this->actingAs($this->userJtei)
+            ->get(route('jurusan.jadwal', ['tab' => 'prodi', 'kelas' => 'B']))
+            ->assertOk();
+        $this->assertCount(1, $filteredJurusanProdi->viewData('jadwalsProdi'));
+        $this->assertSame('B', $filteredJurusanProdi->viewData('jadwalsProdi')->first()->kelas_label);
     }
 }

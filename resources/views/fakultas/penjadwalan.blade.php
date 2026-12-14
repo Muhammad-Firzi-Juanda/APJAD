@@ -390,6 +390,15 @@
                         <option value="FST" {{ request('kategori') === 'FST' ? 'selected' : '' }}>MKWF (Fakultas)</option>
                     </select>
 
+                    <select name="kelas" style="padding:8px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:13px;">
+                        <option value="">Semua Kelas</option>
+                        @foreach(($availableKelas ?? collect()) as $kls)
+                            <option value="{{ $kls }}" {{ strtoupper((string) request('kelas')) === $kls ? 'selected' : '' }}>Kelas {{ $kls }}</option>
+                        @endforeach
+                    </select>
+
+                    <input type="text" name="q" value="{{ request('q') }}" placeholder="Cari nama MK, kode MK, nama/kode dosen..." style="flex:1; min-width:210px; padding:8px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:13px;">
+
                     <button type="submit" style="padding:8px 16px; background:#0f172a; color:#fff; border:none; border-radius:6px; font-size:13px; font-weight:600; cursor:pointer;">Filter</button>
                     <a href="{{ route('fakultas.penjadwalan', ['tab' => 'jadwal']) }}" style="padding:8px 14px; background:#f1f5f9; color:#475569; text-decoration:none; border-radius:6px; font-size:13px; font-weight:500;">Reset</a>
                 </form>
@@ -652,6 +661,7 @@
                                     'kode_mk' => $kodeMkClean,
                                     'nama_mk' => $namaMk,
                                     'sks' => $sks,
+                                    'butuh_lab' => (bool) ($j->rombel->mataKuliah->butuh_lab ?? false),
                                     'semester' => $semesterMk,
                                     'kelas' => $kelas,
                                     'kapasitas' => $kapasitas,
@@ -1083,6 +1093,7 @@
                                 @endphp
                                 <option value="{{ $mk->id }}" 
                                     data-sks="{{ $mk->sks }}" 
+                                    data-butuh-lab="{{ $mk->butuh_lab ? '1' : '0' }}"
                                     data-sem="{{ $mk->semester }}"
                                     data-kelas="{{ $mk->kelas ?? 'A' }}"
                                     data-kapasitas="{{ $mk->kapasitas_per_kelas ?? 40 }}"
@@ -1191,6 +1202,7 @@
 
                 <input type="hidden" id="edit_jadwal_id" value="">
                 <input type="hidden" id="edit_sks" value="2">
+                <input type="hidden" id="edit_butuh_lab" value="0">
 
                 <div style="display:grid; grid-template-columns: 1fr 1.4fr; gap:12px; margin-bottom:14px;">
                     <div>
@@ -1281,14 +1293,15 @@ function closeModal(id) {
     }
 }
 
-function populateManualTimeSlots(sks) {
+function populateManualTimeSlots(sks, butuhLab = false) {
     const slotSelect = document.getElementById('manual_slot_waktu');
     const mulaiInput = document.getElementById('manual_jam_mulai');
     const selesaiInput = document.getElementById('manual_jam_selesai');
     if (!slotSelect) return;
 
     const sksNum = Math.max(1, parseInt(sks || '2', 10));
-    const durasiMenit = sksNum * 50;
+    const isPraktikum = Boolean(butuhLab);
+    const durasiMenit = sksNum * (isPraktikum ? 150 : 50);
     const startSlots = ['07:30', '10:00', '13:00', '14:50', '15:30'];
 
     const toMinutes = (hhmm) => {
@@ -1341,7 +1354,7 @@ function populateManualTimeSlots(sks) {
     validOptions.forEach((opt, idx) => {
         const optionEl = document.createElement('option');
         optionEl.value = `${opt.start}|${opt.end}`;
-        optionEl.textContent = `${opt.start} - ${opt.end} (${sksNum} SKS)`;
+        optionEl.textContent = `${opt.start} - ${opt.end} (${sksNum} SKS${isPraktikum ? ' Praktikum' : ''})`;
         if (idx === 0) optionEl.selected = true;
         slotSelect.appendChild(optionEl);
     });
@@ -1368,7 +1381,10 @@ function onManualHariChange() {
     if (!courseSelect) return;
     const opt = courseSelect.options[courseSelect.selectedIndex];
     if (opt && opt.value) {
-        populateManualTimeSlots(opt.getAttribute('data-sks') || '2');
+        populateManualTimeSlots(
+            opt.getAttribute('data-sks') || '2',
+            opt.getAttribute('data-butuh-lab') === '1'
+        );
     }
 }
 
@@ -1399,7 +1415,10 @@ function onManualCourseChange(select) {
         if (elKetua) elKetua.textContent = opt.getAttribute('data-ketua-nama') || 'Belum diatur';
         if (elAnggota) elAnggota.textContent = opt.getAttribute('data-anggota-nama') || '-';
 
-        populateManualTimeSlots(opt.getAttribute('data-sks') || '2');
+        populateManualTimeSlots(
+            opt.getAttribute('data-sks') || '2',
+            opt.getAttribute('data-butuh-lab') === '1'
+        );
     } else {
         if (infoBox) infoBox.style.display = 'none';
         if (slotSelect) {
@@ -1415,14 +1434,16 @@ function populateEditTimeSlots(preferredStart = null, preferredEnd = null) {
     const hariEl = document.getElementById('edit_hari');
     const ruanganEl = document.getElementById('edit_ruangan_id');
     const sksEl = document.getElementById('edit_sks');
+    const butuhLabEl = document.getElementById('edit_butuh_lab');
     const jadwalIdEl = document.getElementById('edit_jadwal_id');
     if (!slotSelect) return;
 
     const selectedHari = hariEl ? hariEl.value : 'Senin';
     const selectedRuanganId = ruanganEl ? ruanganEl.value : '';
     const sksNum = Math.max(1, parseInt(sksEl ? sksEl.value : '2', 10));
+    const isPraktikum = butuhLabEl ? butuhLabEl.value === '1' : false;
     const excludeId = jadwalIdEl ? jadwalIdEl.value : null;
-    const durasiMenit = sksNum * 50;
+    const durasiMenit = sksNum * (isPraktikum ? 150 : 50);
     const startSlots = ['07:30', '10:00', '13:00', '14:50', '15:30'];
 
     const toMinutes = (hhmm) => {
@@ -1466,7 +1487,7 @@ function populateEditTimeSlots(preferredStart = null, preferredEnd = null) {
     validOptions.forEach((opt, idx) => {
         const optionEl = document.createElement('option');
         optionEl.value = `${opt.start}|${opt.end}`;
-        optionEl.textContent = `${opt.start} - ${opt.end} (${sksNum} SKS)`;
+        optionEl.textContent = `${opt.start} - ${opt.end} (${sksNum} SKS${isPraktikum ? ' Praktikum' : ''})`;
         if (idx === selectedIndex) optionEl.selected = true;
         slotSelect.appendChild(optionEl);
     });
@@ -1502,6 +1523,9 @@ function openEditModal(data) {
     if (document.getElementById('edit_sks')) {
         document.getElementById('edit_sks').value = data.sks || 2;
     }
+    if (document.getElementById('edit_butuh_lab')) {
+        document.getElementById('edit_butuh_lab').value = data.butuh_lab ? '1' : '0';
+    }
     document.getElementById('edit_hari').value = data.hari || 'Senin';
     document.getElementById('edit_ruangan_id').value = data.ruangan_id || '';
     populateEditTimeSlots(data.jam_mulai || '07:30', data.jam_selesai || '09:10');
@@ -1517,9 +1541,11 @@ function autoCalculateEndTime(prefix = 'manual') {
     if (!jamMulaiInput || !jamSelesaiInput) return;
 
     let sks = 2;
+    let isPraktikum = false;
     if (courseSelect) {
         const selectedOption = courseSelect.options[courseSelect.selectedIndex];
         sks = parseInt(selectedOption?.getAttribute('data-sks') || '2', 10);
+        isPraktikum = selectedOption?.getAttribute('data-butuh-lab') === '1';
     }
     const mulaiVal = jamMulaiInput.value.trim();
 
@@ -1532,7 +1558,7 @@ function autoCalculateEndTime(prefix = 'manual') {
     if (isNaN(jam) || isNaN(menit)) return;
 
     const totalMenitMulai = jam * 60 + menit;
-    const durasiMenit = sks * 50;
+    const durasiMenit = sks * (isPraktikum ? 150 : 50);
     const totalMenitSelesai = totalMenitMulai + durasiMenit;
 
     const jamSelesai = Math.floor(totalMenitSelesai / 60);

@@ -1824,5 +1824,19 @@ class FakultasModuleTest extends TestCase
         $this->assertLessThan($pos1000, $pos0730, 'Mode tabel wajib mengurutkan jadwal berdasarkan jam mulai (07:30 sebelum 10:00).');
         $this->assertStringContainsString('Kelas B', $tableHtml);
         $this->assertStringContainsString('Kelas A', $tableHtml);
+
+        // Filter kelas dropdown & pencarian nama/kode dosen atau MK
+        $this->assertSame(['A', 'B'], $res->viewData('availableKelas')->all());
+
+        $filterKelas = $this->actingAs($user)
+            ->get(route('fakultas.penjadwalan', ['tab' => 'jadwal', 'kelas' => 'B']))
+            ->assertOk();
+        $this->assertCount(1, $filterKelas->viewData('jadwals'));
+        $this->assertSame('B', $filterKelas->viewData('jadwals')->first()->kelas_label);
+
+        $searchDosen = $this->actingAs($user)
+            ->get(route('fakultas.penjadwalan', ['tab' => 'jadwal', 'q' => 'Pengampu Tabel']))
+            ->assertOk();
+        $this->assertCount(2, $searchDosen->viewData('jadwals'));
     }
 }

@@ -485,6 +485,13 @@
                             <option value="Pilihan" {{ ($prodiFilters['tipe_mk'] ?? '') === 'Pilihan' ? 'selected' : '' }}>MK Pilihan</option>
                         </select>
 
+                        <select name="kelas" style="padding:8px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:13px;">
+                            <option value="">Semua Kelas</option>
+                            @foreach(($availableKelasProdi ?? collect()) as $kls)
+                                <option value="{{ $kls }}" {{ strtoupper((string) ($prodiFilters['kelas'] ?? '')) === $kls ? 'selected' : '' }}>Kelas {{ $kls }}</option>
+                            @endforeach
+                        </select>
+
                         <select name="dosen_id" style="padding:8px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:13px; max-width:220px;">
                             <option value="all">Semua Dosen</option>
                             @foreach($dosens as $d)
@@ -910,6 +917,13 @@
                             <option value="all">Semua Hari</option>
                             @foreach(['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'] as $h)
                                 <option value="{{ $h }}" {{ ($fakultasFilters['hari'] ?? '') === $h ? 'selected' : '' }}>{{ $h }}</option>
+                            @endforeach
+                        </select>
+
+                        <select name="kelas" style="padding:8px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:13px;">
+                            <option value="">Semua Kelas</option>
+                            @foreach(($availableKelasFakultas ?? collect()) as $kls)
+                                <option value="{{ $kls }}" {{ strtoupper((string) ($fakultasFilters['kelas'] ?? '')) === $kls ? 'selected' : '' }}>Kelas {{ $kls }}</option>
                             @endforeach
                         </select>
 

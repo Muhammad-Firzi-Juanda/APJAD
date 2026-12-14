@@ -367,6 +367,15 @@ function syncDosenPreviewInput() {
     if (countEl) countEl.textContent = window.dosenPreviewItems.length;
 }
 
+function escapeDosenHtml(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+}
+
 function renderDosenPreview() {
     const tbody = document.getElementById('dosenPreviewTableBody');
     if (!tbody) return;
@@ -384,8 +393,8 @@ function renderDosenPreview() {
 
         if (item._isEditing) {
             tr.innerHTML = `
-                <td style="padding:6px;"><input type="text" id="dp_kode_${index}" value="${item.inisial || ''}" style="width:100%; padding:4px 6px; border:1px solid #cbd5e1; border-radius:4px; font-size:11.5px; text-transform:uppercase;"></td>
-                <td style="padding:6px;"><input type="text" id="dp_nama_${index}" value="${item.nama || ''}" style="width:100%; padding:4px 6px; border:1px solid #cbd5e1; border-radius:4px; font-size:11.5px;"></td>
+                <td style="padding:6px;"><input type="text" id="dp_kode_${index}" value="${escapeDosenHtml(item.inisial || '')}" style="width:100%; padding:4px 6px; border:1px solid #cbd5e1; border-radius:4px; font-size:11.5px; text-transform:uppercase;"></td>
+                <td style="padding:6px;"><input type="text" id="dp_nama_${index}" value="${escapeDosenHtml(item.nama || '')}" style="width:100%; padding:4px 6px; border:1px solid #cbd5e1; border-radius:4px; font-size:11.5px;"></td>
                 <td style="padding:6px; text-align:center;"><span style="font-size:10.5px; color:#64748b;">Edit</span></td>
                 <td style="padding:6px; text-align:center;">
                     <button type="button" onclick="saveDosenPreviewItem(${index})" style="background:#16a34a; color:#fff; border:none; padding:4px 8px; border-radius:4px; font-size:11px; font-weight:700; cursor:pointer;">✓</button>
@@ -395,10 +404,11 @@ function renderDosenPreview() {
         } else {
             const statusBg = item.status === 'update' ? '#fef3c7; color:#92400e' : (item.status === 'duplikat' ? '#fee2e2; color:#b91c1c' : '#dcfce7; color:#15803d');
             const statusLabel = item.status === 'update' ? 'Perbarui' : (item.status === 'duplikat' ? 'Duplikat' : 'Baru');
+            const statusTitle = escapeDosenHtml(item.reason || '');
             tr.innerHTML = `
-                <td style="padding:8px;"><span style="display:inline-block; padding:2px 8px; border-radius:4px; font-size:11px; font-weight:700; background:#eff6ff; color:#1d4ed8;">${item.inisial || '(Kosong)'}</span></td>
-                <td style="padding:8px; font-weight:600; color:#0f172a;">${item.nama || '<span style="color:#ef4444;">(Kosong)</span>'}</td>
-                <td style="padding:8px; text-align:center;"><span style="display:inline-block; padding:2px 7px; border-radius:10px; font-size:10.5px; font-weight:700; background:${statusBg};">${statusLabel}</span></td>
+                <td style="padding:8px;"><span style="display:inline-block; padding:2px 8px; border-radius:4px; font-size:11px; font-weight:700; background:#eff6ff; color:#1d4ed8;">${escapeDosenHtml(item.inisial) || '(Kosong)'}</span></td>
+                <td style="padding:8px; font-weight:600; color:#0f172a;">${item.nama ? escapeDosenHtml(item.nama) : '<span style="color:#ef4444;">(Kosong)</span>'}</td>
+                <td style="padding:8px; text-align:center;"><span title="${statusTitle}" style="display:inline-block; padding:2px 7px; border-radius:10px; font-size:10.5px; font-weight:700; background:${statusBg};">${statusLabel}</span></td>
                 <td style="padding:8px; text-align:center;">
                     <button type="button" onclick="editDosenPreviewItem(${index})" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; padding:3px 7px; border-radius:4px; font-size:11px; cursor:pointer;">✎</button>
                     <button type="button" onclick="deleteDosenPreviewItem(${index})" style="background:#fef2f2; color:#dc2626; border:1px solid #fecaca; padding:3px 7px; border-radius:4px; font-size:11px; cursor:pointer; margin-left:3px;">✕</button>

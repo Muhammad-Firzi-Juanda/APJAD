@@ -122,6 +122,7 @@ class JurusanDashboardController extends Controller
             'hari' => $activeTab === 'prodi' ? $request->query('hari') : null,
             'semester' => $activeTab === 'prodi' ? $request->query('semester') : null,
             'tipe_mk' => $request->query('tipe_mk'),
+            'kelas' => $activeTab === 'prodi' ? $request->query('kelas') : null,
             'dosen_id' => $request->query('dosen_id'),
             'q' => $activeTab === 'prodi' ? $request->query('q') : null,
         ];
@@ -130,11 +131,17 @@ class JurusanDashboardController extends Controller
             'kategori' => $request->query('kategori'),
             'hari' => $activeTab === 'fakultas' ? $request->query('hari') : null,
             'semester' => $activeTab === 'fakultas' ? $request->query('semester') : null,
+            'kelas' => $activeTab === 'fakultas' ? $request->query('kelas') : null,
             'q' => $activeTab === 'fakultas' ? $request->query('q') : null,
         ];
 
         $jadwalsProdi = $this->monitoringService->getFilteredJadwals($jurusan, $prodiFilters);
         $jadwalsFakultas = $this->monitoringService->getFilteredFakultasJadwals($jurusan, $fakultasFilters);
+        $availableKelasProdi = $this->monitoringService->getAvailableKelasProdi(
+            $jurusan,
+            ! empty($prodiFilters['prodi_id']) ? (int) $prodiFilters['prodi_id'] : null
+        );
+        $availableKelasFakultas = $this->monitoringService->getAvailableKelasFakultas($jurusan);
 
         $jadwalsProdiPerSemester = $jadwalsProdi
             ->groupBy(fn ($j) => (int) ($j->rombel->mataKuliah->semester ?? 1))
@@ -184,6 +191,8 @@ class JurusanDashboardController extends Controller
             'jadwalsProdiPerSemester',
             'jadwalsFakultas',
             'jadwalsFakultasPerSemester',
+            'availableKelasProdi',
+            'availableKelasFakultas',
             'hariListProdi',
             'hariListFakultas',
             'prodiMeta',
@@ -222,6 +231,7 @@ class JurusanDashboardController extends Controller
             'hari' => $request->query('hari'),
             'semester' => $request->query('semester'),
             'tipe_mk' => $request->query('tipe_mk'),
+            'kelas' => $request->query('kelas'),
             'dosen_id' => $request->query('dosen_id'),
             'q' => $request->query('q'),
         ];
@@ -230,6 +240,7 @@ class JurusanDashboardController extends Controller
             'kategori' => $request->query('kategori'),
             'hari' => $request->query('hari'),
             'semester' => $request->query('semester'),
+            'kelas' => $request->query('kelas'),
             'q' => $request->query('q'),
         ];
 

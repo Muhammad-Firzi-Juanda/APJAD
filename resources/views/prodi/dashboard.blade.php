@@ -895,7 +895,7 @@
                         <select id="jadwal_rombel" name="rombel_id" required onchange="refreshDashboardScheduleSlots()">
                             <option value="">Pilih Rombel</option>
                             @foreach ($rombelProdi as $r)
-                                <option value="{{ $r->id }}" data-sks="{{ $r->mataKuliah->sks ?? 2 }}">{{ $r->kode_rombel }} @if($r->kelas) ({{ $r->kelas }})@endif - {{ $r->mataKuliah->nama_mk ?? '' }} ({{ $r->mataKuliah->sks ?? 2 }} SKS)</option>
+                                <option value="{{ $r->id }}" data-sks="{{ $r->mataKuliah->sks ?? 2 }}" data-butuh-lab="{{ ($r->mataKuliah?->butuh_lab ?? false) ? '1' : '0' }}">{{ $r->kode_rombel }} @if($r->kelas) ({{ $r->kelas }})@endif - {{ $r->mataKuliah->nama_mk ?? '' }} ({{ $r->mataKuliah->sks ?? 2 }} SKS)</option>
                             @endforeach
                         </select>
                     </div>
@@ -977,7 +977,8 @@ function refreshDashboardScheduleSlots() {
     }
 
     const sksNum = Math.max(1, parseInt(opt.getAttribute('data-sks') || '2', 10));
-    const durasiMenit = sksNum * 50;
+    const isPraktikum = opt.getAttribute('data-butuh-lab') === '1';
+    const durasiMenit = sksNum * (isPraktikum ? 150 : 50);
     const selectedHari = hariEl.value || 'Senin';
     const selectedRuanganId = ruanganEl ? ruanganEl.value : '';
     const startSlots = ['07:30', '10:00', '13:00', '14:50', '15:30'];
@@ -1022,7 +1023,7 @@ function refreshDashboardScheduleSlots() {
     validOptions.forEach((o, idx) => {
         const el = document.createElement('option');
         el.value = `${o.start}|${o.end}`;
-        el.textContent = `${o.start} - ${o.end} (${sksNum} SKS)`;
+        el.textContent = `${o.start} - ${o.end} (${sksNum} SKS${isPraktikum ? ' Praktikum' : ''})`;
         if (idx === 0) el.selected = true;
         slotSelect.appendChild(el);
     });

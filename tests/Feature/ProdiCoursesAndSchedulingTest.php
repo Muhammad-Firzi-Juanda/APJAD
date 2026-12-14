@@ -110,6 +110,73 @@ class ProdiCoursesAndSchedulingTest extends TestCase
         $this->assertDatabaseHas('dosens', ['id' => $dosen->id, 'nama' => 'Dr. Muhamad Radzi Rathomi, M.Cs.']);
     }
 
+    public function test_prodi_import_dosen_checks_kode_first_then_nama_and_skips_duplicates(): void
+    {
+        $env = $this->seedProdiEnvironment();
+
+        Dosen::create([
+            'inisial' => 'BS',
+            'nama' => 'Dr. Budi Santoso, M.Kom',
+            'jabatan' => 'Ketua & Anggota',
+            'is_active' => true,
+        ]);
+
+        Dosen::create([
+            'inisial' => 'NH',
+            'nama' => 'Nurul Hayaty',
+            'jabatan' => 'Ketua & Anggota',
+            'is_active' => true,
+        ]);
+
+        // 1. Preview: cek kode dosen dulu, lalu cek nama dosen (case & spasi dinormalisasi)
+        $csv = "kode_dosen,nama_dosen\n";
+        $csv .= "BS,\"Dr. Budi Santoso, M.Kom\"\n";          // kode & nama sama persis -> duplikat (skip)
+        $csv .= "NH,\"Dr. Nurul Hayaty, M.Kom\"\n";         // kode sama, nama beda -> update
+        $csv .= "BDS,\"  dr. budi   santoso, m.kom \"\n";   // kode beda, nama sama dengan BS -> duplikat (skip)
+        $csv .= "SA,Siti Aminah\n";                         // baru -> akan ditambahkan
+        $csv .= "SA2,siti aminah\n";                        // duplikat nama dalam file yang sama -> duplikat (skip)
+
+        $previewRes = $this->actingAs($env['userTI'])
+            ->post(route('admin.dosen.preview-import'), [
+                'file' => UploadedFile::fake()->createWithContent('dosen_prodi.csv', $csv),
+            ]);
+
+        $previewRes->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.items.0.status', 'duplikat')
+            ->assertJsonPath('data.items.1.status', 'update')
+            ->assertJsonPath('data.items.2.status', 'duplikat')
+            ->assertJsonPath('data.items.3.status', 'baru')
+            ->assertJsonPath('data.items.4.status', 'duplikat');
+
+        // 2. Import langsung: hanya SA yang ditambahkan dan NH yang diperbarui; BDS & SA2 tidak dimasukkan lagi
+        $importRes = $this->actingAs($env['userTI'])
+            ->post(route('admin.dosen.import'), [
+                'file' => UploadedFile::fake()->createWithContent('dosen_prodi.csv', $csv),
+            ]);
+
+        $importRes->assertRedirect(route('admin.dosen.index'))
+            ->assertSessionHas('flash_success');
+
+        $this->assertSame(3, Dosen::count());
+        $this->assertDatabaseHas('dosens', ['inisial' => 'BS', 'nama' => 'Dr. Budi Santoso, M.Kom']);
+        $this->assertDatabaseHas('dosens', ['inisial' => 'NH', 'nama' => 'Dr. Nurul Hayaty, M.Kom']);
+        $this->assertDatabaseHas('dosens', ['inisial' => 'SA', 'nama' => 'Siti Aminah']);
+        $this->assertDatabaseMissing('dosens', ['inisial' => 'BDS']);
+        $this->assertDatabaseMissing('dosens', ['inisial' => 'SA2']);
+
+        // 3. Pastikan jika update kode NH mencoba memakai nama dosen lain yang sudah ada (Siti Aminah), tetap ditolak/dilewati
+        $csvConflict = "kode_dosen,nama_dosen\nNH,Siti Aminah\n";
+        $this->actingAs($env['userTI'])
+            ->post(route('admin.dosen.import'), [
+                'file' => UploadedFile::fake()->createWithContent('dosen_conflict.csv', $csvConflict),
+            ])
+            ->assertRedirect(route('admin.dosen.index'));
+
+        $this->assertDatabaseHas('dosens', ['inisial' => 'NH', 'nama' => 'Dr. Nurul Hayaty, M.Kom']);
+        $this->assertSame(1, Dosen::where('nama', 'Siti Aminah')->count());
+    }
+
     public function test_prodi_courses_crud_tim_dosen_import_and_isolation(): void
     {
         $env = $this->seedProdiEnvironment();
@@ -730,5 +797,149 @@ class ProdiCoursesAndSchedulingTest extends TestCase
         $this->assertNotFalse($pos1000);
         $this->assertNotFalse($pos1300);
         $this->assertTrue($pos0730 < $pos1000 && $pos1000 < $pos1300);
+    }
+
+    public function test_prodi_penjadwalan_filter_kelas_dropdown_and_search_by_mk_or_dosen(): void
+    {
+        $env = $this->seedProdiEnvironment();
+
+        $dosenA = Dosen::create([
+            'inisial' => 'MRR',
+            'nama' => 'Muhamad Radzi Rathomi',
+            'jabatan' => 'Ketua & Anggota',
+            'is_active' => true,
+        ]);
+        $dosenB = Dosen::create([
+            'inisial' => 'NHT',
+            'nama' => 'Nurul Hayaty',
+            'jabatan' => 'Ketua & Anggota',
+            'is_active' => true,
+        ]);
+
+        $room = Ruangan::create([
+            'faculty_id' => $env['fakultas']->id,
+            'kode' => 'R-FLT-01',
+            'nama' => 'Ruang Filter 01',
+            'tipe' => 'Ruang Kelas',
+            'kapasitas' => 45,
+            'is_active' => true,
+        ]);
+
+        $mkA = MataKuliahDetail::create([
+            'faculty_id' => $env['fakultas']->id,
+            'kode_mk' => 'INF710-A',
+            'nama_mk' => 'Kecerdasan Buatan',
+            'sks' => 3,
+            'semester' => 5,
+            'kelas' => 'A',
+            'tipe' => 'Wajib',
+            'prodi' => 'Teknik Informatika',
+            'jumlah_kelas' => 1,
+            'kapasitas_per_kelas' => 40,
+            'dosen_ketua_id' => $dosenA->id,
+            'is_active' => true,
+            'status_tawar' => true,
+        ]);
+
+        $mkB = MataKuliahDetail::create([
+            'faculty_id' => $env['fakultas']->id,
+            'kode_mk' => 'INF710-B',
+            'nama_mk' => 'Kecerdasan Buatan',
+            'sks' => 3,
+            'semester' => 5,
+            'kelas' => 'B',
+            'tipe' => 'Wajib',
+            'prodi' => 'Teknik Informatika',
+            'jumlah_kelas' => 1,
+            'kapasitas_per_kelas' => 40,
+            'dosen_ketua_id' => $dosenB->id,
+            'is_active' => true,
+            'status_tawar' => true,
+        ]);
+
+        $mkC = MataKuliahDetail::create([
+            'faculty_id' => $env['fakultas']->id,
+            'kode_mk' => 'INF720-C',
+            'nama_mk' => 'Jaringan Syaraf Tiruan',
+            'sks' => 2,
+            'semester' => 5,
+            'kelas' => 'C',
+            'tipe' => 'Pilihan',
+            'prodi' => 'Teknik Informatika',
+            'jumlah_kelas' => 1,
+            'kapasitas_per_kelas' => 40,
+            'dosen_ketua_id' => $dosenA->id,
+            'dosen_anggota_id' => $dosenB->id,
+            'is_active' => true,
+            'status_tawar' => true,
+        ]);
+
+        foreach ([
+            [$mkA, 'A', $dosenA->id, null, 'Senin', '07:30', '10:00'],
+            [$mkB, 'B', $dosenB->id, null, 'Selasa', '07:30', '10:00'],
+            [$mkC, 'C', $dosenA->id, $dosenB->id, 'Rabu', '10:00', '11:40'],
+        ] as [$mk, $kls, $ketuaId, $anggotaId, $hari, $mulai, $selesai]) {
+            $rombel = Rombel::create([
+                'mata_kuliah_detail_id' => $mk->id,
+                'kode_rombel' => $mk->kode_mk,
+                'nomor_rombel' => 1,
+                'kelas' => $kls,
+                'kapasitas' => 40,
+                'ruangan_id' => $room->id,
+                'hari' => $hari,
+                'jam_mulai' => $mulai,
+                'jam_selesai' => $selesai,
+                'dosen_pengampu_id' => $ketuaId,
+                'dosen_anggota_1_id' => $anggotaId,
+                'is_active' => true,
+            ]);
+            Jadwal::create([
+                'rombel_id' => $rombel->id,
+                'ruangan_id' => $room->id,
+                'dosen_id' => $ketuaId,
+                'dosen_anggota_1_id' => $anggotaId,
+                'hari' => $hari,
+                'jam_mulai' => $mulai,
+                'jam_selesai' => $selesai,
+                'is_active' => true,
+            ]);
+        }
+
+        // 1. Dropdown kelas hanya memuat kelas yang tersedia pada jadwal terbentuk (A, B, C)
+        $indexRes = $this->actingAs($env['userTI'])
+            ->get(route('prodi.penjadwalan', ['tab' => 'jadwal']))
+            ->assertOk();
+        $this->assertSame(['A', 'B', 'C'], $indexRes->viewData('availableKelas')->all());
+
+        // 2. Filter kelas = B hanya menampilkan Kelas B
+        $filterKelasRes = $this->actingAs($env['userTI'])
+            ->get(route('prodi.penjadwalan', ['tab' => 'jadwal', 'kelas' => 'B']))
+            ->assertOk();
+        $this->assertCount(1, $filterKelasRes->viewData('jadwals'));
+        $this->assertSame('INF710-B', $filterKelasRes->viewData('jadwals')->first()->rombel->mataKuliah->kode_mk);
+        $this->assertSame(['A', 'B', 'C'], $filterKelasRes->viewData('availableKelas')->all());
+
+        // 3. Search berdasarkan nama dosen (juga mencocokkan anggota)
+        $searchNamaDosen = $this->actingAs($env['userTI'])
+            ->get(route('prodi.penjadwalan', ['tab' => 'jadwal', 'q' => 'Nurul Hayaty']))
+            ->assertOk();
+        $this->assertEqualsCanonicalizing(
+            ['INF710-B', 'INF720-C'],
+            $searchNamaDosen->viewData('jadwals')->pluck('rombel.mataKuliah.kode_mk')->all()
+        );
+
+        // 4. Search berdasarkan kode dosen (inisial) & kode MK
+        $searchKodeDosen = $this->actingAs($env['userTI'])
+            ->get(route('prodi.penjadwalan', ['tab' => 'jadwal', 'q' => 'MRR']))
+            ->assertOk();
+        $this->assertEqualsCanonicalizing(
+            ['INF710-A', 'INF720-C'],
+            $searchKodeDosen->viewData('jadwals')->pluck('rombel.mataKuliah.kode_mk')->all()
+        );
+
+        $searchKodeMk = $this->actingAs($env['userTI'])
+            ->get(route('prodi.penjadwalan', ['tab' => 'jadwal', 'q' => 'INF720']))
+            ->assertOk();
+        $this->assertSame(['INF720-C'], $searchKodeMk->viewData('jadwals')->pluck('rombel.mataKuliah.kode_mk')->all());
     }
 }

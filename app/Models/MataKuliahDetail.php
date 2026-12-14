@@ -13,6 +13,25 @@ class MataKuliahDetail extends Model
 
     protected $table = 'mata_kuliah';
 
+    public const MENIT_PER_SKS_TEORI = 50;
+
+    public const MENIT_PER_SKS_PRAKTIKUM = 150;
+
+    public function isPraktikum(): bool
+    {
+        return (bool) $this->butuh_lab;
+    }
+
+    public function getMenitPerSks(): int
+    {
+        return $this->isPraktikum() ? self::MENIT_PER_SKS_PRAKTIKUM : self::MENIT_PER_SKS_TEORI;
+    }
+
+    public function getDurasiMenit(): int
+    {
+        return max(1, (int) $this->sks) * $this->getMenitPerSks();
+    }
+
     protected $fillable = [
         'faculty_id', 'course_category_id', 'kode_mk', 'nama_mk', 'sks', 'semester', 'kelas', 'tipe', 'kategori', 'prodi', 'prodi_quotas',
         'dosen_ketua_id', 'dosen_anggota_id', 'dosen_anggota_2_id', 'dosen_anggota_3_id', 'jumlah_kelas',

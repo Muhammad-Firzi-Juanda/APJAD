@@ -337,46 +337,77 @@ class DosenController extends Controller
 
         $created = 0;
         $updated = 0;
+        $skipped = 0;
 
         foreach ($items as $item) {
-            $kode = strtoupper(trim((string) ($item['inisial'] ?? $item['kode_dosen'] ?? '')));
-            $nama = trim((string) ($item['nama'] ?? $item['nama_dosen'] ?? ''));
+            $kode = $this->normalizeKodeDosen((string) ($item['inisial'] ?? $item['kode_dosen'] ?? ''));
+            $nama = $this->normalizeNamaDosen((string) ($item['nama'] ?? $item['nama_dosen'] ?? ''));
 
             if ($kode === '' || $nama === '') {
                 continue;
             }
 
-            $kode = mb_substr($kode, 0, 20);
-            $nama = mb_substr($nama, 0, 100);
+            $namaKey = mb_strtolower($nama);
 
-            $existing = Dosen::whereRaw('UPPER(TRIM(inisial)) = ?', [$kode])->first();
-            if ($existing) {
-                $existing->update([
+            // 1. Pertama cek berdasarkan Kode Dosen
+            $existingByCode = Dosen::where('is_active', true)
+                ->whereRaw('UPPER(TRIM(inisial)) = ?', [$kode])
+                ->first();
+
+            if ($existingByCode) {
+                if ($this->normalizeNamaKey($existingByCode->nama) === $namaKey) {
+                    $skipped++;
+
+                    continue;
+                }
+
+                if ($this->findActiveDosenByNormalizedName($namaKey, $existingByCode->id) !== null) {
+                    $skipped++;
+
+                    continue;
+                }
+
+                $existingByCode->update([
                     'inisial' => $kode,
                     'nama' => $nama,
                     'is_active' => true,
                 ]);
                 $updated++;
-            } else {
-                Dosen::create([
-                    'inisial' => $kode,
-                    'nama' => $nama,
-                    'jabatan' => 'Ketua & Anggota',
-                    'prodi' => null,
-                    'is_active' => true,
-                ]);
-                $created++;
+
+                continue;
             }
+
+            // 2. Kedua cek berdasarkan Nama Dosen; jika sama jangan dimasukkan lagi
+            if ($this->findActiveDosenByNormalizedName($namaKey) !== null) {
+                $skipped++;
+
+                continue;
+            }
+
+            Dosen::create([
+                'inisial' => $kode,
+                'nama' => $nama,
+                'jabatan' => 'Ketua & Anggota',
+                'prodi' => null,
+                'is_active' => true,
+            ]);
+            $created++;
         }
 
+        $message = "Import Data Dosen selesai: {$created} ditambahkan, {$updated} diperbarui";
+        if ($skipped > 0) {
+            $message .= ", {$skipped} dilewati (kode/nama dosen sudah ada)";
+        }
+        $message .= '.';
+
         return redirect()->route('admin.dosen.index')
-            ->with('flash_success', "Import Data Dosen selesai: {$created} ditambahkan, {$updated} diperbarui.");
+            ->with('flash_success', $message);
     }
 
     /**
      * Baca dan petakan kolom Kode Dosen & Nama Dosen dari spreadsheet.
      *
-     * @return list<array{inisial: string, nama: string, status: string}>
+     * @return list<array{inisial: string, nama: string, status: string, reason: string}>
      */
     protected function parseSpreadsheet(string $path): array
     {
@@ -436,20 +467,37 @@ class DosenController extends Controller
             $namaCol = 1;
         }
 
-        $existingCodes = Dosen::where('is_active', true)
-            ->pluck('inisial')
-            ->map(fn ($c) => strtoupper(trim((string) $c)))
-            ->filter()
-            ->flip()
-            ->all();
+        $activeDosens = Dosen::where('is_active', true)->get(['id', 'inisial', 'nama']);
+        $existingByCode = [];
+        $existingByName = [];
+
+        foreach ($activeDosens as $dosen) {
+            $kodeKey = $this->normalizeKodeDosen($dosen->inisial);
+            $namaKey = $this->normalizeNamaKey($dosen->nama);
+
+            if ($kodeKey !== '' && ! isset($existingByCode[$kodeKey])) {
+                $existingByCode[$kodeKey] = [
+                    'id' => $dosen->id,
+                    'nama_key' => $namaKey,
+                ];
+            }
+            if ($namaKey !== '' && ! isset($existingByName[$namaKey])) {
+                $existingByName[$namaKey] = [
+                    'id' => $dosen->id,
+                    'kode' => $kodeKey,
+                ];
+            }
+        }
 
         $items = [];
-        $seen = [];
+        $seenCodes = [];
+        $seenNames = [];
 
         for ($r = $headerRowIndex + 1; $r < count($rows); $r++) {
             $row = $rows[$r] ?? [];
-            $kode = strtoupper(trim((string) ($row[$kodeCol] ?? '')));
-            $nama = trim((string) ($row[$namaCol] ?? ''));
+            $kode = $this->normalizeKodeDosen((string) ($row[$kodeCol] ?? ''));
+            $nama = $this->normalizeNamaDosen((string) ($row[$namaCol] ?? ''));
+            $namaKey = mb_strtolower($nama);
 
             if ($kode === '' && $nama === '') {
                 continue;
@@ -461,22 +509,78 @@ class DosenController extends Controller
             }
 
             $status = 'baru';
-            if ($kode !== '' && isset($seen[$kode])) {
+            $reason = 'Data dosen baru akan ditambahkan.';
+
+            // 1. Pertama cek Kode Dosen
+            if ($kode !== '' && isset($seenCodes[$kode])) {
                 $status = 'duplikat';
-            } elseif ($kode !== '' && isset($existingCodes[$kode])) {
-                $status = 'update';
+                $reason = 'Kode dosen duplikat di dalam file.';
+            } elseif ($kode !== '' && isset($existingByCode[$kode])) {
+                $existingRecord = $existingByCode[$kode];
+                if ($namaKey !== '' && $existingRecord['nama_key'] === $namaKey) {
+                    $status = 'duplikat';
+                    $reason = 'Kode dan nama dosen sudah terdaftar.';
+                } elseif ($namaKey !== '' && isset($existingByName[$namaKey]) && $existingByName[$namaKey]['id'] !== $existingRecord['id']) {
+                    $status = 'duplikat';
+                    $reason = 'Nama dosen sudah digunakan oleh kode dosen lain.';
+                } else {
+                    $status = 'update';
+                    $reason = 'Kode dosen sudah ada; nama dosen akan diperbarui.';
+                }
+            // 2. Kedua cek Nama Dosen
+            } elseif ($namaKey !== '' && (isset($seenNames[$namaKey]) || isset($existingByName[$namaKey]))) {
+                $status = 'duplikat';
+                $reason = 'Nama dosen sudah terdaftar (tidak dimasukkan lagi).';
             }
+
             if ($kode !== '') {
-                $seen[$kode] = true;
+                $seenCodes[$kode] = true;
+            }
+            if ($namaKey !== '') {
+                $seenNames[$namaKey] = true;
             }
 
             $items[] = [
                 'inisial' => $kode,
                 'nama' => $nama,
                 'status' => $status,
+                'reason' => $reason,
             ];
         }
 
         return $items;
+    }
+
+    protected function normalizeKodeDosen(?string $kode): string
+    {
+        return mb_substr(strtoupper(trim((string) $kode)), 0, 20);
+    }
+
+    protected function normalizeNamaDosen(?string $nama): string
+    {
+        $collapsed = trim((string) preg_replace('/\s+/', ' ', (string) $nama));
+
+        return mb_substr($collapsed, 0, 100);
+    }
+
+    protected function normalizeNamaKey(?string $nama): string
+    {
+        return mb_strtolower($this->normalizeNamaDosen($nama));
+    }
+
+    protected function findActiveDosenByNormalizedName(string $namaKey, ?int $excludeId = null): ?Dosen
+    {
+        if ($namaKey === '') {
+            return null;
+        }
+
+        $query = Dosen::where('is_active', true);
+        if ($excludeId !== null) {
+            $query->where('id', '!=', $excludeId);
+        }
+
+        return $query->get(['id', 'inisial', 'nama', 'is_active'])->first(
+            fn (Dosen $dosen) => $this->normalizeNamaKey($dosen->nama) === $namaKey
+        );
     }
 }

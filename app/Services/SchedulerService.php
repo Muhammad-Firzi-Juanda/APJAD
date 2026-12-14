@@ -70,6 +70,9 @@ class SchedulerService
     /** @var array<int,array<int,array{hari:string,mulai:int,selesai:int}>> */
     protected array $pakaiDosen = [];
 
+    /** @var array<int,array<int,array{hari:string,mulai:int,selesai:int}>> */
+    protected array $pakaiDosenKetua = [];
+
     /** @var array<string,array<int,array{hari:string,mulai:int,selesai:int}>> */
     protected array $kunciCohort = [];
 
@@ -186,13 +189,13 @@ class SchedulerService
         }
 
         // Post-placement local search: rapatkan jadwal pada hari yang sama untuk Dosen Ketua yang sama
-        // (misal swap slot 10:00 <-> 13:00 agar dosen ketua tidak menunggu lama di antara 2 kelas)
-        if (count($this->generatedJadwalIds) >= 2) {
+        // (atau pindahkan ke hari berikutnya jika tidak bisa berderet tanpa jeda jauh)
+        if (count($this->generatedJadwalIds) >= 1) {
             $perbaikan = $this->optimasiKedekatanDosenKetua($this->generatedJadwalIds);
             if ($perbaikan > 0) {
                 $this->muatUlangStateSetelahOptimasi();
                 $this->log[] = sprintf(
-                    'OPTIMASI DOSEN KETUA | %d penyesuaian slot/tukar jadwal dilakukan agar kelas dosen ketua yang sama di hari yang sama saling berdekatan.',
+                    'OPTIMASI DOSEN KETUA | %d penyesuaian slot/tukar jadwal dilakukan agar kelas dosen ketua yang sama saling berderet atau berlanjut ke hari berikutnya tanpa jeda jauh.',
                     $perbaikan
                 );
             }
@@ -226,10 +229,11 @@ class SchedulerService
                 }
                 usort($daySlots, fn ($a, $b) => $a['mulai'] <=> $b['mulai']);
                 for ($i = 1; $i < count($daySlots); $i++) {
-                    $gap = max(0, $daySlots[$i]['mulai'] - $daySlots[$i - 1]['selesai']);
-                    if ($daySlots[$i - 1]['selesai'] <= 750 && $daySlots[$i]['mulai'] >= 780) {
-                        $gap = max(0, $gap - 30);
-                    }
+                    $gap = $this->hitungEffectiveGap(
+                        (string) ($daySlots[$i]['hari'] ?? ''),
+                        (int) $daySlots[$i - 1]['selesai'],
+                        (int) $daySlots[$i]['mulai']
+                    );
                     if ($gap <= 30) {
                         $skor += 35;
                     } elseif ($gap <= 60) {
@@ -245,35 +249,38 @@ class SchedulerService
             }
         }
 
-        // 1b. Bobot khusus untuk kedekatan jadwal Dosen Ketua pada hari yang sama
+        // 1b. Bobot khusus untuk kedekatan jadwal Dosen Ketua pada hari yang sama (termasuk lintas semester / manual)
         $ketuaPerHari = [];
-        foreach ($this->tersimpan as $item) {
-            $dosenId = $item['dosenId'] ?? null;
-            $slot = $item['slot'] ?? null;
-            if (! $dosenId || ! $slot) {
-                continue;
+        foreach ($this->pakaiDosenKetua as $dosenId => $slots) {
+            foreach ($slots as $slot) {
+                $ketuaPerHari[$dosenId][$slot['hari']][] = $slot;
             }
-            $ketuaPerHari[$dosenId][$slot['hari']][] = $slot;
         }
         foreach ($ketuaPerHari as $hariMap) {
-            foreach ($hariMap as $daySlots) {
+            foreach ($hariMap as $hari => $daySlots) {
                 if (count($daySlots) < 2) {
                     continue;
                 }
                 usort($daySlots, fn ($a, $b) => $a['mulai'] <=> $b['mulai']);
                 for ($i = 1; $i < count($daySlots); $i++) {
-                    $gap = max(0, $daySlots[$i]['mulai'] - $daySlots[$i - 1]['selesai']);
-                    if ($daySlots[$i - 1]['selesai'] <= 750 && $daySlots[$i]['mulai'] >= 780) {
-                        $gap = max(0, $gap - 30);
-                    }
+                    $gap = $this->hitungEffectiveGap(
+                        (string) $hari,
+                        (int) $daySlots[$i - 1]['selesai'],
+                        (int) $daySlots[$i]['mulai']
+                    );
                     if ($gap <= 30) {
-                        $skor += 80;
+                        $skor += 140;
                     } elseif ($gap <= 60) {
-                        $skor += 40;
-                    } elseif ($gap >= 150) {
-                        $skor -= 160;
-                    } elseif ($gap > 110) {
-                        $skor -= 90;
+                        $skor += 90;
+                    } elseif ($gap <= 100) {
+                        $skor -= 200;
+                        $gapPanjangDosen++;
+                    } elseif ($gap < 150) {
+                        $skor -= 380;
+                        $gapPanjangDosen++;
+                    } else {
+                        $skor -= 650;
+                        $gapPanjangDosen++;
                     }
                 }
             }
@@ -942,11 +949,11 @@ class SchedulerService
                     continue;
                 }
 
-                // Durasi mengikuti SKS masing-masing MK, bukan SKS terbesar di slot.
+                // Durasi mengikuti SKS & jenis MK masing-masing (Teori 50 menit/SKS, Praktikum 150 menit/SKS).
                 $slotMk = [
                     'hari' => $slot['hari'],
                     'mulai' => $slot['mulai'],
-                    'selesai' => $slot['mulai'] + ($mk->sks * 50),
+                    'selesai' => $slot['mulai'] + $this->hitungDurasiMk($mk),
                 ];
                 $durasiMaks = max($durasiMaks, $slotMk['selesai'] - $slotMk['mulai']);
 
@@ -1070,10 +1077,10 @@ class SchedulerService
      */
     protected function cariSlot(MataKuliahDetail $mk, string|array $cohort): ?array
     {
-        $durasi = $mk->sks * 50;
+        $durasi = $this->hitungDurasiMk($mk);
         $dosenList = $this->dosenList($mk);
         $terbaik = null;
-        $skorTerbaik = -1;
+        $skorTerbaik = PHP_INT_MIN;
 
         foreach ($this->hariTersedia as $hari) {
             foreach ($this->slotMulaiTersedia as $mulai) {
@@ -1211,7 +1218,7 @@ class SchedulerService
         }
 
         // 2. Analisis setiap kandidat slot (hari x jam mulai)
-        $durasi = $mk->sks * 50;
+        $durasi = $this->hitungDurasiMk($mk);
         $dosenList = $this->dosenList($mk);
         $dosenMap = $this->mapNamaDosenMk($mk);
 
@@ -1342,13 +1349,16 @@ class SchedulerService
         return $map;
     }
 
-    public function getModularSlotMulaiForSks(int $sks, ?string $hari = null): array
+    public function getModularSlotMulaiForSks(int $sks, ?string $hari = null, bool $isPraktikum = false): array
     {
         if (! empty($this->slotMulaiTersedia) && $this->slotMulaiTersedia !== self::SLOT_MULAI) {
             return $this->slotMulaiTersedia;
         }
 
-        $durasi = $sks * 50;
+        $menitPerSks = $isPraktikum
+            ? MataKuliahDetail::MENIT_PER_SKS_PRAKTIKUM
+            : MataKuliahDetail::MENIT_PER_SKS_TEORI;
+        $durasi = max(1, $sks) * $menitPerSks;
 
         $candidateMinutes = [
             450, // 07:30
@@ -1398,8 +1408,8 @@ class SchedulerService
     {
         $skor = 0;
 
-        // Prioritas utama: ketersediaan ruangan
-        $skor += $skorRuangan * 10;
+        // Prioritas utama: ketersediaan ruangan (dibatasi agar selisih jumlah ruang tidak mengalahkan efisiensi jam dosen ketua)
+        $skor += min($skorRuangan, 12) * 8;
 
         // Prioritas kedua: ketersediaan dosen
         $skor += $skorDosen;
@@ -1425,33 +1435,40 @@ class SchedulerService
             $skor += 10;
         }
 
-        // Optimasi 1: Jam mengajar Dosen (baik Ketua maupun Anggota) disusun berurutan
-        // atau memiliki jeda waktu sesingkat mungkin agar dosen tidak menunggu terlalu lama.
+        // Optimasi 1: Jam mengajar Dosen Ketua wajib diusahakan BERDERET (jeda <= 60 menit).
+        // Jika tidak bisa berderet pada hari yang sama, hindari jeda jauh dan lanjutkan ke hari berikutnya ("besoknya").
         $semuaDosenMk = $this->dosenList($mk);
+        $slotDayIdx = array_search($slot['hari'], self::HARI, true);
         foreach ($semuaDosenMk as $dId) {
-            if (empty($this->pakaiDosen[$dId])) {
+            $isKetua = ($mk->dosen_ketua_id !== null && (int) $dId === (int) $mk->dosen_ketua_id);
+            $riwayatDosen = $isKetua && ! empty($this->pakaiDosenKetua[$dId])
+                ? $this->pakaiDosenKetua[$dId]
+                : ($this->pakaiDosen[$dId] ?? []);
+
+            if (empty($riwayatDosen)) {
                 continue;
             }
 
-            $isKetua = ($dId === $mk->dosen_ketua_id);
             $jadwalDosenHariIni = array_filter(
-                $this->pakaiDosen[$dId],
+                $riwayatDosen,
                 fn ($p) => $p['hari'] === $slot['hari']
             );
 
             if (! empty($jadwalDosenHariIni)) {
                 $selisihMenitTerkecil = null;
+                $dekatSebelum = false;
+                $dekatSesudah = false;
+
                 foreach ($jadwalDosenHariIni as $jd) {
                     if ($slot['mulai'] >= $jd['selesai']) {
-                        $gap = $slot['mulai'] - $jd['selesai'];
-                        // Kurangi jeda istirahat siang wajib (12:30 - 13:00 = 30 menit) agar 10:00-12:30 -> 13:00 dihitung berurutan langsung
-                        if ($jd['selesai'] <= 750 && $slot['mulai'] >= 780) {
-                            $gap = max(0, $gap - 30);
+                        $gap = $this->hitungEffectiveGap($slot['hari'], (int) $jd['selesai'], (int) $slot['mulai']);
+                        if ($gap <= 60) {
+                            $dekatSebelum = true;
                         }
                     } elseif ($jd['mulai'] >= $slot['selesai']) {
-                        $gap = $jd['mulai'] - $slot['selesai'];
-                        if ($slot['selesai'] <= 750 && $jd['mulai'] >= 780) {
-                            $gap = max(0, $gap - 30);
+                        $gap = $this->hitungEffectiveGap($slot['hari'], (int) $slot['selesai'], (int) $jd['mulai']);
+                        if ($gap <= 60) {
+                            $dekatSesudah = true;
                         }
                     } else {
                         $gap = 0;
@@ -1463,20 +1480,63 @@ class SchedulerService
                 }
 
                 if ($selisihMenitTerkecil !== null) {
-                    if ($selisihMenitTerkecil <= 30) {
-                        // Langsung berurutan (0 menit) atau hanya dipisah jeda istirahat pendek
-                        $skor += $isKetua ? 150 : 75;
-                    } elseif ($selisihMenitTerkecil <= 60) {
-                        // Jeda sangat singkat (misal setelah MK 2 SKS 07:30-09:10 ke slot 10:00)
-                        $skor += $isKetua ? 105 : 55;
-                    } elseif ($selisihMenitTerkecil <= 110) {
-                        $skor += $isKetua ? 35 : 20;
-                    } elseif ($selisihMenitTerkecil <= 150) {
-                        // Penalti jeda menengah agar tidak melompati slot terdekat (misal 07:30 langsung ke 13:00)
-                        $skor -= $isKetua ? 45 : 20;
+                    if ($isKetua) {
+                        if ($selisihMenitTerkecil <= 30) {
+                            // Langsung berderet (0 menit) atau hanya dipisah jeda istirahat siang/Jumat
+                            $skor += 450;
+                        } elseif ($selisihMenitTerkecil <= 60) {
+                            // Berderet antar slot standar (misal setelah MK 2 SKS 07:30-09:10 ke 10:00)
+                            $skor += 340;
+                        } elseif ($selisihMenitTerkecil <= 100) {
+                            // Jeda tanggung (tidak berderet) -> dorong lanjut ke hari berikutnya
+                            $skor -= 450;
+                        } elseif ($selisihMenitTerkecil <= 150) {
+                            // Melompati 1 slot (misal 07:30-10:00 -> 13:00 atau 10:00-12:30 -> 14:50) -> penalti kuat agar pindah ke besoknya
+                            $skor -= 800;
+                        } else {
+                            // Jeda sangat jauh di hari yang sama -> penalti sangat berat agar tidak ditaruh jauh
+                            $skor -= 1200;
+                        }
+
+                        // Bonus tambahan jika slot ini mengisi celah tengah di antara dua kelas dosen ketua di hari yang sama
+                        if ($dekatSebelum && $dekatSesudah) {
+                            $skor += 120;
+                        }
                     } else {
-                        // Penalti kuat jika jeda kosong menunggu terlalu lama di hari yang sama
-                        $skor -= $isKetua ? 120 : 45;
+                        if ($selisihMenitTerkecil <= 30) {
+                            $skor += 75;
+                        } elseif ($selisihMenitTerkecil <= 60) {
+                            $skor += 55;
+                        } elseif ($selisihMenitTerkecil <= 110) {
+                            $skor += 15;
+                        } elseif ($selisihMenitTerkecil <= 150) {
+                            $skor -= 25;
+                        } else {
+                            $skor -= 50;
+                        }
+                    }
+                }
+            } elseif ($isKetua && $slotDayIdx !== false) {
+                // Dosen Ketua belum mengajar di hari ini, tetapi sudah mengajar di hari lain.
+                // Beri bonus agar jika hari sebelumnya tidak bisa berderet, jadwal otomatis berlanjut ke "besoknya" (hari berikutnya).
+                $existingDayIndices = [];
+                foreach ($riwayatDosen as $jd) {
+                    $idx = array_search($jd['hari'], self::HARI, true);
+                    if ($idx !== false) {
+                        $existingDayIndices[] = $idx;
+                    }
+                }
+                if (! empty($existingDayIndices)) {
+                    $latestDayIdx = max($existingDayIndices);
+                    if ($slotDayIdx === $latestDayIdx + 1) {
+                        $skor += 140; // Tepat besoknya setelah hari mengajar terakhir dosen ketua
+                    } else {
+                        foreach ($existingDayIndices as $dIdx) {
+                            if (abs($slotDayIdx - $dIdx) === 1) {
+                                $skor += 80; // Hari bersebelahan
+                                break;
+                            }
+                        }
                     }
                 }
             }
@@ -1495,19 +1555,23 @@ class SchedulerService
                 continue;
             }
 
+            $sameKetua = $mk->dosen_ketua_id !== null
+                && $placedMk->dosen_ketua_id !== null
+                && (int) $mk->dosen_ketua_id === (int) $placedMk->dosen_ketua_id;
+
             if ($placedSlot['hari'] === $slot['hari']) {
                 if ($slot['mulai'] >= $placedSlot['selesai']) {
-                    $gapMk = $slot['mulai'] - $placedSlot['selesai'];
+                    $gapMk = $this->hitungEffectiveGap($slot['hari'], (int) $placedSlot['selesai'], (int) $slot['mulai']);
                 } elseif ($placedSlot['mulai'] >= $slot['selesai']) {
-                    $gapMk = $placedSlot['mulai'] - $slot['selesai'];
+                    $gapMk = $this->hitungEffectiveGap($slot['hari'], (int) $slot['selesai'], (int) $placedSlot['mulai']);
                 } else {
                     $gapMk = 0;
                 }
 
                 if ($gapMk <= 60) {
                     $skor += 30 * $keterkaitan; // Berurutan / berdekatan langsung di hari yang sama
-                } elseif ($gapMk <= 180) {
-                    $skor += 15 * $keterkaitan; // Masih berdekatan di hari yang sama
+                } elseif (! $sameKetua && $gapMk <= 180) {
+                    $skor += 15 * $keterkaitan; // Hanya untuk MK beda dosen ketua agar tidak melawan penalti jeda jauh dosen ketua
                 }
             } else {
                 $idxA = array_search($slot['hari'], self::HARI, true);
@@ -1533,7 +1597,7 @@ class SchedulerService
             // sebelum memakai Ruangan Kelas yang diklaim Fakultas.
             $ruangTerpilih = $this->cariRuangan($mk, $slot);
             if ($ruangTerpilih && in_array($ruangTerpilih->tipe, ['Aula', 'Auditorium'], true)) {
-                $skor += 500;
+                $skor += 1500;
             }
         }
 
@@ -1671,9 +1735,9 @@ class SchedulerService
             return null;
         }
 
-        $durasi = $terambil->max('sks') * 50;
+        $durasi = (int) $terambil->max(fn (MataKuliahDetail $mk) => $this->hitungDurasiMk($mk));
         $terbaik = null;
-        $skorTerbaik = -1;
+        $skorTerbaik = PHP_INT_MIN;
 
         foreach ($this->hariTersedia as $hari) {
             foreach ($this->slotMulaiTersedia as $mulai) {
@@ -2138,6 +2202,13 @@ class SchedulerService
 
         $jadwalId = (int) $jadwal->id;
         $this->generatedJadwalIds[] = $jadwalId;
+        if ($dosenId) {
+            $this->pakaiDosenKetua[(int) $dosenId][] = [
+                'hari' => $slot['hari'],
+                'mulai' => $slot['mulai'],
+                'selesai' => $slot['selesai'],
+            ];
+        }
         $this->tersimpan[] = compact('mk', 'no', 'slot', 'ruangan', 'dosenId', 'peran', 'jadwalId');
     }
 
@@ -2175,7 +2246,7 @@ class SchedulerService
                 ->map(fn ($id) => (int) $id)
                 ->all();
 
-            if (count($targetJadwalIds) < 2) {
+            if (empty($targetJadwalIds)) {
                 return 0;
             }
 
@@ -2311,7 +2382,7 @@ class SchedulerService
         }
 
         $movesCount = 0;
-        $maxPasses = 12;
+        $maxPasses = 24;
 
         for ($pass = 0; $pass < $maxPasses; $pass++) {
             $currentEval = $this->evaluasiBiayaOptimasi($entries);
@@ -2339,8 +2410,7 @@ class SchedulerService
             // 1. Same-Day Single Shift (pindahkan kelas ke slot kosong yang lebih dekat pada hari yang sama)
             foreach ($problematicEntryIds as $idA) {
                 $entryA = $entries[$idA];
-                $sks = max(1, (int) ($entryA['mk']->sks ?? intdiv($entryA['durasi'], 50)));
-                $validStarts = $this->getModularSlotMulaiForSks($sks, $entryA['hari']);
+                $validStarts = $this->slotMulaiTersedia;
 
                 foreach ($validStarts as $startStr) {
                     $newMulai = $this->menit($startStr);
@@ -2451,13 +2521,111 @@ class SchedulerService
                 }
             }
 
-            // 3. Cross-Day Fallback Swap (hanya jika tidak ada move di hari yang sama DAN masih ada gap >= 120 menit)
-            if ($bestMove === null && $currentEval['max_ketua_gap'] >= 120) {
+            // 3. Cross-Day Single Shift: jika tidak bisa dirapatkan berderet di hari yang sama (gap > 60 menit),
+            // pindahkan ke hari berikutnya ("besoknya") atau hari lain yang bebas jeda jauh.
+            if ($bestMove === null && $currentEval['max_ketua_gap'] > 60 && count($this->hariTersedia) > 1) {
+                $bestDayDistance = PHP_INT_MAX;
+                $totalDays = count($this->hariTersedia);
+
+                foreach ($problematicEntryIds as $idA) {
+                    $entryA = $entries[$idA];
+                    $dIdA = $entryA['dosen_id'];
+                    if (! $dIdA || ($currentEval['problematic_ketua_days'][$dIdA][$entryA['hari']] ?? 0) <= 60) {
+                        continue;
+                    }
+
+                    $origDayIdx = array_search($entryA['hari'], $this->hariTersedia, true);
+                    $candidateDays = [];
+                    if ($origDayIdx !== false) {
+                        for ($offset = 1; $offset < $totalDays; $offset++) {
+                            $candidateDays[] = [
+                                'hari' => $this->hariTersedia[($origDayIdx + $offset) % $totalDays],
+                                'distance' => $offset,
+                            ];
+                        }
+                    } else {
+                        foreach ($this->hariTersedia as $idx => $h) {
+                            if ($h !== $entryA['hari']) {
+                                $candidateDays[] = ['hari' => $h, 'distance' => $idx + 1];
+                            }
+                        }
+                    }
+
+                    foreach ($candidateDays as $dayCand) {
+                        $targetHari = $dayCand['hari'];
+                        $dayDistance = $dayCand['distance'];
+
+                        foreach ($this->slotMulaiTersedia as $startStr) {
+                            $newMulai = $this->menit($startStr);
+                            $newSelesai = $newMulai + $entryA['durasi'];
+
+                            if (! $this->apakahWaktuSlotValid($targetHari, $newMulai, $newSelesai)) {
+                                continue;
+                            }
+                            if ($this->adaKonflikDosenAtauCohort($entries, $entryA, $targetHari, $newMulai, $newSelesai, [$idA])) {
+                                continue;
+                            }
+
+                            $roomChoice = $this->pilihRuanganBebasUntukOptimasi(
+                                $entries,
+                                $entryA,
+                                $targetHari,
+                                $newMulai,
+                                $newSelesai,
+                                [$idA],
+                                $allRooms,
+                                $labMetaByName,
+                                $labMetaByCode
+                            );
+                            if ($roomChoice === false) {
+                                continue;
+                            }
+
+                            $origA = $entries[$idA];
+                            $entries[$idA]['hari'] = $targetHari;
+                            $entries[$idA]['mulai'] = $newMulai;
+                            $entries[$idA]['selesai'] = $newSelesai;
+                            $entries[$idA]['ruangan_id'] = $roomChoice['ruangan_id'];
+                            $entries[$idA]['laboratory_id'] = $roomChoice['laboratory_id'];
+
+                            $newEval = $this->evaluasiBiayaOptimasi($entries);
+                            $entries[$idA] = $origA;
+
+                            if (
+                                $newEval['ketua_cost'] < $currentEval['ketua_cost']
+                                && $newEval['max_ketua_gap'] <= $currentEval['max_ketua_gap']
+                                && $newEval['cohort_long_gaps'] <= $currentEval['cohort_long_gaps']
+                                && (
+                                    $newEval['ketua_cost'] < $bestCost
+                                    || ($newEval['ketua_cost'] === $bestCost && $dayDistance < $bestDayDistance)
+                                    || ($newEval['ketua_cost'] === $bestCost && $dayDistance === $bestDayDistance && $newEval['earliness_cost'] < $bestEarliness)
+                                )
+                            ) {
+                                $bestCost = $newEval['ketua_cost'];
+                                $bestDayDistance = $dayDistance;
+                                $bestEarliness = $newEval['earliness_cost'];
+                                $bestMove = [
+                                    'type' => 'shift',
+                                    'idA' => $idA,
+                                    'hariA' => $targetHari,
+                                    'mulaiA' => $newMulai,
+                                    'selesaiA' => $newSelesai,
+                                    'ruanganA' => $roomChoice['ruangan_id'],
+                                    'labA' => $roomChoice['laboratory_id'],
+                                ];
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 4. Cross-Day Fallback Swap (jika tidak ada shift/swap di hari yang sama maupun slot kosong lintas hari, dan masih ada gap > 60 menit)
+            if ($bestMove === null && $currentEval['max_ketua_gap'] > 60) {
                 $triedCrossPairs = [];
                 foreach ($problematicEntryIds as $idA) {
                     $entryA = $entries[$idA];
                     $dIdA = $entryA['dosen_id'];
-                    if (! $dIdA || ($currentEval['problematic_ketua_days'][$dIdA][$entryA['hari']] ?? 0) < 120) {
+                    if (! $dIdA || ($currentEval['problematic_ketua_days'][$dIdA][$entryA['hari']] ?? 0) <= 60) {
                         continue;
                     }
 
@@ -2584,6 +2752,7 @@ class SchedulerService
     {
         $this->pakaiRuangan = [];
         $this->pakaiDosen = [];
+        $this->pakaiDosenKetua = [];
         $this->kunciCohort = [];
 
         $allActive = Jadwal::with(['rombel.mataKuliah', 'ruangan'])
@@ -2600,6 +2769,14 @@ class SchedulerService
                 $this->pakaiRuangan[] = [
                     'hari' => $j->hari,
                     'ruangan_id' => (int) $j->ruangan_id,
+                    'mulai' => $mulai,
+                    'selesai' => $selesai,
+                ];
+            }
+
+            if ($j->dosen_id) {
+                $this->pakaiDosenKetua[(int) $j->dosen_id][] = [
+                    'hari' => $j->hari,
                     'mulai' => $mulai,
                     'selesai' => $selesai,
                 ];
@@ -2682,9 +2859,7 @@ class SchedulerService
                 usort($list, fn ($a, $b) => $a['mulai'] <=> $b['mulai']);
                 for ($i = 1; $i < count($list); $i++) {
                     $rawGap = max(0, $list[$i]['mulai'] - $list[$i - 1]['selesai']);
-                    $effectiveGap = ($list[$i - 1]['selesai'] <= 750 && $list[$i]['mulai'] >= 780)
-                        ? max(0, $rawGap - 30)
-                        : $rawGap;
+                    $effectiveGap = $this->hitungEffectiveGap((string) $hari, (int) $list[$i - 1]['selesai'], (int) $list[$i]['mulai']);
 
                     if ($effectiveGap > $maxKetuaGap) {
                         $maxKetuaGap = $effectiveGap;
@@ -2696,7 +2871,7 @@ class SchedulerService
 
                     $ketuaCost += ($effectiveGap * 10) + $rawGap;
                     if ($effectiveGap > 60) {
-                        $ketuaCost += ($effectiveGap - 60) * 30;
+                        $ketuaCost += 1500 + (($effectiveGap - 60) * 40);
                     }
                     if ($effectiveGap >= 120) {
                         $ketuaCost += 4000;
@@ -2710,16 +2885,13 @@ class SchedulerService
 
         $cohortLongGaps = 0;
         foreach ($cohortPerHari as $hariMap) {
-            foreach ($hariMap as $list) {
+            foreach ($hariMap as $hari => $list) {
                 if (count($list) < 2) {
                     continue;
                 }
                 usort($list, fn ($a, $b) => $a['mulai'] <=> $b['mulai']);
                 for ($i = 1; $i < count($list); $i++) {
-                    $rawGap = max(0, $list[$i]['mulai'] - $list[$i - 1]['selesai']);
-                    $effectiveGap = ($list[$i - 1]['selesai'] <= 750 && $list[$i]['mulai'] >= 780)
-                        ? max(0, $rawGap - 30)
-                        : $rawGap;
+                    $effectiveGap = $this->hitungEffectiveGap((string) $hari, (int) $list[$i - 1]['selesai'], (int) $list[$i]['mulai']);
                     if ($effectiveGap > 120) {
                         $cohortLongGaps++;
                     }
@@ -3235,6 +3407,7 @@ class SchedulerService
         $this->slotPilihan = [];
         $this->pakaiRuangan = [];
         $this->pakaiDosen = [];
+        $this->pakaiDosenKetua = [];
         $this->kunciCohort = [];
         $this->tersimpan = [];
         $this->generatedJadwalIds = [];
@@ -3297,6 +3470,14 @@ class SchedulerService
                 'mulai' => $mulai,
                 'selesai' => $selesai,
             ];
+
+            if ($j->dosen_id) {
+                $this->pakaiDosenKetua[(int) $j->dosen_id][] = [
+                    'hari' => $j->hari,
+                    'mulai' => $mulai,
+                    'selesai' => $selesai,
+                ];
+            }
 
             $dosenIds = array_filter([
                 $j->dosen_id,
@@ -3402,6 +3583,29 @@ class SchedulerService
                 $this->allowedLabIds = array_values(array_unique($ids));
             }
         }
+    }
+
+    /**
+     * Hitung jeda efektif antar dua slot pada hari yang sama setelah mengurangi
+     * jam istirahat siang (12:30-13:00 = 30 menit) atau Sholat Jumat (11:50-12:50 = 60 menit).
+     */
+    protected function hitungEffectiveGap(string $hari, int $selesaiSebelumnya, int $mulaiBerikutnya): int
+    {
+        $rawGap = max(0, $mulaiBerikutnya - $selesaiSebelumnya);
+        if ($hari === 'Jumat') {
+            if ($selesaiSebelumnya <= 710 && $mulaiBerikutnya >= 770) {
+                return max(0, $rawGap - 60);
+            }
+        } elseif ($selesaiSebelumnya <= 750 && $mulaiBerikutnya >= 780) {
+            return max(0, $rawGap - 30);
+        }
+
+        return $rawGap;
+    }
+
+    protected function hitungDurasiMk(MataKuliahDetail $mk): int
+    {
+        return $mk->getDurasiMenit();
     }
 
     protected function tumpang(int $a1, int $a2, int $b1, int $b2): bool

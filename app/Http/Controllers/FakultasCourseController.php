@@ -754,6 +754,8 @@ class FakultasCourseController extends Controller
                     ->orWhere('prodi', 'like', '%Fakultas%');
             });
 
+        $availableKelas = Jadwal::extractAvailableKelas((clone $jadwalQuery)->get());
+
         if ($request->filled('hari')) {
             $jadwalQuery->where('hari', $request->hari);
         }
@@ -786,6 +788,10 @@ class FakultasCourseController extends Controller
             }
         }
 
+        if ($request->filled('q')) {
+            $jadwalQuery->filterByKeyword($request->input('q'));
+        }
+
         $jadwals = $jadwalQuery->orderByRaw("CASE 
             WHEN hari = 'Senin' THEN 1
             WHEN hari = 'Selasa' THEN 2
@@ -796,6 +802,8 @@ class FakultasCourseController extends Controller
             ELSE 7 END")
             ->orderBy('jam_mulai')
             ->get();
+
+        $jadwals = Jadwal::filterCollectionByKelas($jadwals, $request->input('kelas'));
 
         // Hitung statistik
         $totalJadwal = $jadwals->count();
@@ -854,6 +862,7 @@ class FakultasCourseController extends Controller
             'regularRooms',
             'dosens',
             'availableCourses',
+            'availableKelas',
             'occupiedScheduleSlots',
             'jadwals',
             'jadwalsPerHari',
@@ -1319,15 +1328,24 @@ class FakultasCourseController extends Controller
         $totalTerjadwal = 0;
         $messages = [];
         $allKegagalan = [];
+        $allLogs = [];
+        $allPeringatan = [];
 
         foreach ($semesters as $sem) {
             $hasil = $scheduler->generate($sem, $prodiFilter, $options);
             $totalTerjadwal += $hasil['jumlah_jadwal'] ?? ($hasil['terjadwal'] ?? 0);
             if (! empty($hasil['catatan'])) {
                 $messages[] = "Semester {$sem}: {$hasil['catatan']}";
+                $allLogs[] = "[Smt {$sem}] INFO   {$hasil['catatan']}";
             }
             foreach ($hasil['kegagalan'] ?? [] as $gagal) {
                 $allKegagalan[] = $gagal;
+            }
+            foreach ($hasil['log'] ?? [] as $logLine) {
+                $allLogs[] = "[Smt {$sem}] {$logLine}";
+            }
+            foreach ($hasil['peringatan'] ?? [] as $warnLine) {
+                $allPeringatan[] = "[Smt {$sem}] {$warnLine}";
             }
         }
 
@@ -1375,6 +1393,8 @@ class FakultasCourseController extends Controller
             'kegagalan' => $allKegagalan,
             'dilewati' => $allDilewati,
             'ringkasan_alasan' => $ringkasanAlasan,
+            'logs' => array_values($allLogs),
+            'peringatan' => array_values(array_unique(array_filter($allPeringatan))),
         ]);
 
         $labelTarget = match ($target) {

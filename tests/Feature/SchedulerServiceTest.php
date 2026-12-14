@@ -277,7 +277,8 @@ class SchedulerServiceTest extends TestCase
 
         foreach ($this->semuaJadwal() as $j) {
             $durasi = $this->menit($j['jam_selesai']) - $this->menit($j['jam_mulai']);
-            $harapan = $j['mk']->sks * 50;
+            $menitPerSks = $j['mk']->butuh_lab ? 150 : 50;
+            $harapan = $j['mk']->sks * $menitPerSks;
 
             $this->assertSame(
                 $harapan,
