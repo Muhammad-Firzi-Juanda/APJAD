@@ -164,6 +164,13 @@
         </header>
 
         <section class="admin-content">
+            @if(session('flash_error'))
+                <div class="no-print" style="background:#fee2e2; border:1px solid #fca5a5; color:#b91c1c; padding:12px 16px; border-radius:8px; margin-bottom:20px; display:flex; justify-content:space-between; align-items:center;">
+                    <span>{{ session('flash_error') }}</span>
+                    <button type="button" onclick="this.parentElement.remove()" style="background:none;border:none;cursor:pointer;color:#b91c1c;font-weight:700;">✕</button>
+                </div>
+            @endif
+
             {{-- Toolbar Aksi Atas --}}
             <div class="no-print" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:20px;">
                 <a href="{{ $backToHistoryUrl }}" style="display:inline-flex; align-items:center; gap:7px; background:#f1f5f9; color:#334155; border:1px solid #cbd5e1; padding:9px 15px; border-radius:8px; font-weight:600; font-size:0.88rem; text-decoration:none;">
@@ -189,6 +196,18 @@
                             </button>
                         </div>
                     </div>
+
+                    <button type="button"
+                            data-restore-url="{{ route($restoreRouteName, $savedSchedule) }}"
+                            data-title="{{ $savedSchedule->title }}"
+                            data-periode="{{ $savedSchedule->periode_label ?: '-' }}"
+                            data-total="{{ $savedSchedule->total_jadwal }}"
+                            data-scope="{{ $savedSchedule->scope_label ?: '-' }}"
+                            onclick="openRestoreHistoryModal(this)"
+                            style="display:inline-flex; align-items:center; gap:6px; background:#fef3c7; color:#92400e; border:1px solid #fcd34d; padding:9px 14px; border-radius:8px; font-weight:600; font-size:13px; cursor:pointer;">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
+                        <span>Restore / Aktifkan Jadwal</span>
+                    </button>
 
                     <button type="button"
                             data-delete-url="{{ route($destroyRouteName, $savedSchedule) }}"
@@ -415,6 +434,8 @@
         </section>
     </main>
 </div>
+
+@include('partials.history-restore-modal')
 
 {{-- POP-UP VERIFIKASI HAPUS RIWAYAT JADWAL (IYA / TIDAK) --}}
 <div class="modal-backdrop" id="modalConfirmDeleteHistory">

@@ -7,6 +7,7 @@ use App\Models\Dosen;
 use App\Models\Fakultas;
 use App\Models\Jadwal;
 use App\Models\Jurusan;
+use App\Models\Laboratory;
 use App\Models\MataKuliahDetail;
 use App\Models\Prodi;
 use App\Models\Rombel;
@@ -432,5 +433,303 @@ class SavedScheduleAndResetTest extends TestCase
         $this->assertDatabaseMissing('jadwals', ['id' => $jProdiAuto->id]);
         $this->assertDatabaseMissing('jadwals', ['id' => $jProdiManual2->id]);
         $this->assertDatabaseHas('saved_schedules', ['id' => $savedProdi->id]);
+    }
+
+    public function test_fakultas_can_restore_saved_schedule_snapshot_without_affecting_prodi_schedules(): void
+    {
+        $env = $this->seedEnvironment();
+
+        $anggota = Dosen::create([
+            'inisial' => 'AG1',
+            'nama' => 'Dr. Anggota Satu',
+            'jabatan' => 'Ketua & Anggota',
+            'prodi' => 'Fakultas',
+            'is_active' => true,
+        ]);
+
+        $mkUnv = MataKuliahDetail::create([
+            'faculty_id' => $env['fakultas']->id,
+            'kode_mk' => 'UNV301',
+            'nama_mk' => 'Kewarganegaraan',
+            'sks' => 2,
+            'semester' => 1,
+            'tipe' => 'Wajib',
+            'kategori' => 'MK Universitas',
+            'prodi' => 'Universitas',
+            'is_active' => true,
+            'status_tawar' => true,
+        ]);
+
+        $mkFst = MataKuliahDetail::create([
+            'faculty_id' => $env['fakultas']->id,
+            'kode_mk' => 'FST302',
+            'nama_mk' => 'Metode Numerik',
+            'sks' => 3,
+            'semester' => 3,
+            'tipe' => 'Wajib',
+            'kategori' => 'MK Fakultas',
+            'prodi' => 'Fakultas',
+            'is_active' => true,
+            'status_tawar' => true,
+        ]);
+
+        $mkProdiTI = MataKuliahDetail::create([
+            'faculty_id' => $env['fakultas']->id,
+            'kode_mk' => 'IF301',
+            'nama_mk' => 'Pemrograman Lanjut',
+            'sks' => 3,
+            'semester' => 3,
+            'tipe' => 'Wajib',
+            'kategori' => 'MK Prodi',
+            'prodi' => 'Teknik Informatika',
+            'is_active' => true,
+            'status_tawar' => true,
+        ]);
+
+        // Jadwal Prodi TI yang harus tetap aman saat Fakultas melakukan restore
+        $jadwalProdi = $this->createJadwalForCourse($mkProdiTI, $env['dosen'], $env['ruangan'], 'Jumat', '07:30', '10:00', false);
+
+        // Jadwal Fakultas awal (1 manual + 1 otomatis dengan dosen anggota)
+        $rUnv = Rombel::create([
+            'mata_kuliah_detail_id' => $mkUnv->id,
+            'kode_rombel' => 'UNV301-A',
+            'nomor_rombel' => 1,
+            'kelas' => 'A',
+            'kapasitas' => 45,
+            'ruangan_id' => $env['ruangan']->id,
+            'hari' => 'Senin',
+            'jam_mulai' => '07:30',
+            'jam_selesai' => '09:10',
+            'dosen_pengampu_id' => $env['dosen']->id,
+            'dosen_anggota_1_id' => $anggota->id,
+            'peran_dosen' => 'Ketua',
+            'is_active' => true,
+            'is_manual' => true,
+        ]);
+        Jadwal::create([
+            'rombel_id' => $rUnv->id,
+            'ruangan_id' => $env['ruangan']->id,
+            'dosen_id' => $env['dosen']->id,
+            'dosen_anggota_1_id' => $anggota->id,
+            'hari' => 'Senin',
+            'jam_mulai' => '07:30',
+            'jam_selesai' => '09:10',
+            'is_active' => true,
+            'is_manual' => true,
+        ]);
+        $this->createJadwalForCourse($mkFst, $env['dosen'], $env['ruangan'], 'Selasa', '10:00', '12:30', false);
+
+        // Simpan ke riwayat
+        $this->actingAs($env['userFakultas'])->post(route('fakultas.riwayat-jadwal.store'), [
+            'title' => 'Arsip Fakultas Versi 1',
+            'tahun_ajaran' => '2026/2027',
+            'semester_mode' => 'ganjil',
+        ])->assertRedirect(route('fakultas.riwayat-jadwal.index'));
+
+        $saved = SavedSchedule::where('scope_type', SavedSchedule::SCOPE_FAKULTAS)->firstOrFail();
+
+        // Verifikasi tombol & modal Restore tampil di halaman index & show
+        $this->actingAs($env['userFakultas'])
+            ->get(route('fakultas.riwayat-jadwal.index'))
+            ->assertOk()
+            ->assertSee('Restore')
+            ->assertSee('modalConfirmRestoreHistory');
+        $this->actingAs($env['userFakultas'])
+            ->get(route('fakultas.riwayat-jadwal.show', $saved))
+            ->assertOk()
+            ->assertSee('Restore / Aktifkan Jadwal')
+            ->assertSee('modalConfirmRestoreHistory');
+
+        // Hapus seluruh jadwal Fakultas (simulasi user salah reset / generate ulang)
+        $this->actingAs($env['userFakultas'])
+            ->delete(route('fakultas.penjadwalan.destroy-all'), ['reset_scope' => 'keduanya'])
+            ->assertRedirect(route('fakultas.penjadwalan'));
+
+        $this->assertSame(0, Jadwal::whereHas('rombel', fn ($q) => $q->whereIn('mata_kuliah_detail_id', [$mkUnv->id, $mkFst->id]))->count());
+
+        // Prodi tidak boleh me-restore arsip Fakultas
+        $this->actingAs($env['userTI'])
+            ->post(route('fakultas.riwayat-jadwal.restore', $saved))
+            ->assertForbidden();
+
+        // Fakultas melakukan Restore Snapshot
+        $restoreRes = $this->actingAs($env['userFakultas'])
+            ->post(route('fakultas.riwayat-jadwal.restore', $saved));
+
+        $restoreRes->assertRedirect(route('fakultas.penjadwalan', ['tab' => 'jadwal']));
+        $restoreRes->assertSessionHas('flash_success');
+
+        $restoredUnv = Jadwal::whereHas('rombel', fn ($q) => $q->where('mata_kuliah_detail_id', $mkUnv->id))->firstOrFail();
+        $this->assertSame('Senin', $restoredUnv->hari);
+        $this->assertSame('07:30', substr((string) $restoredUnv->jam_mulai, 0, 5));
+        $this->assertSame('09:10', substr((string) $restoredUnv->jam_selesai, 0, 5));
+        $this->assertTrue((bool) $restoredUnv->is_manual);
+        $this->assertSame($env['dosen']->id, $restoredUnv->dosen_id);
+        $this->assertSame($anggota->id, $restoredUnv->dosen_anggota_1_id);
+        $this->assertSame($env['ruangan']->id, $restoredUnv->ruangan_id);
+
+        $restoredFst = Jadwal::whereHas('rombel', fn ($q) => $q->where('mata_kuliah_detail_id', $mkFst->id))->firstOrFail();
+        $this->assertSame('Selasa', $restoredFst->hari);
+        $this->assertSame('10:00', substr((string) $restoredFst->jam_mulai, 0, 5));
+        $this->assertFalse((bool) $restoredFst->is_manual);
+
+        // Jadwal Prodi tetap utuh tidak tersentuh
+        $this->assertDatabaseHas('jadwals', ['id' => $jadwalProdi->id]);
+
+        // Tab Log mencatat proses restore
+        $this->actingAs($env['userFakultas'])
+            ->get(route('fakultas.penjadwalan', ['tab' => 'log']))
+            ->assertOk()
+            ->assertSee('Arsip Fakultas Versi 1')
+            ->assertSee('RESTORE');
+    }
+
+    public function test_prodi_restore_snapshot_supports_legacy_payload_isolation_and_rollback(): void
+    {
+        $env = $this->seedEnvironment();
+
+        $lab = Laboratory::create([
+            'faculty_id' => $env['fakultas']->id,
+            'code' => 'LAB-TI-01',
+            'name' => 'Lab Rekayasa Perangkat Lunak',
+            'capacity' => 35,
+            'status' => 'ACTIVE',
+        ]);
+        $labRoom = Ruangan::create([
+            'faculty_id' => $env['fakultas']->id,
+            'kode' => 'LAB-TI-01',
+            'nama' => 'Lab Rekayasa Perangkat Lunak',
+            'tipe' => 'Laboratorium',
+            'kapasitas' => 35,
+            'prodi' => 'Teknik Informatika',
+            'is_active' => true,
+        ]);
+
+        $mkTI = MataKuliahDetail::create([
+            'faculty_id' => $env['fakultas']->id,
+            'kode_mk' => 'IF401',
+            'nama_mk' => 'Praktikum Basis Data',
+            'sks' => 2,
+            'semester' => 3,
+            'tipe' => 'Wajib',
+            'kategori' => 'MK Prodi',
+            'prodi' => 'Teknik Informatika',
+            'butuh_lab' => true,
+            'is_active' => true,
+            'status_tawar' => true,
+        ]);
+
+        $mkTE = MataKuliahDetail::create([
+            'faculty_id' => $env['fakultas']->id,
+            'kode_mk' => 'TE401',
+            'nama_mk' => 'Rangkaian Listrik',
+            'sks' => 3,
+            'semester' => 3,
+            'tipe' => 'Wajib',
+            'kategori' => 'MK Prodi',
+            'prodi' => 'Teknik Elektro',
+            'is_active' => true,
+            'status_tawar' => true,
+        ]);
+
+        // Jadwal Prodi TE yang harus tetap aman
+        $jadwalTE = $this->createJadwalForCourse($mkTE, $env['dosen'], $env['ruangan'], 'Kamis', '10:00', '12:30', false);
+
+        // Jadwal Prodi TI saat ini (berbeda dengan arsip)
+        $jadwalTICurrent = $this->createJadwalForCourse($mkTI, $env['dosen'], $env['ruangan'], 'Senin', '13:00', '18:00', false);
+
+        // Buat arsip format lama (tanpa *_id, hanya string nama/kode) untuk menguji backward compatibility
+        $legacyArchive = SavedSchedule::create([
+            'scope_type' => SavedSchedule::SCOPE_PRODI,
+            'faculty_id' => $env['fakultas']->id,
+            'prodi_id' => $env['prodiTI']->id,
+            'user_id' => $env['userTI']->id,
+            'saved_by_name' => $env['userTI']->nama,
+            'saved_by_role' => UserRole::PRODI,
+            'title' => 'Arsip Legacy TI',
+            'tahun_ajaran' => '2026/2027',
+            'semester_mode' => 'ganjil',
+            'periode_label' => '2026/2027 Ganjil',
+            'scope_label' => 'Teknik Informatika',
+            'total_jadwal' => 1,
+            'total_manual' => 1,
+            'total_otomatis' => 0,
+            'total_sks' => 2,
+            'schedule_snapshot' => [
+                [
+                    'hari' => 'Rabu',
+                    'jam_mulai' => '07:30',
+                    'jam_selesai' => '12:30',
+                    'waktu' => '07:30 - 12:30',
+                    'kode_mk' => 'IF401',
+                    'nama_mk' => 'Praktikum Basis Data',
+                    'sks' => 2,
+                    'semester' => 3,
+                    'kelas' => 'A',
+                    'kapasitas' => 35,
+                    'kategori' => 'MK Wajib',
+                    'prodi' => 'Teknik Informatika',
+                    'ruangan' => '[Lab] Lab Rekayasa Perangkat Lunak',
+                    'dosen_ketua' => 'Dr. Andi Wijaya',
+                    'dosen_anggota_1' => null,
+                    'dosen_anggota_2' => null,
+                    'dosen_anggota_3' => null,
+                    'is_manual' => true,
+                ],
+            ],
+        ]);
+
+        // Prodi TE tidak boleh restore arsip Prodi TI
+        $this->actingAs($env['userTE'])
+            ->post(route('prodi.riwayat-jadwal.restore', $legacyArchive))
+            ->assertForbidden();
+
+        // Prodi TI me-restore arsip legacy
+        $this->actingAs($env['userTI'])
+            ->post(route('prodi.riwayat-jadwal.restore', $legacyArchive))
+            ->assertRedirect(route('prodi.penjadwalan', ['tab' => 'jadwal']))
+            ->assertSessionHas('flash_success');
+
+        $this->assertDatabaseMissing('jadwals', ['id' => $jadwalTICurrent->id]);
+        $this->assertDatabaseHas('jadwals', ['id' => $jadwalTE->id]);
+
+        $restoredTI = Jadwal::whereHas('rombel', fn ($q) => $q->where('mata_kuliah_detail_id', $mkTI->id))->firstOrFail();
+        $this->assertSame('Rabu', $restoredTI->hari);
+        $this->assertSame('07:30', substr((string) $restoredTI->jam_mulai, 0, 5));
+        $this->assertSame('12:30', substr((string) $restoredTI->jam_selesai, 0, 5));
+        $this->assertSame($lab->id, $restoredTI->laboratory_id);
+        $this->assertSame($labRoom->id, $restoredTI->ruangan_id);
+        $this->assertSame($env['dosen']->id, $restoredTI->dosen_id);
+        $this->assertTrue((bool) $restoredTI->is_manual);
+
+        // Jika arsip hanya berisi MK yang sudah dihapus dari master -> jangan hapus jadwal aktif saat ini
+        $orphanArchive = SavedSchedule::create([
+            'scope_type' => SavedSchedule::SCOPE_PRODI,
+            'faculty_id' => $env['fakultas']->id,
+            'prodi_id' => $env['prodiTI']->id,
+            'user_id' => $env['userTI']->id,
+            'saved_by_name' => $env['userTI']->nama,
+            'saved_by_role' => UserRole::PRODI,
+            'title' => 'Arsip MK Terhapus',
+            'total_jadwal' => 1,
+            'schedule_snapshot' => [
+                [
+                    'hari' => 'Senin',
+                    'jam_mulai' => '07:30',
+                    'jam_selesai' => '09:10',
+                    'kode_mk' => 'HILANG999',
+                    'nama_mk' => 'MK Sudah Dihapus',
+                    'semester' => 3,
+                    'kelas' => 'A',
+                ],
+            ],
+        ]);
+
+        $this->actingAs($env['userTI'])
+            ->post(route('prodi.riwayat-jadwal.restore', $orphanArchive))
+            ->assertRedirect()
+            ->assertSessionHas('flash_error');
+
+        $this->assertDatabaseHas('jadwals', ['id' => $restoredTI->id]);
     }
 }

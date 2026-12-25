@@ -201,6 +201,18 @@
                                             </div>
 
                                             <button type="button"
+                                                    data-restore-url="{{ route($restoreRouteName, $item) }}"
+                                                    data-title="{{ $item->title }}"
+                                                    data-periode="{{ $item->periode_label ?: '-' }}"
+                                                    data-total="{{ $item->total_jadwal }}"
+                                                    data-scope="{{ $item->scope_label ?: '-' }}"
+                                                    onclick="openRestoreHistoryModal(this)"
+                                                    style="display:inline-flex; align-items:center; gap:5px; padding:6px 11px; background:#fef3c7; color:#92400e; border:1px solid #fcd34d; border-radius:6px; font-size:12px; font-weight:600; cursor:pointer;">
+                                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
+                                                <span>Restore</span>
+                                            </button>
+
+                                            <button type="button"
                                                     data-delete-url="{{ route($destroyRouteName, $item) }}"
                                                     data-title="{{ $item->title }}"
                                                     data-periode="{{ $item->periode_label ?: '-' }}"
@@ -232,6 +244,8 @@
         </section>
     </main>
 </div>
+
+@include('partials.history-restore-modal')
 
 {{-- POP-UP VERIFIKASI HAPUS RIWAYAT JADWAL (IYA / TIDAK) --}}
 <div class="modal-backdrop" id="modalConfirmDeleteHistory">

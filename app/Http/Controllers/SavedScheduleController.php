@@ -3,15 +3,22 @@
 namespace App\Http\Controllers;
 
 use App\Enums\UserRole;
+use App\Models\Dosen;
 use App\Models\Fakultas;
 use App\Models\Jadwal;
+use App\Models\Laboratory;
+use App\Models\MataKuliahDetail;
 use App\Models\Prodi;
+use App\Models\Rombel;
+use App\Models\Ruangan;
 use App\Models\SavedSchedule;
 use App\Services\ScheduleExportService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
@@ -175,6 +182,17 @@ class SavedScheduleController extends Controller
                 'dosen_anggota_2' => $anggota2,
                 'dosen_anggota_3' => $anggota3,
                 'is_manual' => (bool) $j->is_manual,
+                'mata_kuliah_detail_id' => $mk?->id,
+                'kode_mk_raw' => $kodeMkRaw,
+                'kode_rombel' => (string) ($j->rombel?->kode_rombel ?? $kodeMkRaw),
+                'nomor_rombel' => (int) ($j->rombel?->nomor_rombel ?? 1),
+                'ruangan_id' => $j->ruangan_id,
+                'laboratory_id' => $j->laboratory_id,
+                'dosen_id' => $j->dosen_id ?? $j->rombel?->dosen_pengampu_id,
+                'dosen_anggota_1_id' => $j->dosen_anggota_1_id ?? $j->rombel?->dosen_anggota_1_id,
+                'dosen_anggota_2_id' => $j->dosen_anggota_2_id ?? $j->rombel?->dosen_anggota_2_id,
+                'dosen_anggota_3_id' => $j->dosen_anggota_3_id ?? $j->rombel?->dosen_anggota_3_id,
+                'peran_dosen' => (string) ($j->rombel?->peran_dosen ?? 'Ketua'),
             ];
         })->values()->all();
 
@@ -248,12 +266,13 @@ class SavedScheduleController extends Controller
             'indexRouteName' => 'fakultas.riwayat-jadwal.index',
             'showRouteName' => 'fakultas.riwayat-jadwal.show',
             'exportRouteName' => 'fakultas.riwayat-jadwal.export',
+            'restoreRouteName' => 'fakultas.riwayat-jadwal.restore',
             'destroyRouteName' => 'fakultas.riwayat-jadwal.destroy',
             'sidebarActive' => 'riwayat-jadwal',
             'sidebarActiveFakultas' => 'riwayat-jadwal',
             'sidebarActiveAdmin' => 'fakultas-riwayat-jadwal',
             'pageTitle' => 'Riwayat Jadwal Tersimpan — Fakultas',
-            'pageSubtitle' => 'Daftar arsip jadwal MKWU & MKWF '.($faculty?->nama ?? 'Fakultas').' yang telah disimpan. Anda dapat melihat kembali, mengekspor ke Excel/CSV, atau menghapus arsip.',
+            'pageSubtitle' => 'Daftar arsip jadwal MKWU & MKWF '.($faculty?->nama ?? 'Fakultas').' yang telah disimpan. Anda dapat melihat kembali, memulihkan (restore), mengekspor ke Excel/CSV, atau menghapus arsip.',
             'isAdminAllProdiMode' => false,
             'allProdis' => collect(),
         ]);
@@ -347,6 +366,7 @@ class SavedScheduleController extends Controller
             SavedSchedule::SCOPE_FAKULTAS,
             route('fakultas.riwayat-jadwal.index'),
             'fakultas.riwayat-jadwal.export',
+            'fakultas.riwayat-jadwal.restore',
             'fakultas.riwayat-jadwal.destroy',
             'riwayat-jadwal',
             'riwayat-jadwal',
@@ -359,6 +379,40 @@ class SavedScheduleController extends Controller
         $this->authorizeSavedSchedule($savedSchedule, SavedSchedule::SCOPE_FAKULTAS);
 
         return $this->downloadExport($request, $savedSchedule, $exporter);
+    }
+
+    public function fakultasRestore(SavedSchedule $savedSchedule): RedirectResponse
+    {
+        $this->authorizeSavedSchedule($savedSchedule, SavedSchedule::SCOPE_FAKULTAS);
+
+        $facultyId = (int) ($savedSchedule->faculty_id ?: $this->resolveFacultyId());
+        $mkIds = MataKuliahDetail::where(function ($q) {
+            $q->whereIn('kategori', ['MK Universitas', 'MK Fakultas'])
+                ->orWhere('kode_mk', 'like', 'UNV%')
+                ->orWhere('kode_mk', 'like', 'FST%')
+                ->orWhere('prodi', 'like', '%Universitas%')
+                ->orWhere('prodi', 'like', '%Fakultas%');
+        })->where(function ($q) use ($facultyId) {
+            $q->where('faculty_id', $facultyId)
+                ->orWhereNull('faculty_id');
+        })->pluck('id');
+
+        $result = $this->restoreSnapshotForScope($savedSchedule, $mkIds);
+        if (! $result['ok']) {
+            return redirect()->back()->with('flash_error', $result['message']);
+        }
+
+        $metaPayload = $this->buildPeriodeMetaPayload($savedSchedule);
+        cache()->forever("fakultas_jadwal_meta_{$facultyId}", $metaPayload);
+        cache()->forever("fakultas_jadwal_report_{$facultyId}", $this->buildRestoreReportPayload($savedSchedule, $result['restored'], $result['skipped']));
+
+        $msg = "Arsip jadwal \"{$savedSchedule->title}\" berhasil diaktifkan kembali ({$result['restored']} kelas dipulihkan).";
+        if (! empty($result['skipped'])) {
+            $msg .= ' '.count($result['skipped']).' entri dilewati karena mata kuliah sudah tidak tersedia di data master.';
+        }
+
+        return redirect()->route('fakultas.penjadwalan', ['tab' => 'jadwal'])
+            ->with('flash_success', $msg);
     }
 
     public function fakultasDestroy(SavedSchedule $savedSchedule): RedirectResponse
@@ -393,7 +447,7 @@ class SavedScheduleController extends Controller
         } else {
             $prodi = $this->resolveProdiForUser();
             $baseQuery->where('prodi_id', $prodi->id);
-            $subtitle = "Daftar arsip jadwal Program Studi {$prodi->nama} yang telah disimpan. Anda dapat melihat kembali, mengekspor ke Excel/CSV, atau menghapus arsip.";
+            $subtitle = "Daftar arsip jadwal Program Studi {$prodi->nama} yang telah disimpan. Anda dapat melihat kembali, memulihkan (restore), mengekspor ke Excel/CSV, atau menghapus arsip.";
         }
 
         $totalArsip = (clone $baseQuery)->count();
@@ -427,6 +481,7 @@ class SavedScheduleController extends Controller
             'indexRouteName' => 'prodi.riwayat-jadwal.index',
             'showRouteName' => 'prodi.riwayat-jadwal.show',
             'exportRouteName' => 'prodi.riwayat-jadwal.export',
+            'restoreRouteName' => 'prodi.riwayat-jadwal.restore',
             'destroyRouteName' => 'prodi.riwayat-jadwal.destroy',
             'sidebarActive' => 'riwayat-jadwal',
             'sidebarActiveFakultas' => 'riwayat-jadwal-prodi',
@@ -543,6 +598,7 @@ class SavedScheduleController extends Controller
             SavedSchedule::SCOPE_PRODI,
             route('prodi.riwayat-jadwal.index'),
             'prodi.riwayat-jadwal.export',
+            'prodi.riwayat-jadwal.restore',
             'prodi.riwayat-jadwal.destroy',
             'riwayat-jadwal',
             'riwayat-jadwal-prodi',
@@ -555,6 +611,63 @@ class SavedScheduleController extends Controller
         $this->authorizeSavedSchedule($savedSchedule, SavedSchedule::SCOPE_PRODI);
 
         return $this->downloadExport($request, $savedSchedule, $exporter);
+    }
+
+    public function prodiRestore(SavedSchedule $savedSchedule): RedirectResponse
+    {
+        $this->authorizeSavedSchedule($savedSchedule, SavedSchedule::SCOPE_PRODI);
+
+        $isAdmin = $this->isAdminUser();
+        if ($savedSchedule->prodi_id) {
+            $prodi = Prodi::with(['jurusan', 'fakultas'])->find($savedSchedule->prodi_id);
+            if (! $prodi) {
+                return redirect()->back()->with('flash_error', 'Program Studi pada arsip ini sudah tidak ditemukan.');
+            }
+            $targetProdis = collect([$prodi]);
+            $prodiNames = $this->getProdiNames($prodi);
+        } else {
+            $targetProdis = Prodi::where('status', 'ACTIVE')->get();
+            if ($targetProdis->isEmpty()) {
+                $targetProdis = Prodi::all();
+            }
+            $prodiNames = [];
+            foreach ($targetProdis as $p) {
+                $prodiNames = array_merge($prodiNames, $this->getProdiNames($p));
+            }
+            $prodiNames = array_values(array_unique($prodiNames));
+        }
+
+        $mkIds = ! empty($prodiNames)
+            ? MataKuliahDetail::whereIn('prodi', $prodiNames)->pluck('id')
+            : collect();
+
+        $result = $this->restoreSnapshotForScope($savedSchedule, $mkIds);
+        if (! $result['ok']) {
+            return redirect()->back()->with('flash_error', $result['message']);
+        }
+
+        $metaPayload = $this->buildPeriodeMetaPayload($savedSchedule);
+        $reportPayload = $this->buildRestoreReportPayload($savedSchedule, $result['restored'], $result['skipped']);
+
+        foreach ($targetProdis as $tp) {
+            cache()->forever("prodi_jadwal_meta_{$tp->id}", $metaPayload);
+            cache()->forever("prodi_jadwal_report_{$tp->id}", $reportPayload);
+        }
+        cache()->forever('prodi_jadwal_meta_all', $metaPayload);
+        cache()->forever('prodi_jadwal_report_all', $reportPayload);
+
+        $msg = "Arsip jadwal \"{$savedSchedule->title}\" berhasil diaktifkan kembali ({$result['restored']} kelas dipulihkan).";
+        if (! empty($result['skipped'])) {
+            $msg .= ' '.count($result['skipped']).' entri dilewati karena mata kuliah sudah tidak tersedia di data master.';
+        }
+
+        $redirectParams = ['tab' => 'jadwal'];
+        if ($isAdmin && $savedSchedule->prodi_id) {
+            $redirectParams['filter_prodi_id'] = $savedSchedule->prodi_id;
+        }
+
+        return redirect()->route('prodi.penjadwalan', $redirectParams)
+            ->with('flash_success', $msg);
     }
 
     public function prodiDestroy(SavedSchedule $savedSchedule): RedirectResponse
@@ -577,6 +690,7 @@ class SavedScheduleController extends Controller
         string $scopeType,
         string $backToHistoryUrl,
         string $exportRouteName,
+        string $restoreRouteName,
         string $destroyRouteName,
         string $sidebarActive,
         string $sidebarActiveFakultas,
@@ -602,11 +716,383 @@ class SavedScheduleController extends Controller
             'hariList',
             'backToHistoryUrl',
             'exportRouteName',
+            'restoreRouteName',
             'destroyRouteName',
             'sidebarActive',
             'sidebarActiveFakultas',
             'sidebarActiveAdmin'
         ));
+    }
+
+    /**
+     * @param  Collection<int, int>  $scopedMkIds
+     * @return array{ok: bool, restored: int, skipped: list<string>, message?: string}
+     */
+    private function restoreSnapshotForScope(SavedSchedule $savedSchedule, Collection $scopedMkIds): array
+    {
+        $items = $savedSchedule->snapshot_items;
+        if (empty($items)) {
+            return [
+                'ok' => false,
+                'restored' => 0,
+                'skipped' => [],
+                'message' => 'Arsip ini tidak memiliki data jadwal untuk dipulihkan.',
+            ];
+        }
+
+        if ($scopedMkIds->isEmpty()) {
+            return [
+                'ok' => false,
+                'restored' => 0,
+                'skipped' => [],
+                'message' => 'Tidak ditemukan mata kuliah aktif pada cakupan ini untuk memulihkan arsip.',
+            ];
+        }
+
+        $scopedMks = MataKuliahDetail::whereIn('id', $scopedMkIds)->get();
+        $mkById = $scopedMks->keyBy('id');
+        $dosens = Dosen::all(['id', 'nama']);
+        $dosenById = $dosens->keyBy('id');
+        $dosenIdByName = [];
+        foreach ($dosens as $d) {
+            $key = mb_strtolower(trim((string) $d->nama));
+            if ($key !== '' && ! isset($dosenIdByName[$key])) {
+                $dosenIdByName[$key] = (int) $d->id;
+            }
+        }
+
+        $rooms = Ruangan::all(['id', 'nama', 'kode']);
+        $roomById = $rooms->keyBy('id');
+        $roomIdByName = [];
+        $roomIdByCode = [];
+        foreach ($rooms as $r) {
+            $nameKey = mb_strtolower(trim((string) $r->nama));
+            $codeKey = mb_strtolower(trim((string) $r->kode));
+            if ($nameKey !== '' && ! isset($roomIdByName[$nameKey])) {
+                $roomIdByName[$nameKey] = (int) $r->id;
+            }
+            if ($codeKey !== '' && ! isset($roomIdByCode[$codeKey])) {
+                $roomIdByCode[$codeKey] = (int) $r->id;
+            }
+        }
+
+        $labs = Laboratory::all(['id', 'name', 'code']);
+        $labById = $labs->keyBy('id');
+        $labIdByName = [];
+        foreach ($labs as $lab) {
+            $labKey = mb_strtolower(trim((string) $lab->name));
+            if ($labKey !== '' && ! isset($labIdByName[$labKey])) {
+                $labIdByName[$labKey] = (int) $lab->id;
+            }
+        }
+
+        $resolvedEntries = [];
+        $skipped = [];
+
+        foreach ($items as $item) {
+            $mk = $this->resolveSnapshotMataKuliah($item, $mkById, $scopedMks);
+            if (! $mk) {
+                $kode = (string) ($item['kode_mk'] ?? '-');
+                $nama = (string) ($item['nama_mk'] ?? '-');
+                $skipped[] = "{$kode} ({$nama})";
+
+                continue;
+            }
+
+            $dosenId = $this->resolveSnapshotDosenId(
+                $item['dosen_id'] ?? null,
+                $item['dosen_ketua'] ?? null,
+                $dosenById,
+                $dosenIdByName
+            ) ?? $mk->dosen_ketua_id;
+
+            $anggota1Id = $this->resolveSnapshotDosenId(
+                $item['dosen_anggota_1_id'] ?? null,
+                $item['dosen_anggota_1'] ?? null,
+                $dosenById,
+                $dosenIdByName
+            );
+            $anggota2Id = $this->resolveSnapshotDosenId(
+                $item['dosen_anggota_2_id'] ?? null,
+                $item['dosen_anggota_2'] ?? null,
+                $dosenById,
+                $dosenIdByName
+            );
+            $anggota3Id = $this->resolveSnapshotDosenId(
+                $item['dosen_anggota_3_id'] ?? null,
+                $item['dosen_anggota_3'] ?? null,
+                $dosenById,
+                $dosenIdByName
+            );
+
+            [$ruanganId, $laboratoryId] = $this->resolveSnapshotLocation(
+                $item,
+                $roomById,
+                $roomIdByName,
+                $roomIdByCode,
+                $labById,
+                $labIdByName
+            );
+
+            $kelas = trim((string) ($item['kelas'] ?? 'A')) ?: 'A';
+            $kodeBase = trim((string) ($item['kode_mk_raw'] ?? $item['kode_mk'] ?? $mk->kode_mk));
+            $kodeRombel = trim((string) ($item['kode_rombel'] ?? ''));
+            if ($kodeRombel === '') {
+                $kodeRombel = str_ends_with(strtoupper($kodeBase), '-'.strtoupper($kelas))
+                    ? $kodeBase
+                    : "{$kodeBase}-{$kelas}";
+            }
+
+            $resolvedEntries[] = [
+                'mk' => $mk,
+                'kelas' => $kelas,
+                'kode_rombel' => Str::limit($kodeRombel, 30, ''),
+                'preferred_nomor' => max(1, (int) ($item['nomor_rombel'] ?? 1)),
+                'kapasitas' => max(1, (int) ($item['kapasitas'] ?? $mk->kapasitas_per_kelas ?? 40)),
+                'hari' => (string) ($item['hari'] ?? 'Senin'),
+                'jam_mulai' => substr((string) ($item['jam_mulai'] ?? '07:30'), 0, 5),
+                'jam_selesai' => substr((string) ($item['jam_selesai'] ?? '09:10'), 0, 5),
+                'ruangan_id' => $ruanganId,
+                'laboratory_id' => $laboratoryId,
+                'dosen_id' => $dosenId,
+                'dosen_anggota_1_id' => $anggota1Id,
+                'dosen_anggota_2_id' => $anggota2Id,
+                'dosen_anggota_3_id' => $anggota3Id,
+                'peran_dosen' => (string) ($item['peran_dosen'] ?? 'Ketua'),
+                'is_manual' => (bool) ($item['is_manual'] ?? false),
+            ];
+        }
+
+        if (empty($resolvedEntries)) {
+            return [
+                'ok' => false,
+                'restored' => 0,
+                'skipped' => $skipped,
+                'message' => 'Tidak ada kelas dari arsip yang dapat dipulihkan karena mata kuliah terkait tidak ditemukan di data master.',
+            ];
+        }
+
+        DB::transaction(function () use ($scopedMkIds, $resolvedEntries) {
+            $existingRombelIds = Rombel::whereIn('mata_kuliah_detail_id', $scopedMkIds)->pluck('id');
+            if ($existingRombelIds->isNotEmpty()) {
+                Jadwal::whereIn('rombel_id', $existingRombelIds)->delete();
+                Rombel::whereIn('id', $existingRombelIds)->delete();
+            }
+
+            $usedNomorPerMk = [];
+            foreach ($resolvedEntries as $entry) {
+                $mkId = (int) $entry['mk']->id;
+                $nomor = $entry['preferred_nomor'];
+                while (isset($usedNomorPerMk[$mkId][$nomor])) {
+                    $nomor++;
+                }
+                $usedNomorPerMk[$mkId][$nomor] = true;
+
+                $rombel = Rombel::create([
+                    'mata_kuliah_detail_id' => $mkId,
+                    'kode_rombel' => $entry['kode_rombel'],
+                    'nomor_rombel' => $nomor,
+                    'kelas' => $entry['kelas'],
+                    'kapasitas' => $entry['kapasitas'],
+                    'ruangan_id' => $entry['ruangan_id'],
+                    'laboratory_id' => $entry['laboratory_id'],
+                    'hari' => $entry['hari'],
+                    'jam_mulai' => $entry['jam_mulai'],
+                    'jam_selesai' => $entry['jam_selesai'],
+                    'dosen_pengampu_id' => $entry['dosen_id'],
+                    'dosen_anggota_1_id' => $entry['dosen_anggota_1_id'],
+                    'dosen_anggota_2_id' => $entry['dosen_anggota_2_id'],
+                    'dosen_anggota_3_id' => $entry['dosen_anggota_3_id'],
+                    'peran_dosen' => $entry['peran_dosen'],
+                    'is_active' => true,
+                    'is_manual' => $entry['is_manual'],
+                ]);
+
+                Jadwal::create([
+                    'rombel_id' => $rombel->id,
+                    'ruangan_id' => $entry['ruangan_id'],
+                    'laboratory_id' => $entry['laboratory_id'],
+                    'dosen_id' => $entry['dosen_id'],
+                    'dosen_anggota_1_id' => $entry['dosen_anggota_1_id'],
+                    'dosen_anggota_2_id' => $entry['dosen_anggota_2_id'],
+                    'dosen_anggota_3_id' => $entry['dosen_anggota_3_id'],
+                    'hari' => $entry['hari'],
+                    'jam_mulai' => $entry['jam_mulai'],
+                    'jam_selesai' => $entry['jam_selesai'],
+                    'is_active' => true,
+                    'is_manual' => $entry['is_manual'],
+                ]);
+            }
+        });
+
+        return [
+            'ok' => true,
+            'restored' => count($resolvedEntries),
+            'skipped' => $skipped,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $item
+     * @param  Collection<int, MataKuliahDetail>  $mkById
+     * @param  Collection<int, MataKuliahDetail>  $scopedMks
+     */
+    private function resolveSnapshotMataKuliah(array $item, Collection $mkById, Collection $scopedMks): ?MataKuliahDetail
+    {
+        $mkId = isset($item['mata_kuliah_detail_id']) ? (int) $item['mata_kuliah_detail_id'] : 0;
+        if ($mkId > 0 && $mkById->has($mkId)) {
+            return $mkById->get($mkId);
+        }
+
+        $kodeRaw = strtoupper(trim((string) ($item['kode_mk_raw'] ?? '')));
+        $kodeClean = strtoupper(trim((string) ($item['kode_mk'] ?? '')));
+        $kelas = strtoupper(trim((string) ($item['kelas'] ?? '')));
+        $namaLower = mb_strtolower(trim((string) ($item['nama_mk'] ?? '')));
+        $semester = (int) ($item['semester'] ?? 0);
+
+        $candidateCodes = array_values(array_unique(array_filter([
+            $kodeRaw,
+            $kodeClean && $kelas ? "{$kodeClean}-{$kelas}" : null,
+            $kodeClean,
+        ])));
+
+        if (! empty($candidateCodes)) {
+            $match = $scopedMks->first(function (MataKuliahDetail $mk) use ($candidateCodes, $semester) {
+                $mkKode = strtoupper(trim((string) $mk->kode_mk));
+                $mkClean = (string) preg_replace('/-[A-Z]$/', '', $mkKode);
+                $codeHit = in_array($mkKode, $candidateCodes, true) || in_array($mkClean, $candidateCodes, true);
+
+                return $codeHit && ($semester <= 0 || (int) $mk->semester === $semester);
+            });
+            if ($match) {
+                return $match;
+            }
+        }
+
+        if ($namaLower !== '') {
+            return $scopedMks->first(function (MataKuliahDetail $mk) use ($namaLower, $semester) {
+                return mb_strtolower(trim((string) $mk->nama_mk)) === $namaLower
+                    && ($semester <= 0 || (int) $mk->semester === $semester);
+            });
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  Collection<int, Dosen>  $dosenById
+     * @param  array<string, int>  $dosenIdByName
+     */
+    private function resolveSnapshotDosenId(mixed $rawId, mixed $rawName, Collection $dosenById, array $dosenIdByName): ?int
+    {
+        $id = $rawId ? (int) $rawId : 0;
+        if ($id > 0 && $dosenById->has($id)) {
+            return $id;
+        }
+
+        $nameKey = mb_strtolower(trim((string) ($rawName ?? '')));
+        if ($nameKey !== '' && $nameKey !== 'belum diatur' && isset($dosenIdByName[$nameKey])) {
+            return $dosenIdByName[$nameKey];
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $item
+     * @param  Collection<int, Ruangan>  $roomById
+     * @param  array<string, int>  $roomIdByName
+     * @param  array<string, int>  $roomIdByCode
+     * @param  Collection<int, Laboratory>  $labById
+     * @param  array<string, int>  $labIdByName
+     * @return array{0: ?int, 1: ?int}
+     */
+    private function resolveSnapshotLocation(
+        array $item,
+        Collection $roomById,
+        array $roomIdByName,
+        array $roomIdByCode,
+        Collection $labById,
+        array $labIdByName
+    ): array {
+        $ruanganId = ! empty($item['ruangan_id']) && $roomById->has((int) $item['ruangan_id'])
+            ? (int) $item['ruangan_id']
+            : null;
+        $labId = ! empty($item['laboratory_id']) && $labById->has((int) $item['laboratory_id'])
+            ? (int) $item['laboratory_id']
+            : null;
+
+        if ($ruanganId !== null || $labId !== null) {
+            return [$ruanganId, $labId];
+        }
+
+        $label = trim((string) ($item['ruangan'] ?? ''));
+        if ($label === '' || $label === '-') {
+            return [null, null];
+        }
+
+        if (str_starts_with($label, '[Lab] ')) {
+            $cleanLab = mb_strtolower(trim(substr($label, 6)));
+            $labId = $labIdByName[$cleanLab] ?? null;
+            $ruanganId = $roomIdByName[$cleanLab] ?? ($roomIdByCode[$cleanLab] ?? null);
+
+            return [$ruanganId, $labId];
+        }
+
+        $cleanRoom = mb_strtolower($label);
+        $ruanganId = $roomIdByName[$cleanRoom] ?? ($roomIdByCode[$cleanRoom] ?? null);
+
+        return [$ruanganId, null];
+    }
+
+    /**
+     * @return array{tahun_ajaran: string, semester_mode: string, periode_label: string, judul: string}
+     */
+    private function buildPeriodeMetaPayload(SavedSchedule $savedSchedule): array
+    {
+        $tahunAjaran = trim((string) ($savedSchedule->tahun_ajaran ?: (date('Y').'/'.(date('Y') + 1))));
+        $mode = in_array($savedSchedule->semester_mode, ['ganjil', 'genap'], true)
+            ? (string) $savedSchedule->semester_mode
+            : 'ganjil';
+        $periodeLabel = $mode === 'genap' ? 'Genap' : 'Ganjil';
+        $judul = trim((string) ($savedSchedule->periode_label ?: "{$tahunAjaran} {$periodeLabel}"));
+
+        return [
+            'tahun_ajaran' => $tahunAjaran,
+            'semester_mode' => $mode,
+            'periode_label' => $periodeLabel,
+            'judul' => $judul,
+        ];
+    }
+
+    /**
+     * @param  list<string>  $skipped
+     * @return array<string, mixed>
+     */
+    private function buildRestoreReportPayload(SavedSchedule $savedSchedule, int $restoredCount, array $skipped): array
+    {
+        $logs = [
+            "RESTORE | Jadwal dipulihkan dari arsip \"{$savedSchedule->title}\" ({$restoredCount} kelas aktif).",
+        ];
+        foreach ($skipped as $entry) {
+            $logs[] = "INFO   Dilewati saat restore (MK tidak ditemukan di master): {$entry}";
+        }
+
+        return [
+            'generated_at' => now()->format('d M Y, H:i'),
+            'judul_periode' => (string) ($savedSchedule->periode_label ?: ($savedSchedule->tahun_ajaran ?: 'Arsip Dipulihkan')),
+            'semesters' => collect($savedSchedule->snapshot_items)->pluck('semester')->filter()->unique()->sort()->values()->all(),
+            'total_terjadwal' => $restoredCount,
+            'total_gagal' => 0,
+            'total_dilewati' => count($skipped),
+            'kegagalan' => [],
+            'dilewati' => [],
+            'ringkasan_alasan' => [],
+            'logs' => $logs,
+            'peringatan' => ! empty($skipped)
+                ? [count($skipped).' mata kuliah dari arsip dilewati karena sudah tidak ada di data master.']
+                : [],
+        ];
     }
 
     private function downloadExport(
