@@ -166,21 +166,6 @@ php artisan test --compact
 php artisan serve
 ```
 
-Aplikasi dapat diakses melalui browser pada `http://127.0.0.1:8000`.
-
----
-
-## 👤 Akun Pengujian Bawaan
-
-| Role | Email | Password |
-| :--- | :--- | :--- |
-| **Super Admin** | `admin@siwalan.com` | `admin123` |
-| **Admin Akun** | `admin@apjad.com` | `admin123` |
-| **Admin Fakultas** | `bdarell@gmail.com` | `admin123` |
-| **Admin Jurusan** | `randtian@gmail.com` | `admin123` |
-| **Admin Prodi (TI)** | `prodi@apjad.com` | `admin123` |
-
----
 
 ## 📄 Lisensi
 Aplikasi ini dikembangkan untuk kebutuhan proyek perkuliahan dan pengelolaan jadwal akademik. Hak cipta dilindungi.
