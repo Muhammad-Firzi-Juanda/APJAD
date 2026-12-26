@@ -496,15 +496,13 @@
                 @else
                     <div class="table-card">
                         <div class="table-responsive">
-                            <table class="data-table">
+                            <table class="data-table" style="table-layout: auto;">
                                 <thead>
                                     <tr>
-                                        <th style="width:45px; text-align:center;">No</th>
-                                        <th style="width:130px;">Waktu &amp; Pengirim</th>
-                                        <th style="width:150px;">Kategori</th>
+                                        <th style="width:44px; text-align:center;">No</th>
+                                        <th style="width:190px;">Info &amp; Kategori</th>
                                         <th>Judul &amp; Rekomendasi Jurusan</th>
-                                        <th style="width:150px; text-align:center;">Status</th>
-                                        <th style="width:240px;">Tanggapan Prodi</th>
+                                        <th style="width:270px;">Status &amp; Tanggapan Prodi</th>
                                         <th style="width:110px; text-align:right;">Aksi</th>
                                     </tr>
                                 </thead>
@@ -520,47 +518,44 @@
                                             };
                                         @endphp
                                         <tr>
-                                            <td style="text-align:center; color:#64748b; font-size:0.85rem;">{{ $i + 1 }}</td>
-                                            <td style="font-size:0.82rem; color:#64748b; white-space:nowrap;">
-                                                <strong style="color:#0f172a;">{{ $c->created_at->format('d/m/Y') }}</strong><br>
-                                                {{ $c->created_at->format('H:i') }} WIB<br>
-                                                <span style="font-size:0.75rem; color:#64748b;">Oleh: {{ $c->pengirim->nama ?? 'Admin Jurusan' }}</span>
-                                            </td>
-                                            <td>
-                                                <span style="display:inline-block; font-size:0.75rem; padding:3px 8px; border-radius:6px; background:#f8fafc; color:#1e293b; font-weight:700; border:1px solid #cbd5e1;">
+                                            <td style="text-align:center; vertical-align:top; color:#64748b; font-size:0.85rem;">{{ $i + 1 }}</td>
+                                            <td style="vertical-align:top; font-size:0.82rem; color:#64748b;">
+                                                <div style="font-weight:700; color:#0f172a;">{{ $c->created_at->format('d/m/Y') }} &middot; {{ $c->created_at->format('H:i') }}</div>
+                                                <div style="font-size:0.76rem; color:#64748b; margin-bottom:6px;">{{ $c->pengirim->nama ?? 'Admin Jurusan' }}</div>
+                                                <span style="display:inline-block; font-size:0.73rem; padding:3px 8px; border-radius:6px; background:#f8fafc; color:#1e293b; font-weight:700; border:1px solid #cbd5e1; line-height:1.3;">
                                                     {{ $c->kategori }}
                                                 </span>
                                             </td>
-                                            <td>
-                                                <div style="font-weight:700; color:#0f172a; font-size:0.93rem; margin-bottom:3px;">{{ $c->judul }}</div>
-                                                <div style="font-size:0.85rem; color:#475569; line-height:1.45;">{{ $c->catatan_rekomendasi }}</div>
+                                            <td style="vertical-align:top; word-break:break-word; overflow-wrap:anywhere;">
+                                                <div style="font-weight:700; color:#0f172a; font-size:0.94rem; margin-bottom:4px; line-height:1.35;">{{ $c->judul }}</div>
+                                                <div style="font-size:0.86rem; color:#475569; line-height:1.5;">{{ Str::limit($c->catatan_rekomendasi, 180) }}</div>
                                                 @if($c->jadwal)
-                                                    <div style="margin-top:6px; font-size:0.78rem; color:#0369a1; background:#f0f9ff; border:1px solid #bae6fd; padding:4px 8px; border-radius:5px; display:inline-block;">
+                                                    <div style="margin-top:7px; font-size:0.78rem; color:#0369a1; background:#f0f9ff; border:1px solid #bae6fd; padding:4px 8px; border-radius:5px; display:inline-block; line-height:1.35;">
                                                         <strong>Jadwal:</strong> {{ $c->jadwal->rombel->mataKuliah->nama_mk ?? '-' }} ({{ $c->jadwal->kelas_label }}) &middot; {{ $c->jadwal->hari }}, {{ substr($c->jadwal->jam_mulai,0,5) }}-{{ substr($c->jadwal->jam_selesai,0,5) }} &middot; {{ $c->jadwal->dosen->nama ?? '-' }}
                                                     </div>
                                                 @endif
                                             </td>
-                                            <td style="text-align:center;">
-                                                <span style="display:inline-block; font-size:0.75rem; padding:4px 10px; border-radius:12px; font-weight:700; white-space:nowrap; {{ $stColor }}">
-                                                    {{ $c->status }}
-                                                </span>
-                                            </td>
-                                            <td>
+                                            <td style="vertical-align:top; word-break:break-word; overflow-wrap:anywhere;">
+                                                <div style="margin-bottom:6px;">
+                                                    <span style="display:inline-block; font-size:0.74rem; padding:3px 10px; border-radius:12px; font-weight:700; white-space:nowrap; {{ $stColor }}">
+                                                        {{ $c->status }}
+                                                    </span>
+                                                </div>
                                                 @if($c->tanggapan_prodi)
-                                                    <div style="background:#f0fdf4; border:1px solid #bbf7d0; padding:7px 10px; border-radius:6px; font-size:0.83rem; color:#166534;">
-                                                        <p style="margin:0 0 3px; font-weight:600; line-height:1.4;">{{ $c->tanggapan_prodi }}</p>
+                                                    <div style="background:#f0fdf4; border:1px solid #bbf7d0; padding:7px 10px; border-radius:6px; font-size:0.82rem; color:#166534;">
+                                                        <p style="margin:0 0 3px; font-weight:600; line-height:1.4;">{{ Str::limit($c->tanggapan_prodi, 120) }}</p>
                                                         <span style="font-size:0.72rem; color:#15803d;">
                                                             {{ $c->penanggap->nama ?? 'Admin Prodi' }} ({{ $c->ditanggapi_pada ? $c->ditanggapi_pada->format('d/m/Y H:i') : '-' }})
                                                         </span>
                                                     </div>
                                                 @else
-                                                    <span style="color:#94a3b8; font-style:italic; font-size:0.83rem;">Belum ada tanggapan</span>
+                                                    <span style="color:#94a3b8; font-style:italic; font-size:0.82rem;">Belum ada tanggapan</span>
                                                 @endif
                                             </td>
-                                            <td style="text-align:right; white-space:nowrap;">
+                                            <td style="vertical-align:top; text-align:right; white-space:nowrap;">
                                                 <button type="button"
                                                         class="btn-primary"
-                                                        style="padding:7px 12px; font-size:0.8rem; font-weight:600; border-radius:6px;"
+                                                        style="padding:7px 13px; font-size:0.8rem; font-weight:600; border-radius:6px;"
                                                         data-action="{{ route('prodi.evaluasi.tanggapi', ['catatan' => $c->id]) }}"
                                                         data-judul="{{ $c->judul }}"
                                                         data-rekomendasi="{{ $c->catatan_rekomendasi }}"
@@ -584,14 +579,14 @@
 
 {{-- MODAL: TANGGAPI CATATAN JURUSAN --}}
 <div class="modal-backdrop" id="modalTanggapanCatatan">
-    <div class="modal-window" style="max-width:540px;">
+    <div class="modal-window" style="max-width:600px;">
         <div class="modal-header-blue">
             <h3 id="modalTanggapanTitle">Tanggapi Catatan Jurusan</h3>
         </div>
         <div class="modal-body" style="padding:20px;">
-            <div style="background:#f8fafc; border-left:4px solid #0860be; padding:10px 14px; border-radius:0 6px 6px 0; margin-bottom:16px;">
-                <div id="modalCatatanJudul" style="font-weight:700; color:#0f172a; font-size:0.95rem; margin-bottom:4px;"></div>
-                <div id="modalCatatanRekomendasi" style="font-size:0.86rem; color:#475569; line-height:1.45;"></div>
+            <div style="background:#f8fafc; border-left:4px solid #0860be; padding:12px 14px; border-radius:0 6px 6px 0; margin-bottom:16px; max-height:200px; overflow-y:auto;">
+                <div id="modalCatatanJudul" style="font-weight:700; color:#0f172a; font-size:0.95rem; margin-bottom:4px; word-break:break-word;"></div>
+                <div id="modalCatatanRekomendasi" style="font-size:0.86rem; color:#475569; line-height:1.5; white-space:pre-line; word-break:break-word;"></div>
             </div>
             <form id="formTanggapanCatatan" method="POST" class="modal-form">
                 @csrf
