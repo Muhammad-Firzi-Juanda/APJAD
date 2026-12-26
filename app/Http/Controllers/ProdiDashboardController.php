@@ -87,7 +87,8 @@ class ProdiDashboardController extends Controller
         $jadwals = Jadwal::with([
             'rombel:id,mata_kuliah_detail_id',
             'rombel.mataKuliah:id,sks,tipe',
-            'ruangan:id,nama,tipe',
+            'ruangan:id,nama,kode,tipe',
+            'laboratory:id,name,code',
         ])
             ->whereHas('rombel.mataKuliah', function ($q) use ($prodiNames) {
                 $q->whereIn('prodi', $prodiNames);
@@ -95,7 +96,7 @@ class ProdiDashboardController extends Controller
             ->where('is_active', true)
             ->orderBy('hari')
             ->orderBy('jam_mulai')
-            ->get(['id', 'rombel_id', 'ruangan_id', 'lokasi', 'hari', 'jam_mulai', 'is_manual']);
+            ->get(['id', 'rombel_id', 'ruangan_id', 'laboratory_id', 'hari', 'jam_mulai', 'is_manual']);
 
         $totalWajib = $mataKuliahFlat->filter(fn ($m) => strtolower((string) $m->tipe) === 'wajib')->count();
         $totalPilihan = $mataKuliahFlat->count() - $totalWajib;
