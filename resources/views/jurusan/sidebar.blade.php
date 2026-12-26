@@ -1,17 +1,19 @@
 @php
     $currentActive = $active ?? 'dashboard';
 
-    $sidebarJurusanPendingCount = 0;
+    $sidebarJurusanPendingCount = isset($stats['total_catatan_pending']) ? (int) $stats['total_catatan_pending'] : null;
     $sidebarJurusanConflictCount = isset($conflicts) && is_array($conflicts) ? count($conflicts) : null;
     if (Auth::check()) {
-        $jId = Auth::user()->jurusan_id ?? \App\Models\Jurusan::orderBy('id')->value('id');
+        $jId = isset($jurusan) ? $jurusan->id : (Auth::user()->jurusan_id ?? \App\Models\Jurusan::orderBy('id')->value('id'));
         if ($jId) {
-            $sidebarJurusanPendingCount = \App\Models\CatatanEvaluasiJadwal::where('jurusan_id', $jId)
-                ->whereIn('status', [
-                    \App\Models\CatatanEvaluasiJadwal::STATUS_MENUNGGU,
-                    \App\Models\CatatanEvaluasiJadwal::STATUS_DITINJAU,
-                ])
-                ->count();
+            if ($sidebarJurusanPendingCount === null) {
+                $sidebarJurusanPendingCount = \App\Models\CatatanEvaluasiJadwal::where('jurusan_id', $jId)
+                    ->whereIn('status', [
+                        \App\Models\CatatanEvaluasiJadwal::STATUS_MENUNGGU,
+                        \App\Models\CatatanEvaluasiJadwal::STATUS_DITINJAU,
+                    ])
+                    ->count();
+            }
 
             if ($sidebarJurusanConflictCount === null) {
                 $sidebarJurusanObj = isset($jurusan) ? $jurusan : \App\Models\Jurusan::with(['prodi', 'fakultas'])->find($jId);
@@ -21,6 +23,7 @@
             }
         }
     }
+    $sidebarJurusanPendingCount = (int) ($sidebarJurusanPendingCount ?? 0);
     $sidebarJurusanConflictCount = (int) ($sidebarJurusanConflictCount ?? 0);
 @endphp
 

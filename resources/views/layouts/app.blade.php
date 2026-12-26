@@ -301,7 +301,7 @@
                             .catch(function () {});
                     };
 
-                    setInterval(refreshSidebarBadges, 25000);
+                    setInterval(refreshSidebarBadges, 60000);
                     document.addEventListener('visibilitychange', function () {
                         if (!document.hidden) refreshSidebarBadges();
                     });

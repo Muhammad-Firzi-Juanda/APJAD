@@ -45,12 +45,14 @@
                     : \App\Models\Jurusan::with(['prodi', 'fakultas'])->orderBy('id')->first());
 
             if ($adminJurusanObj) {
-                $adminJurusanPendingCount = \App\Models\CatatanEvaluasiJadwal::where('jurusan_id', $adminJurusanObj->id)
-                    ->whereIn('status', [
-                        \App\Models\CatatanEvaluasiJadwal::STATUS_MENUNGGU,
-                        \App\Models\CatatanEvaluasiJadwal::STATUS_DITINJAU,
-                    ])
-                    ->count();
+                $adminJurusanPendingCount = (isset($stats['total_catatan_pending']) && $isRoleJurusanOpen)
+                    ? (int) $stats['total_catatan_pending']
+                    : \App\Models\CatatanEvaluasiJadwal::where('jurusan_id', $adminJurusanObj->id)
+                        ->whereIn('status', [
+                            \App\Models\CatatanEvaluasiJadwal::STATUS_MENUNGGU,
+                            \App\Models\CatatanEvaluasiJadwal::STATUS_DITINJAU,
+                        ])
+                        ->count();
 
                 $adminJurusanConflictCount = isset($conflicts) && is_array($conflicts) && $isRoleJurusanOpen
                     ? count($conflicts)

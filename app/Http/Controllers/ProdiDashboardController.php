@@ -70,31 +70,32 @@ class ProdiDashboardController extends Controller
             ->all();
         $prodiDosenIds = array_values(array_unique(array_merge($directDosenIds, $mkDosenIds, $jadwalDosenIds)));
 
-        $dosens = empty($prodiDosenIds)
-            ? collect()
-            : Dosen::whereIn('id', $prodiDosenIds)->where('is_active', true)->orderBy('nama')->get();
+        $totalDosenCount = empty($prodiDosenIds)
+            ? 0
+            : Dosen::whereIn('id', $prodiDosenIds)->where('is_active', true)->count();
 
-        $rombels = Rombel::with(['mataKuliah', 'dosenPengampu'])
-            ->whereHas('mataKuliah', function ($q) use ($prodiNames) {
-                $q->whereIn('prodi', $prodiNames);
-            })
-            ->orderBy('kode_rombel')
-            ->get();
+        $totalRombelCount = Rombel::whereHas('mataKuliah', function ($q) use ($prodiNames) {
+            $q->whereIn('prodi', $prodiNames);
+        })->count();
 
         $mataKuliahFlat = MataKuliahDetail::whereIn('prodi', $prodiNames)
             ->where('is_active', true)
             ->orderBy('semester')
             ->orderBy('kode_mk')
-            ->get();
+            ->get(['id', 'semester', 'tipe', 'sks', 'kode_mk']);
 
-        $jadwals = Jadwal::with(['rombel.mataKuliah', 'ruangan'])
+        $jadwals = Jadwal::with([
+            'rombel:id,mata_kuliah_detail_id',
+            'rombel.mataKuliah:id,sks,tipe',
+            'ruangan:id,nama,tipe',
+        ])
             ->whereHas('rombel.mataKuliah', function ($q) use ($prodiNames) {
                 $q->whereIn('prodi', $prodiNames);
             })
             ->where('is_active', true)
             ->orderBy('hari')
             ->orderBy('jam_mulai')
-            ->get();
+            ->get(['id', 'rombel_id', 'ruangan_id', 'lokasi', 'hari', 'jam_mulai', 'is_manual']);
 
         $totalWajib = $mataKuliahFlat->filter(fn ($m) => strtolower((string) $m->tipe) === 'wajib')->count();
         $totalPilihan = $mataKuliahFlat->count() - $totalWajib;
@@ -111,11 +112,11 @@ class ProdiDashboardController extends Controller
             : 0;
 
         $stats = [
-            'total_dosen' => $dosens->count(),
+            'total_dosen' => $totalDosenCount,
             'total_mata_kuliah' => $mataKuliahFlat->count(),
             'total_wajib' => $totalWajib,
             'total_pilihan' => $totalPilihan,
-            'total_rombel' => $rombels->count(),
+            'total_rombel' => $totalRombelCount,
             'total_jadwal' => $jadwals->count(),
             'total_manual' => $totalManual,
             'total_otomatis' => $totalOtomatis,

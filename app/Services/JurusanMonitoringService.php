@@ -196,6 +196,7 @@ class JurusanMonitoringService
      */
     public function getDosensInJurusan(Jurusan $jurusan): EloquentCollection
     {
+        $prodis = $this->getProdiList($jurusan);
         $allAliases = $this->getAllProdiAliasesInJurusan($jurusan);
         $dosenIds = $this->getDosenIdsForProdiAliases($allAliases);
 
@@ -249,6 +250,7 @@ class JurusanMonitoringService
             ];
         }
 
+        $prodis = $this->getProdiList($jurusan);
         $allAliases = $this->getAllProdiAliasesInJurusan($jurusan);
 
         $totalDosen = count($this->getDosenIdsForProdiAliases($allAliases));
@@ -460,9 +462,19 @@ class JurusanMonitoringService
      */
     public function detectCrossProdiConflicts(Jurusan $jurusan): array
     {
+        $req = request();
+        $attrKey = '_jurusan_conflicts_'.$jurusan->id;
+        if ($req && $req->route() !== null && $req->attributes->has($attrKey)) {
+            return $req->attributes->get($attrKey);
+        }
+
         $prodis = $this->getProdiList($jurusan);
         $allAliases = $this->getAllProdiAliasesInJurusan($jurusan);
         if (empty($allAliases)) {
+            if ($req && $req->route() !== null) {
+                $req->attributes->set($attrKey, []);
+            }
+
             return [];
         }
 
@@ -549,6 +561,10 @@ class JurusanMonitoringService
                     }
                 }
             }
+        }
+
+        if ($req && $req->route() !== null) {
+            $req->attributes->set($attrKey, $conflicts);
         }
 
         return $conflicts;
