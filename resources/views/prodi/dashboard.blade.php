@@ -522,17 +522,6 @@
                             @endif
                         </div>
 
-                        {{-- Tanggapan yang Sudah Ada --}}
-                        @if($c->tanggapan_prodi)
-                            <div style="background:#f0fdf4; border:1px solid #bbf7d0; padding:12px 14px; border-radius:6px; margin-bottom:14px;">
-                                <strong style="display:block; font-size:0.82rem; color:#15803d; margin-bottom:4px; text-transform:uppercase;">Tanggapan Admin Prodi:</strong>
-                                <p style="margin:0; font-size:0.9rem; color:#14532d; line-height:1.5;">{{ $c->tanggapan_prodi }}</p>
-                                <span style="font-size:0.75rem; color:#166534; display:block; margin-top:4px;">
-                                    Oleh: {{ $c->penanggap->nama ?? 'Admin Prodi' }} ({{ $c->ditanggapi_pada ? $c->ditanggapi_pada->format('d/m/Y H:i') : '-' }})
-                                </span>
-                            </div>
-                        @endif
-
                         {{-- Form Tanggapan Admin Prodi --}}
                         <div class="catatan-form-box">
                             <h4 class="catatan-form-title">

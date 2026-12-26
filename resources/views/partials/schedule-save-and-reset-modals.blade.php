@@ -92,7 +92,7 @@
                 <div class="modal-form-row" style="margin-bottom:8px; flex-direction:column; align-items:stretch; gap:6px;">
                     <label for="save_schedule_notes" style="width:auto; font-size:13px;">Catatan (Opsional)</label>
                     <div class="modal-input-container" style="width:100%;">
-                        <textarea id="save_schedule_notes" name="notes" rows="3" maxlength="1000" placeholder="Tambahkan catatan versi atau keterangan jadwal ini..." style="width:100%; padding:10px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:13px; resize:vertical; font-family:inherit; box-sizing:border-box;"></textarea>
+                        <textarea id="save_schedule_notes" name="notes" rows="3" maxlength="1000" placeholder="Tambahkan catatan versi atau keterangan jadwal ini..." style="width:100%; padding:10px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:13px; resize:none; overflow-y:auto; font-family:inherit; box-sizing:border-box;"></textarea>
                     </div>
                 </div>
 

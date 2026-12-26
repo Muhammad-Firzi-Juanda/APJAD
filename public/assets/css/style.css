@@ -1286,8 +1286,10 @@ body.sidebar-collapsed .admin-sidebar {
 
 .modal-form-row textarea {
   min-height: 96px;
+  max-height: 180px;
   line-height: 1.5;
-  resize: vertical;
+  resize: none;
+  overflow-y: auto;
 }
 
 .modal-form-row input:has(+ .btn-toggle-password),
@@ -1320,7 +1322,7 @@ body.sidebar-collapsed .admin-sidebar {
 
 .catatan-textarea {
   width: 100%;
-  min-height: 82px;
+  height: 88px;
   padding: 10px 14px;
   border: 1.5px solid var(--border-color);
   border-radius: var(--radius-md);
@@ -1330,7 +1332,8 @@ body.sidebar-collapsed .admin-sidebar {
   background: #ffffff;
   color: var(--text-main);
   outline: none;
-  resize: vertical;
+  resize: none;
+  overflow-y: auto;
   transition: var(--transition);
   margin-bottom: 12px;
 }
