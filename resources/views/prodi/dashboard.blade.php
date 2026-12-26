@@ -483,8 +483,33 @@
                     @endif
                 </div>
 
+                @if($catatanList->isNotEmpty())
+                    @php
+                        $catatanTotalCount = $catatanList->count();
+                        $catatanSelesaiCount = $catatanList->where('status', 'Selesai')->count();
+                        $catatanAktifCount = $catatanTotalCount - $catatanSelesaiCount;
+                    @endphp
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px; background:#ffffff; border:1px solid #e2e8f0; border-radius:10px; padding:10px 14px;">
+                        <div style="display:flex; align-items:center; flex-wrap:wrap; gap:8px;">
+                            <button type="button" class="catatan-filter-btn active" data-filter="all" onclick="setCatatanFilter('all', this)"
+                                    style="padding:6px 13px; border-radius:7px; font-size:0.82rem; font-weight:700; cursor:pointer; border:1px solid #0860be; background:#0860be; color:#ffffff;">
+                                Semua ({{ $catatanTotalCount }})
+                            </button>
+                            <button type="button" class="catatan-filter-btn" data-filter="aktif" onclick="setCatatanFilter('aktif', this)"
+                                    style="padding:6px 13px; border-radius:7px; font-size:0.82rem; font-weight:700; cursor:pointer; border:1px solid #cbd5e1; background:#ffffff; color:#475569;">
+                                Perlu Tindak Lanjut ({{ $catatanAktifCount }})
+                            </button>
+                            <button type="button" class="catatan-filter-btn" data-filter="selesai" onclick="setCatatanFilter('selesai', this)"
+                                    style="padding:6px 13px; border-radius:7px; font-size:0.82rem; font-weight:700; cursor:pointer; border:1px solid #cbd5e1; background:#ffffff; color:#475569;">
+                                Selesai ({{ $catatanSelesaiCount }})
+                            </button>
+                        </div>
+                        <span id="catatanPageSummary" style="font-size:0.82rem; color:#64748b; font-weight:600;"></span>
+                    </div>
+                @endif
+
                 @forelse($catatanList as $c)
-                    <div class="table-card" style="margin-bottom:20px; padding:20px; border-radius:10px; border:1px solid #e2e8f0; background:#ffffff;">
+                    <div class="table-card prodi-catatan-item" data-catatan-group="{{ $c->status === 'Selesai' ? 'selesai' : 'aktif' }}" style="margin-bottom:20px; padding:20px; border-radius:10px; border:1px solid #e2e8f0; background:#ffffff;">
                         <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:8px; margin-bottom:12px; border-bottom:1px solid #f1f5f9; padding-bottom:10px;">
                             <div>
                                 <span style="display:inline-block; font-size:0.75rem; font-weight:700; padding:2px 8px; border-radius:4px; background:#f1f5f9; color:#334155; border:1px solid #cbd5e1; margin-bottom:6px;">
@@ -557,6 +582,17 @@
                         </p>
                     </div>
                 @endforelse
+
+                @if($catatanList->isNotEmpty())
+                    <div id="catatanFilterEmpty" class="table-card" style="display:none; text-align:center; padding:32px 20px; border-style:dashed; border-color:#cbd5e1; background:#f8fafc; border-radius:10px; margin-bottom:20px;">
+                        <h4 style="margin:0 0 4px; color:#475569;">Tidak Ada Catatan pada Filter Ini</h4>
+                        <p style="margin:0; font-size:0.86rem; color:#64748b;">Pilih filter lain di atas untuk melihat daftar catatan.</p>
+                    </div>
+                    <div id="catatanPaginationBar" style="display:none; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-top:4px; padding:12px 16px; background:#ffffff; border:1px solid #e2e8f0; border-radius:10px;">
+                        <span id="catatanPaginationInfo" style="font-size:0.83rem; color:#64748b; font-weight:600;"></span>
+                        <div id="catatanPaginationButtons" style="display:flex; align-items:center; flex-wrap:wrap; gap:6px;"></div>
+                    </div>
+                @endif
             </div>
         </section>
     </main>
@@ -656,5 +692,116 @@ function applyHashSection() {
 
 window.addEventListener('DOMContentLoaded', applyHashSection);
 window.addEventListener('hashchange', applyHashSection);
+
+// Pagination & Filter Status Catatan Jurusan (3 catatan per halaman)
+const CATATAN_PER_PAGE = 3;
+let currentCatatanFilter = 'all';
+let currentCatatanPage = 1;
+
+function setCatatanFilter(filter, btnEl) {
+    currentCatatanFilter = filter;
+    currentCatatanPage = 1;
+
+    document.querySelectorAll('.catatan-filter-btn').forEach(function (btn) {
+        const isActive = btn === btnEl || btn.dataset.filter === filter;
+        btn.classList.toggle('active', isActive);
+        btn.style.background = isActive ? '#0860be' : '#ffffff';
+        btn.style.color = isActive ? '#ffffff' : '#475569';
+        btn.style.borderColor = isActive ? '#0860be' : '#cbd5e1';
+    });
+
+    renderCatatanPagination();
+}
+
+function goToCatatanPage(page) {
+    currentCatatanPage = page;
+    renderCatatanPagination();
+    const section = document.getElementById('section-catatan');
+    if (section) {
+        section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+}
+
+function renderCatatanPagination() {
+    const items = Array.from(document.querySelectorAll('.prodi-catatan-item'));
+    if (items.length === 0) return;
+
+    const matching = items.filter(function (el) {
+        if (currentCatatanFilter === 'all') return true;
+        return el.dataset.catatanGroup === currentCatatanFilter;
+    });
+
+    const totalMatching = matching.length;
+    const totalPages = Math.max(1, Math.ceil(totalMatching / CATATAN_PER_PAGE));
+    if (currentCatatanPage > totalPages) currentCatatanPage = totalPages;
+
+    const startIdx = (currentCatatanPage - 1) * CATATAN_PER_PAGE;
+    const endIdx = startIdx + CATATAN_PER_PAGE;
+
+    items.forEach(function (el) {
+        el.style.display = 'none';
+    });
+
+    matching.forEach(function (el, idx) {
+        if (idx >= startIdx && idx < endIdx) {
+            el.style.display = 'block';
+        }
+    });
+
+    const emptyBox = document.getElementById('catatanFilterEmpty');
+    if (emptyBox) {
+        emptyBox.style.display = totalMatching === 0 ? 'block' : 'none';
+    }
+
+    const summaryEl = document.getElementById('catatanPageSummary');
+    if (summaryEl) {
+        if (totalMatching === 0) {
+            summaryEl.textContent = '0 catatan';
+        } else {
+            const shownEnd = Math.min(endIdx, totalMatching);
+            summaryEl.textContent = `Menampilkan ${startIdx + 1}-${shownEnd} dari ${totalMatching} catatan`;
+        }
+    }
+
+    const barEl = document.getElementById('catatanPaginationBar');
+    const infoEl = document.getElementById('catatanPaginationInfo');
+    const btnsEl = document.getElementById('catatanPaginationButtons');
+    if (!barEl || !infoEl || !btnsEl) return;
+
+    if (totalMatching <= CATATAN_PER_PAGE) {
+        barEl.style.display = 'none';
+        return;
+    }
+
+    barEl.style.display = 'flex';
+    infoEl.textContent = `Halaman ${currentCatatanPage} dari ${totalPages}`;
+    btnsEl.innerHTML = '';
+
+    const makeBtn = function (label, targetPage, disabled, active) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = label;
+        b.disabled = disabled;
+        b.style.cssText = 'padding:6px 12px; border-radius:7px; font-size:0.82rem; font-weight:600; border:1px solid '
+            + (active ? '#0860be' : '#cbd5e1') + '; background:'
+            + (active ? '#0860be' : (disabled ? '#f8fafc' : '#ffffff')) + '; color:'
+            + (active ? '#ffffff' : (disabled ? '#94a3b8' : '#334155')) + '; cursor:'
+            + (disabled ? 'not-allowed' : 'pointer') + ';';
+        if (!disabled && !active) {
+            b.addEventListener('click', function () {
+                goToCatatanPage(targetPage);
+            });
+        }
+        return b;
+    };
+
+    btnsEl.appendChild(makeBtn('‹ Sebelumnya', currentCatatanPage - 1, currentCatatanPage === 1, false));
+    for (let p = 1; p <= totalPages; p++) {
+        btnsEl.appendChild(makeBtn(String(p), p, false, p === currentCatatanPage));
+    }
+    btnsEl.appendChild(makeBtn('Berikutnya ›', currentCatatanPage + 1, currentCatatanPage === totalPages, false));
+}
+
+window.addEventListener('DOMContentLoaded', renderCatatanPagination);
 </script>
 @endsection
