@@ -534,23 +534,23 @@
                         @endif
 
                         {{-- Form Tanggapan Admin Prodi --}}
-                        <div style="margin-top:14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:14px 16px;">
-                            <h4 style="margin:0 0 10px; font-size:0.88rem; font-weight:700; color:#1e293b;">
+                        <div class="catatan-form-box">
+                            <h4 class="catatan-form-title">
                                 {{ $c->tanggapan_prodi ? 'Perbarui Tanggapan / Status Catatan:' : 'Beri Tanggapan / Tindak Lanjut:' }}
                             </h4>
                             <form action="{{ route('prodi.evaluasi.tanggapi', ['catatan' => $c->id]) }}" method="POST" style="margin:0;">
                                 @csrf
-                                <textarea name="tanggapan_prodi" rows="2" placeholder="Tuliskan tindak lanjut perbaikan atau penjelasan klarifikasi..." required style="width:100%; border-radius:7px; border:1px solid #cbd5e1; padding:9px 12px; font-family:inherit; font-size:0.88rem; line-height:1.45; background:#ffffff; color:#0f172a; resize:vertical; margin-bottom:10px; box-sizing:border-box;">{{ $c->tanggapan_prodi }}</textarea>
-                                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-                                    <div style="display:inline-flex; align-items:center; gap:8px;">
-                                        <label style="font-size:0.8rem; font-weight:700; color:#475569; margin:0; white-space:nowrap;">Ubah Status:</label>
-                                        <select name="status" style="height:36px; border-radius:7px; border:1px solid #cbd5e1; padding:0 12px; font-size:0.84rem; font-weight:600; background:#ffffff; color:#0f172a; cursor:pointer;">
+                                <textarea name="tanggapan_prodi" class="catatan-textarea" rows="3" placeholder="Tuliskan tindak lanjut perbaikan atau penjelasan klarifikasi..." required>{{ $c->tanggapan_prodi }}</textarea>
+                                <div class="catatan-form-footer">
+                                    <div class="catatan-status-group">
+                                        <label class="catatan-status-label">Ubah Status:</label>
+                                        <select name="status" class="catatan-select">
                                             <option value="Sedang ditinjau" {{ $c->status === 'Sedang ditinjau' ? 'selected' : '' }}>Sedang ditinjau</option>
                                             <option value="Ditanggapi" {{ $c->status === 'Ditanggapi' ? 'selected' : '' }}>Ditanggapi</option>
                                             <option value="Selesai" {{ $c->status === 'Selesai' ? 'selected' : '' }}>Selesai</option>
                                         </select>
                                     </div>
-                                    <button type="submit" class="btn-primary" style="display:inline-flex; align-items:center; justify-content:center; height:36px; font-size:0.84rem; font-weight:600; padding:0 18px; border-radius:7px; cursor:pointer;">
+                                    <button type="submit" class="btn-primary" style="display:inline-flex; align-items:center; justify-content:center; height:38px; font-size:0.86rem; font-weight:600; padding:0 18px; border-radius:8px; cursor:pointer;">
                                         {{ $c->tanggapan_prodi ? 'Perbarui Tanggapan' : 'Kirim Tanggapan' }}
                                     </button>
                                 </div>

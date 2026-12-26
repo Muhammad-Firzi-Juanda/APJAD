@@ -1270,7 +1270,8 @@ body.sidebar-collapsed .admin-sidebar {
 }
 
 .modal-form-row input,
-.modal-form-row select {
+.modal-form-row select,
+.modal-form-row textarea {
   width: 100%;
   padding: 10px 16px;
   border: 1.5px solid var(--border-color);
@@ -1283,13 +1284,100 @@ body.sidebar-collapsed .admin-sidebar {
   transition: var(--transition);
 }
 
+.modal-form-row textarea {
+  min-height: 96px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
 .modal-form-row input:has(+ .btn-toggle-password),
 .modal-form-row input[type="password"] {
   padding-right: 44px;
 }
 
 .modal-form-row input:focus,
-.modal-form-row select:focus {
+.modal-form-row select:focus,
+.modal-form-row textarea:focus {
+  border-color: var(--primary-blue);
+  box-shadow: 0 0 0 3px rgba(8, 96, 190, 0.12);
+}
+
+/* Catatan & Tanggapan Form Controls */
+.catatan-form-box {
+  margin-top: 14px;
+  background: #f8fafc;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  padding: 16px;
+}
+
+.catatan-form-title {
+  margin: 0 0 10px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #1e293b;
+}
+
+.catatan-textarea {
+  width: 100%;
+  min-height: 82px;
+  padding: 10px 14px;
+  border: 1.5px solid var(--border-color);
+  border-radius: var(--radius-md);
+  font-family: var(--font-sans);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  background: #ffffff;
+  color: var(--text-main);
+  outline: none;
+  resize: vertical;
+  transition: var(--transition);
+  margin-bottom: 12px;
+}
+
+.catatan-textarea:focus {
+  border-color: var(--primary-blue);
+  box-shadow: 0 0 0 3px rgba(8, 96, 190, 0.12);
+}
+
+.catatan-form-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.catatan-status-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.catatan-status-label {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #475569;
+  margin: 0;
+  white-space: nowrap;
+}
+
+.catatan-select {
+  height: 38px;
+  padding: 0 12px;
+  border: 1.5px solid var(--border-color);
+  border-radius: var(--radius-md);
+  font-family: var(--font-sans);
+  font-size: 0.86rem;
+  font-weight: 600;
+  background: #ffffff;
+  color: var(--text-main);
+  outline: none;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.catatan-select:focus {
   border-color: var(--primary-blue);
   box-shadow: 0 0 0 3px rgba(8, 96, 190, 0.12);
 }
