@@ -468,151 +468,113 @@
             </div>
 
             {{-- ============ SECTION: CATATAN JURUSAN ============ --}}
-            <div id="section-catatan" class="content-section" style="margin-top: 8px; display: none;">
-                <div class="tab-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
+            <div id="section-catatan" class="content-section" style="margin-top: 32px; display: none;">
+                <div class="tab-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
                     <div>
-                        <h2 style="margin:0; font-size:1.3rem; color:#0f172a;">Catatan &amp; Rekomendasi dari Admin Jurusan</h2>
+                        <h2>Catatan & Rekomendasi dari Admin Jurusan</h2>
                         <p style="margin:2px 0 0; font-size:0.88rem; color:#64748b;">
-                            Daftar catatan evaluasi jadwal dari Admin Jurusan yang perlu ditindaklanjuti.
+                            Daftar catatan evaluasi dan rekomendasi perbaikan jadwal dari Admin Jurusan yang perlu ditindaklanjuti.
                         </p>
                     </div>
                     @if(!empty($catatanPendingCount) && $catatanPendingCount > 0)
-                        <span style="display:inline-block; padding:5px 13px; background:#fef3c7; color:#b45309; border-radius:20px; font-weight:700; font-size:0.82rem; border:1px solid #fde68a;">
+                        <span style="display:inline-block; padding:4px 12px; background:#fef3c7; color:#b45309; border-radius:20px; font-weight:700; font-size:0.82rem; border:1px solid #fde68a;">
                             {{ $catatanPendingCount }} Catatan Menunggu Tindak Lanjut
                         </span>
                     @endif
                 </div>
 
-                @if($catatanList->isEmpty())
+                @forelse($catatanList as $c)
+                    <div class="table-card" style="margin-bottom:20px; padding:20px; border-radius:10px; border:1px solid #e2e8f0; background:#ffffff;">
+                        <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:8px; margin-bottom:12px; border-bottom:1px solid #f1f5f9; padding-bottom:10px;">
+                            <div>
+                                <span style="display:inline-block; font-size:0.75rem; font-weight:700; padding:2px 8px; border-radius:4px; background:#f1f5f9; color:#334155; border:1px solid #cbd5e1; margin-bottom:6px;">
+                                    {{ $c->kategori }}
+                                </span>
+                                <h3 style="margin:0; font-size:1.05rem; color:#0f172a; font-weight:700;">{{ $c->judul }}</h3>
+                                <p style="margin:2px 0 0; font-size:0.8rem; color:#64748b;">
+                                    Dikirim oleh: <strong>{{ $c->pengirim->nama ?? 'Admin Jurusan' }}</strong> pada {{ $c->created_at->format('d/m/Y H:i') }} WIB
+                                </p>
+                            </div>
+                            <div>
+                                @php
+                                    $stColor = match($c->status) {
+                                        'Menunggu tanggapan' => 'background:#fef3c7; color:#b45309; border:1px solid #fde68a;',
+                                        'Sedang ditinjau' => 'background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd;',
+                                        'Ditanggapi' => 'background:#f3e8ff; color:#7e22ce; border:1px solid #e9d5ff;',
+                                        'Selesai' => 'background:#dcfce7; color:#15803d; border:1px solid #bbf7d0;',
+                                        default => '',
+                                    };
+                                @endphp
+                                <span style="display:inline-block; font-size:0.8rem; padding:4px 10px; border-radius:12px; font-weight:700; {{ $stColor }}">
+                                    {{ $c->status }}
+                                </span>
+                            </div>
+                        </div>
+
+                        {{-- Isi Rekomendasi Jurusan --}}
+                        <div style="background:#f8fafc; border-left:4px solid #0860be; padding:12px 14px; border-radius:0 6px 6px 0; margin-bottom:14px;">
+                            <strong style="display:block; font-size:0.82rem; color:#0860be; margin-bottom:4px; text-transform:uppercase;">Catatan & Rekomendasi Jurusan:</strong>
+                            <p style="margin:0; font-size:0.9rem; color:#1e293b; line-height:1.5;">{{ $c->catatan_rekomendasi }}</p>
+                            @if($c->jadwal)
+                                <div style="margin-top:8px; font-size:0.8rem; color:#475569;">
+                                    <strong>Jadwal Terkait:</strong> {{ $c->jadwal->rombel->mataKuliah->nama_mk ?? '-' }} ({{ $c->jadwal->kelas_label }}) &middot; {{ $c->jadwal->hari }}, {{ substr($c->jadwal->jam_mulai,0,5) }}-{{ substr($c->jadwal->jam_selesai,0,5) }} &middot; Dosen: {{ $c->jadwal->dosen->nama ?? '-' }}
+                                </div>
+                            @endif
+                        </div>
+
+                        {{-- Tanggapan yang Sudah Ada --}}
+                        @if($c->tanggapan_prodi)
+                            <div style="background:#f0fdf4; border:1px solid #bbf7d0; padding:12px 14px; border-radius:6px; margin-bottom:14px;">
+                                <strong style="display:block; font-size:0.82rem; color:#15803d; margin-bottom:4px; text-transform:uppercase;">Tanggapan Admin Prodi:</strong>
+                                <p style="margin:0; font-size:0.9rem; color:#14532d; line-height:1.5;">{{ $c->tanggapan_prodi }}</p>
+                                <span style="font-size:0.75rem; color:#166534; display:block; margin-top:4px;">
+                                    Oleh: {{ $c->penanggap->nama ?? 'Admin Prodi' }} ({{ $c->ditanggapi_pada ? $c->ditanggapi_pada->format('d/m/Y H:i') : '-' }})
+                                </span>
+                            </div>
+                        @endif
+
+                        {{-- Form Tanggapan Admin Prodi --}}
+                        <div style="margin-top:14px; background:#ffffff; border:1px dashed #cbd5e1; border-radius:6px; padding:14px;">
+                            <h4 style="margin:0 0 10px; font-size:0.88rem; color:#1e293b;">
+                                {{ $c->tanggapan_prodi ? 'Perbarui Tanggapan / Status Catatan:' : 'Beri Tanggapan / Tindak Lanjut:' }}
+                            </h4>
+                            <form action="{{ route('prodi.evaluasi.tanggapi', ['catatan' => $c->id]) }}" method="POST">
+                                @csrf
+                                <div style="display:grid; grid-template-columns: 1fr 200px; gap:12px; margin-bottom:10px;">
+                                    <div>
+                                        <textarea name="tanggapan_prodi" rows="2" placeholder="Tuliskan tindak lanjut perbaikan atau penjelasan klarifikasi..." required style="width:100%; border-radius:6px; border:1px solid #cbd5e1; padding:8px 10px; font-family:inherit; font-size:0.88rem;">{{ $c->tanggapan_prodi }}</textarea>
+                                    </div>
+                                    <div style="display:flex; flex-direction:column; justify-content:space-between;">
+                                        <div>
+                                            <label style="display:block; font-size:0.75rem; font-weight:700; color:#475569; margin-bottom:4px;">Ubah Status:</label>
+                                            <select name="status" style="width:100%; height:34px; border-radius:6px; border:1px solid #cbd5e1; padding:0 8px; font-size:0.82rem;">
+                                                <option value="Sedang ditinjau" {{ $c->status === 'Sedang ditinjau' ? 'selected' : '' }}>Sedang ditinjau</option>
+                                                <option value="Ditanggapi" {{ $c->status === 'Ditanggapi' ? 'selected' : '' }}>Ditanggapi</option>
+                                                <option value="Selesai" {{ $c->status === 'Selesai' ? 'selected' : '' }}>Selesai</option>
+                                            </select>
+                                        </div>
+                                        <button type="submit" class="btn-primary" style="height:34px; font-size:0.82rem; font-weight:600; padding:0 12px; border-radius:6px;">
+                                            Kirim Tanggapan
+                                        </button>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                @empty
                     <div class="table-card" style="text-align:center; padding:40px 20px; border-style:dashed; border-color:#cbd5e1; background:#f8fafc; border-radius:10px;">
-                        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="1.5" style="margin:0 auto 8px;">
+                        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="1.5" style="margin:0 auto 10px;">
                             <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
                         </svg>
                         <h4 style="margin:0 0 4px; color:#475569;">Belum Ada Catatan Evaluasi dari Jurusan</h4>
-                        <p style="margin:0; font-size:0.86rem; color:#64748b;">
+                        <p style="margin:0; font-size:0.88rem; color:#64748b;">
                             Jadwal Anda saat ini tidak memiliki catatan atau rekomendasi evaluasi dari Admin Jurusan.
                         </p>
                     </div>
-                @else
-                    <div class="table-card">
-                        <div class="table-responsive">
-                            <table class="data-table" style="table-layout: auto;">
-                                <thead>
-                                    <tr>
-                                        <th style="width:44px; text-align:center;">No</th>
-                                        <th style="width:190px;">Info &amp; Kategori</th>
-                                        <th>Judul &amp; Rekomendasi Jurusan</th>
-                                        <th style="width:270px;">Status &amp; Tanggapan Prodi</th>
-                                        <th style="width:110px; text-align:right;">Aksi</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @foreach($catatanList as $i => $c)
-                                        @php
-                                            $stColor = match($c->status) {
-                                                'Menunggu tanggapan' => 'background:#fef3c7; color:#b45309; border:1px solid #fde68a;',
-                                                'Sedang ditinjau' => 'background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd;',
-                                                'Ditanggapi' => 'background:#f3e8ff; color:#7e22ce; border:1px solid #e9d5ff;',
-                                                'Selesai' => 'background:#dcfce7; color:#15803d; border:1px solid #bbf7d0;',
-                                                default => '',
-                                            };
-                                        @endphp
-                                        <tr>
-                                            <td style="text-align:center; vertical-align:top; color:#64748b; font-size:0.85rem;">{{ $i + 1 }}</td>
-                                            <td style="vertical-align:top; font-size:0.82rem; color:#64748b;">
-                                                <div style="font-weight:700; color:#0f172a;">{{ $c->created_at->format('d/m/Y') }} &middot; {{ $c->created_at->format('H:i') }}</div>
-                                                <div style="font-size:0.76rem; color:#64748b; margin-bottom:6px;">{{ $c->pengirim->nama ?? 'Admin Jurusan' }}</div>
-                                                <span style="display:inline-block; font-size:0.73rem; padding:3px 8px; border-radius:6px; background:#f8fafc; color:#1e293b; font-weight:700; border:1px solid #cbd5e1; line-height:1.3;">
-                                                    {{ $c->kategori }}
-                                                </span>
-                                            </td>
-                                            <td style="vertical-align:top; word-break:break-word; overflow-wrap:anywhere;">
-                                                <div style="font-weight:700; color:#0f172a; font-size:0.94rem; margin-bottom:4px; line-height:1.35;">{{ $c->judul }}</div>
-                                                <div style="font-size:0.86rem; color:#475569; line-height:1.5;">{{ Str::limit($c->catatan_rekomendasi, 180) }}</div>
-                                                @if($c->jadwal)
-                                                    <div style="margin-top:7px; font-size:0.78rem; color:#0369a1; background:#f0f9ff; border:1px solid #bae6fd; padding:4px 8px; border-radius:5px; display:inline-block; line-height:1.35;">
-                                                        <strong>Jadwal:</strong> {{ $c->jadwal->rombel->mataKuliah->nama_mk ?? '-' }} ({{ $c->jadwal->kelas_label }}) &middot; {{ $c->jadwal->hari }}, {{ substr($c->jadwal->jam_mulai,0,5) }}-{{ substr($c->jadwal->jam_selesai,0,5) }} &middot; {{ $c->jadwal->dosen->nama ?? '-' }}
-                                                    </div>
-                                                @endif
-                                            </td>
-                                            <td style="vertical-align:top; word-break:break-word; overflow-wrap:anywhere;">
-                                                <div style="margin-bottom:6px;">
-                                                    <span style="display:inline-block; font-size:0.74rem; padding:3px 10px; border-radius:12px; font-weight:700; white-space:nowrap; {{ $stColor }}">
-                                                        {{ $c->status }}
-                                                    </span>
-                                                </div>
-                                                @if($c->tanggapan_prodi)
-                                                    <div style="background:#f0fdf4; border:1px solid #bbf7d0; padding:7px 10px; border-radius:6px; font-size:0.82rem; color:#166534;">
-                                                        <p style="margin:0 0 3px; font-weight:600; line-height:1.4;">{{ Str::limit($c->tanggapan_prodi, 120) }}</p>
-                                                        <span style="font-size:0.72rem; color:#15803d;">
-                                                            {{ $c->penanggap->nama ?? 'Admin Prodi' }} ({{ $c->ditanggapi_pada ? $c->ditanggapi_pada->format('d/m/Y H:i') : '-' }})
-                                                        </span>
-                                                    </div>
-                                                @else
-                                                    <span style="color:#94a3b8; font-style:italic; font-size:0.82rem;">Belum ada tanggapan</span>
-                                                @endif
-                                            </td>
-                                            <td style="vertical-align:top; text-align:right; white-space:nowrap;">
-                                                <button type="button"
-                                                        class="btn-primary"
-                                                        style="padding:7px 13px; font-size:0.8rem; font-weight:600; border-radius:6px;"
-                                                        data-action="{{ route('prodi.evaluasi.tanggapi', ['catatan' => $c->id]) }}"
-                                                        data-judul="{{ $c->judul }}"
-                                                        data-rekomendasi="{{ $c->catatan_rekomendasi }}"
-                                                        data-tanggapan="{{ $c->tanggapan_prodi ?? '' }}"
-                                                        data-status="{{ $c->status }}"
-                                                        onclick="openTanggapanModal(this)">
-                                                    {{ $c->tanggapan_prodi ? 'Perbarui' : 'Tanggapi' }}
-                                                </button>
-                                            </td>
-                                        </tr>
-                                    @endforeach
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                @endif
+                @endforelse
             </div>
         </section>
     </main>
-</div>
-
-{{-- MODAL: TANGGAPI CATATAN JURUSAN --}}
-<div class="modal-backdrop" id="modalTanggapanCatatan">
-    <div class="modal-window" style="max-width:600px;">
-        <div class="modal-header-blue">
-            <h3 id="modalTanggapanTitle">Tanggapi Catatan Jurusan</h3>
-        </div>
-        <div class="modal-body" style="padding:20px;">
-            <div style="background:#f8fafc; border-left:4px solid #0860be; padding:12px 14px; border-radius:0 6px 6px 0; margin-bottom:16px; max-height:200px; overflow-y:auto;">
-                <div id="modalCatatanJudul" style="font-weight:700; color:#0f172a; font-size:0.95rem; margin-bottom:4px; word-break:break-word;"></div>
-                <div id="modalCatatanRekomendasi" style="font-size:0.86rem; color:#475569; line-height:1.5; white-space:pre-line; word-break:break-word;"></div>
-            </div>
-            <form id="formTanggapanCatatan" method="POST" class="modal-form">
-                @csrf
-                <div class="modal-form-row">
-                    <label for="modal_tanggapan_prodi">Tanggapan / Tindak Lanjut <span style="color:#ef4444;">*</span></label>
-                    <div class="modal-input-container">
-                        <textarea id="modal_tanggapan_prodi" name="tanggapan_prodi" rows="3" placeholder="Tuliskan tindak lanjut perbaikan atau penjelasan klarifikasi..." required style="width:100%; border-radius:6px; border:1px solid #cbd5e1; padding:8px 10px; font-family:inherit; font-size:0.9rem;"></textarea>
-                    </div>
-                </div>
-                <div class="modal-form-row">
-                    <label for="modal_status_catatan">Status Catatan</label>
-                    <div class="modal-input-container">
-                        <select id="modal_status_catatan" name="status" style="width:100%; height:38px; border-radius:6px; border:1px solid #cbd5e1; padding:0 10px; font-size:0.9rem; background:#fff;">
-                            <option value="Sedang ditinjau">Sedang ditinjau</option>
-                            <option value="Ditanggapi">Ditanggapi</option>
-                            <option value="Selesai">Selesai</option>
-                        </select>
-                    </div>
-                </div>
-                <div class="modal-footer-buttons">
-                    <button type="button" class="btn-modal-cancel" onclick="closeModal('modalTanggapanCatatan')">Batal</button>
-                    <button type="submit" class="btn-modal-submit">Simpan Tanggapan</button>
-                </div>
-            </form>
-        </div>
-    </div>
 </div>
 
 {{-- MODAL: EDIT PROFILE --}}
@@ -670,26 +632,6 @@
 </div>
 
 <script>
-function openTanggapanModal(btn) {
-    const form = document.getElementById('formTanggapanCatatan');
-    const judulEl = document.getElementById('modalCatatanJudul');
-    const rekomEl = document.getElementById('modalCatatanRekomendasi');
-    const textareaEl = document.getElementById('modal_tanggapan_prodi');
-    const statusEl = document.getElementById('modal_status_catatan');
-    const titleEl = document.getElementById('modalTanggapanTitle');
-
-    if (form) form.action = btn.dataset.action || '';
-    if (judulEl) judulEl.textContent = btn.dataset.judul || '';
-    if (rekomEl) rekomEl.textContent = btn.dataset.rekomendasi || '';
-    if (textareaEl) textareaEl.value = btn.dataset.tanggapan || '';
-    if (titleEl) titleEl.textContent = btn.dataset.tanggapan ? 'Perbarui Tanggapan Catatan' : 'Tanggapi Catatan Jurusan';
-    if (statusEl) {
-        const currentStatus = btn.dataset.status || 'Ditanggapi';
-        statusEl.value = ['Sedang ditinjau', 'Ditanggapi', 'Selesai'].includes(currentStatus) ? currentStatus : 'Ditanggapi';
-    }
-    openModal('modalTanggapanCatatan');
-}
-
 function openModal(id) {
     const el = document.getElementById(id);
     if (el) el.classList.add('show');
