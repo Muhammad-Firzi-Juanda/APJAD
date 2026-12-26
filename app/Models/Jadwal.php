@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 
 class Jadwal extends Model
 {
@@ -161,10 +162,10 @@ class Jadwal extends Model
     /**
      * Ambil daftar label kelas unik yang tersedia dari koleksi jadwal.
      *
-     * @param  \Illuminate\Support\Collection<int, Jadwal>  $jadwals
-     * @return \Illuminate\Support\Collection<int, string>
+     * @param  Collection<int, Jadwal>  $jadwals
+     * @return Collection<int, string>
      */
-    public static function extractAvailableKelas(\Illuminate\Support\Collection $jadwals): \Illuminate\Support\Collection
+    public static function extractAvailableKelas(Collection $jadwals): Collection
     {
         return $jadwals
             ->map(fn (self $j) => strtoupper(trim($j->kelas_label)))
@@ -177,10 +178,10 @@ class Jadwal extends Model
     /**
      * Filter koleksi jadwal berdasarkan label kelas terpilih.
      *
-     * @param  \Illuminate\Support\Collection<int, Jadwal>  $jadwals
-     * @return \Illuminate\Support\Collection<int, Jadwal>
+     * @param  Collection<int, Jadwal>  $jadwals
+     * @return Collection<int, Jadwal>
      */
-    public static function filterCollectionByKelas(\Illuminate\Support\Collection $jadwals, ?string $kelas): \Illuminate\Support\Collection
+    public static function filterCollectionByKelas(Collection $jadwals, ?string $kelas): Collection
     {
         $target = strtoupper(trim((string) $kelas));
         if ($target === '' || $target === 'ALL') {

@@ -1,4 +1,4 @@
-﻿// assets/js/app.js
+// assets/js/app.js
 
 document.addEventListener('DOMContentLoaded', function() {
     // Escape key closes modals
@@ -265,6 +265,11 @@ function togglePasswordVisibilityModal(fieldId, button) {
     function initAlert(el) {
         var isError = el.classList.contains('error');
         var delay   = isError ? DELAY_ERROR : DELAY_SUCCESS;
+
+        // Hapus tombol close manual di Blade agar tidak duplikat dengan .flash-alert__close
+        el.querySelectorAll('button[onclick*="parentElement.remove"], .flash-alert__close').forEach(function (existingBtn) {
+            existingBtn.remove();
+        });
 
         el.style.maxHeight = el.scrollHeight + 'px';
 

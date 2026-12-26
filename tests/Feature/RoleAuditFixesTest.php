@@ -15,6 +15,7 @@ use App\Models\Rombel;
 use App\Models\Ruangan;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 class RoleAuditFixesTest extends TestCase
@@ -50,12 +51,12 @@ class RoleAuditFixesTest extends TestCase
         $this->actingAs($admin)->get('/logout')->assertStatus(405);
 
         // Route legacy/duplikat sudah dihapus
-        $this->assertFalse(\Illuminate\Support\Facades\Route::has('prodi.jadwal.store'));
-        $this->assertFalse(\Illuminate\Support\Facades\Route::has('jadwal-kuliah.index'));
-        $this->assertFalse(\Illuminate\Support\Facades\Route::has('password.change'));
-        $this->assertFalse(\Illuminate\Support\Facades\Route::has('fakultas.index'));
-        $this->assertFalse(\Illuminate\Support\Facades\Route::has('jurusan.index'));
-        $this->assertFalse(\Illuminate\Support\Facades\Route::has('prodi.index'));
+        $this->assertFalse(Route::has('prodi.jadwal.store'));
+        $this->assertFalse(Route::has('jadwal-kuliah.index'));
+        $this->assertFalse(Route::has('password.change'));
+        $this->assertFalse(Route::has('fakultas.index'));
+        $this->assertFalse(Route::has('jurusan.index'));
+        $this->assertFalse(Route::has('prodi.index'));
     }
 
     public function test_super_admin_readonly_account_list_hides_create_buttons(): void

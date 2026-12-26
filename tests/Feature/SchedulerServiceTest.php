@@ -94,6 +94,8 @@ class SchedulerServiceTest extends TestCase
 
         $jadwal = $this->semuaJadwal();
 
+        $this->assertNotEmpty($jadwal, 'Seharusnya ada jadwal yang terbentuk untuk pengecekan bentrok dosen.');
+
         for ($i = 0; $i < count($jadwal); $i++) {
             for ($k = $i + 1; $k < count($jadwal); $k++) {
                 $a = $jadwal[$i];
@@ -144,6 +146,8 @@ class SchedulerServiceTest extends TestCase
         $this->generate();
 
         $jadwal = $this->semuaJadwal();
+
+        $this->assertNotEmpty($jadwal, 'Seharusnya ada jadwal yang terbentuk untuk pengecekan bentrok dosen.');
 
         for ($i = 0; $i < count($jadwal); $i++) {
             for ($k = $i + 1; $k < count($jadwal); $k++) {
@@ -424,6 +428,8 @@ class SchedulerServiceTest extends TestCase
 
         $jadwal = $this->semuaJadwal();
 
+        $this->assertNotEmpty($jadwal, 'Seharusnya ada jadwal yang terbentuk untuk pengecekan bentrok dosen.');
+
         for ($i = 0; $i < count($jadwal); $i++) {
             for ($k = $i + 1; $k < count($jadwal); $k++) {
                 $a = $jadwal[$i];
@@ -628,6 +634,8 @@ class SchedulerServiceTest extends TestCase
         $service->generate(3, 'Informatika');
 
         $jadwal = $this->semuaJadwal();
+
+        $this->assertNotEmpty($jadwal, 'Seharusnya ada jadwal yang terbentuk untuk pengecekan bentrok dosen.');
 
         for ($i = 0; $i < count($jadwal); $i++) {
             for ($k = $i + 1; $k < count($jadwal); $k++) {

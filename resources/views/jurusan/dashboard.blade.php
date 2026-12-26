@@ -168,25 +168,18 @@
 
             {{-- Alert Bentrok Dosen Lintas-Prodi / Fakultas jika ditemukan --}}
             @if (!empty($conflicts))
-                <div style="background:#fffbeb; border:1px solid #fde68a; border-left:5px solid #f59e0b; padding:16px 20px; border-radius:8px; margin-bottom:24px;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
-                        <div style="display:flex; align-items:center; gap:12px;">
-                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path>
-                                <line x1="12" y1="9" x2="12" y2="13"></line>
-                                <line x1="12" y1="17" x2="12.01" y2="17"></line>
-                            </svg>
-                            <div>
-                                <h4 style="margin:0; font-size:1rem; color:#92400e; font-weight:700;">Perhatian: Terdeteksi {{ count($conflicts) }} Potensi Jadwal Mengajar Dosen Tumpang-Tindih</h4>
-                                <p style="margin:4px 0 0; font-size:0.875rem; color:#b45309;">
-                                    Terdapat dosen yang terplot di lebih dari satu kelas/prodi/fakultas pada hari dan interval jam yang sama. Silakan tinjau dan beri catatan evaluasi.
-                                </p>
-                            </div>
-                        </div>
-                        <a href="{{ route('jurusan.jadwal') }}" style="padding:7px 14px; background:#f59e0b; color:#fff; border-radius:6px; font-weight:600; font-size:0.82rem; text-decoration:none; white-space:nowrap;">
-                            Lihat Rincian Bentrok &rarr;
-                        </a>
+                <div style="background:#fffbeb; border:1px solid #fde68a; border-left:4px solid #f59e0b; padding:10px 16px; border-radius:8px; margin-bottom:18px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                    <div style="display:flex; align-items:center; gap:10px; font-size:0.88rem; color:#92400e; font-weight:600;">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
+                            <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path>
+                            <line x1="12" y1="9" x2="12" y2="13"></line>
+                            <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                        </svg>
+                        <span>Terdeteksi <strong>{{ count($conflicts) }}</strong> potensi jadwal mengajar dosen tumpang-tindih.</span>
                     </div>
+                    <a href="{{ route('jurusan.jadwal') }}" style="padding:6px 12px; background:#f59e0b; color:#fff; border-radius:6px; font-weight:600; font-size:0.8rem; text-decoration:none; white-space:nowrap;">
+                        Lihat Rincian Bentrok &rarr;
+                    </a>
                 </div>
             @endif
 

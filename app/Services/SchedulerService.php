@@ -7,7 +7,6 @@ use App\Models\Laboratory;
 use App\Models\MataKuliahDetail;
 use App\Models\Prodi;
 use App\Models\Rombel;
-use App\Models\Room;
 use App\Models\Ruangan;
 use App\Models\StudyProgramLaboratory;
 use App\Models\StudyProgramRoom;
@@ -1248,6 +1247,7 @@ class SchedulerService
 
                 if ($this->cohortBentrok($cohort, $slot)) {
                     $blockedCohort++;
+
                     continue;
                 }
 
@@ -2213,7 +2213,7 @@ class SchedulerService
     }
 
     /* ------------------------------------------------------------------ */
-    /* Post-Placement Optimizer: Kedekatan Jadwal Dosen Ketua             */
+    /* Post-Placement Optimizer: Kedekatan Jadwal Dosen Ketua */
     /* ------------------------------------------------------------------ */
 
     /**

@@ -13,6 +13,7 @@ use App\Models\Rombel;
 use App\Models\Ruangan;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 class JurusanMonitoringTest extends TestCase
@@ -252,7 +253,7 @@ class JurusanMonitoringTest extends TestCase
 
     public function test_jurusan_laporan_route_is_removed_and_sidebar_is_streamlined(): void
     {
-        $this->assertFalse(\Illuminate\Support\Facades\Route::has('jurusan.laporan'));
+        $this->assertFalse(Route::has('jurusan.laporan'));
 
         $laporanRes = $this->actingAs($this->userJtei)->get('/jurusan/laporan');
         $this->assertTrue(in_array($laporanRes->getStatusCode(), [404, 405], true));

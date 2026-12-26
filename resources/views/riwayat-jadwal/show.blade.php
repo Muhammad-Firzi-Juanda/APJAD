@@ -165,9 +165,8 @@
 
         <section class="admin-content">
             @if(session('flash_error'))
-                <div class="no-print" style="background:#fee2e2; border:1px solid #fca5a5; color:#b91c1c; padding:12px 16px; border-radius:8px; margin-bottom:20px; display:flex; justify-content:space-between; align-items:center;">
+                <div class="flash-alert error no-print">
                     <span>{{ session('flash_error') }}</span>
-                    <button type="button" onclick="this.parentElement.remove()" style="background:none;border:none;cursor:pointer;color:#b91c1c;font-weight:700;">✕</button>
                 </div>
             @endif
 

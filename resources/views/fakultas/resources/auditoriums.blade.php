@@ -19,16 +19,14 @@
 
         <section class="admin-content">
             @if(session('flash_success'))
-                <div style="background:#dcfce7; border:1px solid #86efac; color:#15803d; padding:12px 16px; border-radius:8px; margin-bottom:20px; display:flex; justify-content:space-between; align-items:center;">
+                <div class="flash-alert success">
                     <span>{{ session('flash_success') }}</span>
-                    <button type="button" onclick="this.parentElement.remove()" style="background:none;border:none;cursor:pointer;color:#15803d;font-weight:700;">✕</button>
                 </div>
             @endif
 
             @if(session('flash_error'))
-                <div style="background:#fee2e2; border:1px solid #fca5a5; color:#b91c1c; padding:12px 16px; border-radius:8px; margin-bottom:20px; display:flex; justify-content:space-between; align-items:center;">
+                <div class="flash-alert error">
                     <span>{{ session('flash_error') }}</span>
-                    <button type="button" onclick="this.parentElement.remove()" style="background:none;border:none;cursor:pointer;color:#b91c1c;font-weight:700;">✕</button>
                 </div>
             @endif
 

@@ -200,7 +200,7 @@ class JurusanMonitoringService
         $dosenIds = $this->getDosenIdsForProdiAliases($allAliases);
 
         if (empty($dosenIds)) {
-            return new EloquentCollection();
+            return new EloquentCollection;
         }
 
         return Dosen::whereIn('id', $dosenIds)

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Services\MataKuliahImportService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Tests\TestCase;
@@ -240,7 +241,7 @@ class MataKuliahImportTest extends TestCase
         file_put_contents($path, $csv);
 
         try {
-            $importer = app(\App\Services\MataKuliahImportService::class);
+            $importer = app(MataKuliahImportService::class);
             $result = $importer->import($path);
 
             $this->assertSame(3, $result['created']);

@@ -6,7 +6,6 @@ use App\Enums\UserRole;
 use App\Models\Dosen;
 use App\Models\Jadwal;
 use App\Models\Laboratory;
-use App\Models\MataKuliah;
 use App\Models\MataKuliahDetail;
 use App\Models\Prodi;
 use App\Models\Rombel;
@@ -19,6 +18,7 @@ use App\Services\SchedulerService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
@@ -39,9 +39,9 @@ class ProdiCourseController extends Controller
     }
 
     /**
-     * @return \Illuminate\Support\Collection<int, Prodi>
+     * @return Collection<int, Prodi>
      */
-    private function getAllActiveProdis(): \Illuminate\Support\Collection
+    private function getAllActiveProdis(): Collection
     {
         $prodis = Prodi::with(['jurusan', 'fakultas'])
             ->where('status', 'ACTIVE')
@@ -55,7 +55,7 @@ class ProdiCourseController extends Controller
         return $prodis;
     }
 
-    private function resolveProdiForCourse(?MataKuliahDetail $mataKuliah, \Illuminate\Support\Collection $prodis): ?Prodi
+    private function resolveProdiForCourse(?MataKuliahDetail $mataKuliah, Collection $prodis): ?Prodi
     {
         if (! $mataKuliah) {
             return null;
@@ -1086,9 +1086,9 @@ class ProdiCourseController extends Controller
      * secara eksklusif ke Prodi ini di halaman Ruangan & Laboratorium.
      *
      * @return array{
-     *   classrooms: \Illuminate\Support\Collection<int, Ruangan>,
-     *   labs: \Illuminate\Support\Collection<int, Ruangan>,
-     *   all: \Illuminate\Support\Collection<int, Ruangan>,
+     *   classrooms: Collection<int, Ruangan>,
+     *   labs: Collection<int, Ruangan>,
+     *   all: Collection<int, Ruangan>,
      *   strict: bool,
      *   allocated_room_count: int,
      *   allocated_lab_count: int

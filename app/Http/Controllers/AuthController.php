@@ -162,7 +162,6 @@ class AuthController extends Controller
                 $msg = 'Password baru wajib diisi jika ingin mengganti password!';
 
                 return redirect()->back()
-                    ->with('flash_error', $msg)
                     ->with('profile_alert', [
                         'type' => 'error',
                         'title' => 'Gagal Mengubah Password',
@@ -174,7 +173,6 @@ class AuthController extends Controller
                 $msg = 'Password lama wajib diisi untuk mengubah password!';
 
                 return redirect()->back()
-                    ->with('flash_error', $msg)
                     ->with('profile_alert', [
                         'type' => 'error',
                         'title' => 'Gagal Mengubah Password',
@@ -186,7 +184,6 @@ class AuthController extends Controller
                 $msg = 'Password lama yang Anda masukkan salah!';
 
                 return redirect()->back()
-                    ->with('flash_error', $msg)
                     ->with('profile_alert', [
                         'type' => 'error',
                         'title' => 'Gagal Mengubah Password',
@@ -205,7 +202,6 @@ class AuthController extends Controller
 
         if ($passwordChanged) {
             return redirect()->back(fallback: route('dashboard'))
-                ->with('flash_success', 'Password dan profile berhasil diperbarui!')
                 ->with('profile_alert', [
                     'type' => 'success',
                     'title' => 'Password Berhasil Diubah',
@@ -214,7 +210,6 @@ class AuthController extends Controller
         }
 
         return redirect()->back(fallback: route('dashboard'))
-            ->with('flash_success', 'Profile berhasil diperbarui!')
             ->with('profile_alert', [
                 'type' => 'success',
                 'title' => 'Profile Berhasil Diperbarui',

@@ -6,10 +6,15 @@ use App\Enums\UserRole;
 use App\Models\AppSetting;
 use App\Models\Dosen;
 use App\Models\Fakultas;
+use App\Models\Jadwal;
 use App\Models\Jurusan;
+use App\Models\MataKuliahDetail;
 use App\Models\Prodi;
+use App\Models\Ruangan;
+use App\Models\StudyProgramRoom;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
@@ -147,7 +152,7 @@ class AdminAcademicManagementTest extends TestCase
         $importRes = $this->actingAs($this->adminUser)
             ->post(route('prodi.courses.import'), [
                 'prodi_id' => $this->prodiTI->id,
-                'file' => \Illuminate\Http\UploadedFile::fake()->createWithContent('mk_kode_dosen.csv', $csvContent),
+                'file' => UploadedFile::fake()->createWithContent('mk_kode_dosen.csv', $csvContent),
             ]);
 
         $importRes->assertRedirect(route('prodi.courses.index'));
@@ -246,7 +251,7 @@ class AdminAcademicManagementTest extends TestCase
 
         $previewRes = $this->actingAs($this->adminUser)
             ->post(route('admin.dosen.preview-import'), [
-                'file' => \Illuminate\Http\UploadedFile::fake()->createWithContent('dosen.csv', $csv),
+                'file' => UploadedFile::fake()->createWithContent('dosen.csv', $csv),
             ]);
 
         $previewRes->assertOk()
@@ -255,7 +260,7 @@ class AdminAcademicManagementTest extends TestCase
 
         $importRes = $this->actingAs($this->adminUser)
             ->post(route('admin.dosen.import'), [
-                'file' => \Illuminate\Http\UploadedFile::fake()->createWithContent('dosen.csv', $csv),
+                'file' => UploadedFile::fake()->createWithContent('dosen.csv', $csv),
             ]);
 
         $importRes->assertRedirect(route('admin.dosen.index'));
@@ -274,7 +279,7 @@ class AdminAcademicManagementTest extends TestCase
         $csvUpdate = "kode_dosen,nama_dosen\nMRR,\"Dr. Muhamad Radzi Rathomi, M.Cs\"\n";
         $this->actingAs($this->adminUser)
             ->post(route('admin.dosen.import'), [
-                'file' => \Illuminate\Http\UploadedFile::fake()->createWithContent('dosen_update.csv', $csvUpdate),
+                'file' => UploadedFile::fake()->createWithContent('dosen_update.csv', $csvUpdate),
             ])
             ->assertRedirect(route('admin.dosen.index'));
 
@@ -288,7 +293,7 @@ class AdminAcademicManagementTest extends TestCase
     public function test_admin_can_generate_and_manage_all_prodi_schedules_without_switching_prodi(): void
     {
         // Siapkan ruangan & alokasi eksklusif untuk Prodi TI dan Prodi TE
-        $roomTI = \App\Models\Ruangan::create([
+        $roomTI = Ruangan::create([
             'faculty_id' => $this->fakultas->id,
             'kode' => 'R-TI-01',
             'nama' => 'Ruang Kelas TI 01',
@@ -296,12 +301,12 @@ class AdminAcademicManagementTest extends TestCase
             'kapasitas' => 45,
             'is_active' => true,
         ]);
-        \App\Models\StudyProgramRoom::create([
+        StudyProgramRoom::create([
             'room_id' => $roomTI->id,
             'study_program_id' => $this->prodiTI->id,
         ]);
 
-        $roomTE = \App\Models\Ruangan::create([
+        $roomTE = Ruangan::create([
             'faculty_id' => $this->fakultas->id,
             'kode' => 'R-TE-01',
             'nama' => 'Ruang Kelas TE 01',
@@ -309,13 +314,13 @@ class AdminAcademicManagementTest extends TestCase
             'kapasitas' => 45,
             'is_active' => true,
         ]);
-        \App\Models\StudyProgramRoom::create([
+        StudyProgramRoom::create([
             'room_id' => $roomTE->id,
             'study_program_id' => $this->prodiTE->id,
         ]);
 
         // Siapkan MK aktif di Prodi TI dan Prodi TE
-        $mkTI = \App\Models\MataKuliahDetail::create([
+        $mkTI = MataKuliahDetail::create([
             'faculty_id' => $this->fakultas->id,
             'kode_mk' => 'IF101',
             'nama_mk' => 'Algoritma Pemrograman',
@@ -332,7 +337,7 @@ class AdminAcademicManagementTest extends TestCase
             'status_tawar' => true,
         ]);
 
-        $mkTE = \App\Models\MataKuliahDetail::create([
+        $mkTE = MataKuliahDetail::create([
             'faculty_id' => $this->fakultas->id,
             'kode_mk' => 'TE101',
             'nama_mk' => 'Rangkaian Listrik',
@@ -370,8 +375,8 @@ class AdminAcademicManagementTest extends TestCase
         $resGen->assertRedirect(route('prodi.penjadwalan'))
             ->assertSessionHas('flash_success');
 
-        $jadwalTI = \App\Models\Jadwal::whereHas('rombel', fn ($q) => $q->where('mata_kuliah_detail_id', $mkTI->id))->first();
-        $jadwalTE = \App\Models\Jadwal::whereHas('rombel', fn ($q) => $q->where('mata_kuliah_detail_id', $mkTE->id))->first();
+        $jadwalTI = Jadwal::whereHas('rombel', fn ($q) => $q->where('mata_kuliah_detail_id', $mkTI->id))->first();
+        $jadwalTE = Jadwal::whereHas('rombel', fn ($q) => $q->where('mata_kuliah_detail_id', $mkTE->id))->first();
 
         $this->assertNotNull($jadwalTI, 'Jadwal Prodi TI wajib ter-generate saat Admin generate seluruh Prodi.');
         $this->assertNotNull($jadwalTE, 'Jadwal Prodi TE wajib ter-generate saat Admin generate seluruh Prodi.');

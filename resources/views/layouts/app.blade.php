@@ -14,6 +14,7 @@
     @auth
         {{-- Global Alert Banner / Toast untuk hasil Edit Profile / Ganti Password di semua role --}}
         @if (session('profile_alert'))
+            <style>.flash-alert { display: none !important; }</style>
             @php
                 $pAlert = session('profile_alert');
                 $isSuccess = ($pAlert['type'] ?? 'success') === 'success';

@@ -527,7 +527,7 @@ class DosenController extends Controller
                     $status = 'update';
                     $reason = 'Kode dosen sudah ada; nama dosen akan diperbarui.';
                 }
-            // 2. Kedua cek Nama Dosen
+                // 2. Kedua cek Nama Dosen
             } elseif ($namaKey !== '' && (isset($seenNames[$namaKey]) || isset($existingByName[$namaKey]))) {
                 $status = 'duplikat';
                 $reason = 'Nama dosen sudah terdaftar (tidak dimasukkan lagi).';

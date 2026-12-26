@@ -8,15 +8,14 @@ use App\Models\CourseCategory;
 use App\Models\Dosen;
 use App\Models\Fakultas;
 use App\Models\Jadwal;
-use App\Models\Laboratory;
 use App\Models\MataKuliahDetail;
 use App\Models\Prodi;
 use App\Models\Rombel;
 use App\Models\Room;
 use App\Models\Ruangan;
-use App\Models\StudyProgramLaboratory;
 use App\Models\StudyProgramRoom;
 use App\Models\User;
+use App\Services\SchedulerService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -1603,7 +1602,7 @@ class FakultasModuleTest extends TestCase
 
         // 2. Generate jadwal Prodi TI & Prodi TE di Senin (07:30 & 10:00):
         // Keduanya WAJIB menghindari Senin 07:30 karena cohort TI Sem 1 Kelas A & TE Sem 1 Kelas A terkunci oleh MK Gabungan!
-        $scheduler = app(\App\Services\SchedulerService::class);
+        $scheduler = app(SchedulerService::class);
         $scheduler->generate(1, $prodiTI->nama, [
             'hari' => ['Senin'],
             'jam_mulai' => ['07:30', '10:00'],
