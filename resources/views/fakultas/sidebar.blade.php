@@ -262,65 +262,6 @@
     }
 
     document.addEventListener('DOMContentLoaded', function () {
-        if (!document.getElementById('modalEditProfile')) {
-            const modalWrapper = document.createElement('div');
-            modalWrapper.innerHTML = `
-                <div id="modalEditProfile" class="modal-backdrop">
-                    <div class="modal-window">
-                        <div class="modal-header-blue">
-                            <h3>Edit Profile</h3>
-                        </div>
-                        <div class="modal-body">
-                            <form action="{{ route('profile.update') }}" method="POST" class="modal-form">
-                                @csrf
-                                <div class="modal-form-row">
-                                    <label>Nama Lengkap</label>
-                                    <div class="modal-input-container">
-                                        <input type="text" name="nama" value="{{ Auth::user()->nama ?? '' }}" required>
-                                    </div>
-                                </div>
-                                <div class="modal-form-row">
-                                    <label>Email</label>
-                                    <div class="modal-input-container">
-                                        <input type="email" name="email" value="{{ Auth::user()->email ?? '' }}" required>
-                                    </div>
-                                </div>
-                                <div class="modal-form-row">
-                                    <label>Password Lama</label>
-                                    <div class="modal-input-container">
-                                        <input type="password" name="password_lama" placeholder="Kosongkan jika tidak diubah">
-                                    </div>
-                                </div>
-                                <div class="modal-form-row">
-                                    <label>Password Baru</label>
-                                    <div class="modal-input-container">
-                                        <input type="password" name="password_baru" placeholder="Kosongkan jika tidak diubah">
-                                    </div>
-                                </div>
-                                <div class="modal-form-row">
-                                    <label>Konfirmasi</label>
-                                    <div class="modal-input-container">
-                                        <input type="password" name="password_baru_confirmation" placeholder="Ulangi password baru">
-                                    </div>
-                                </div>
-                                <div class="profile-password-toggle-row">
-                                    <label class="profile-password-checkbox-label">
-                                        <input type="checkbox" class="chk-toggle-all-profile-passwords" onchange="toggleEditProfilePasswords(this)">
-                                        <span>Tampilkan Password</span>
-                                    </label>
-                                </div>
-                                <div class="modal-footer-buttons" style="display:flex; justify-content:flex-end; gap:10px; margin-top:20px;">
-                                    <button type="button" class="btn-modal-cancel" onclick="closeProfileModalSafe()">Batal</button>
-                                    <button type="submit" class="btn-modal-submit" style="background:#0860be; color:#fff; border:none; padding:8px 18px; border-radius:6px; font-weight:600; cursor:pointer;">Simpan</button>
-                                </div>
-                            </form>
-                        </div>
-                    </div>
-                </div>
-            `;
-            document.body.appendChild(modalWrapper.firstElementChild);
-        }
-
         const badge = document.querySelector('.admin-header .user-badge');
         if (!badge || badge.dataset.dropdownInitialized === '1') return;
         badge.dataset.dropdownInitialized = '1';

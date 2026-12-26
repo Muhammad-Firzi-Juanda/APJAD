@@ -86,7 +86,7 @@
             </div>
 
             <!-- Role Category Navigation Filter Tabs -->
-            <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; flex-wrap: nowrap; overflow-x: auto;">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; flex-wrap: wrap;">
                 <div style="display: flex; gap: 8px; align-items: center; flex-shrink: 0;">
                     <a href="{{ route('manajemen-akun', array_merge(request()->except('role', 'page'), ['role' => 'Semua'])) }}" style="padding: 8px 16px; border-radius: 8px; font-size: 0.86rem; font-weight: 700; text-decoration: none; white-space: nowrap; {{ $isAllRoles ? 'background: #0860be; color: #ffffff;' : 'background: #ffffff; color: #475569; border: 1px solid #cbd5e1;' }}">
                         Semua Akun
@@ -108,9 +108,9 @@
                 </div>
             </div>
 
-            <!-- Filter Toolbar (Unified & Compact, Single-line, Never Wraps) -->
-            <div style="background: #ffffff; border-radius: 10px; padding: 10px 14px; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.04); overflow-x: auto;">
-                <form action="{{ route('manajemen-akun') }}" method="GET" style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 920px; flex-wrap: nowrap;">
+            <!-- Filter Toolbar (Unified & Compact, Responsive Wrap) -->
+            <div style="background: #ffffff; border-radius: 10px; padding: 10px 14px; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.04);">
+                <form action="{{ route('manajemen-akun') }}" method="GET" style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
                     <input type="hidden" name="role" value="{{ $isAllRoles ? 'Semua' : $pageRole }}">
                     
                     <div style="display: flex; align-items: center; gap: 10px; flex-shrink: 0;">

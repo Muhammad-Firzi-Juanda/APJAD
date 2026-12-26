@@ -6,10 +6,10 @@
 <style>
     .prodi-hero-banner {
         background: linear-gradient(135deg, #0860be 0%, #094793 100%);
-        border-radius: 14px;
-        padding: 22px 26px;
+        border-radius: 12px;
+        padding: 16px 22px;
         color: #ffffff;
-        margin-bottom: 22px;
+        margin-bottom: 18px;
         display: flex;
         justify-content: space-between;
         align-items: center;

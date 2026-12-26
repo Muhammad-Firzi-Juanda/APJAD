@@ -6,10 +6,10 @@
 <style>
     .adm-hero-banner {
         background: linear-gradient(135deg, #0860be 0%, #094793 100%);
-        border-radius: 14px;
-        padding: 22px 26px;
+        border-radius: 12px;
+        padding: 16px 22px;
         color: #ffffff;
-        margin-bottom: 22px;
+        margin-bottom: 18px;
         display: flex;
         justify-content: space-between;
         align-items: center;
@@ -183,7 +183,7 @@
             <div style="margin-bottom: 12px; font-size: 0.85rem; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: 0.5px;">
                 Ringkasan Master Data Organisasi
             </div>
-            <div class="stats-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 28px;">
+            <div class="stats-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 20px;">
                 <a href="{{ route('master-data.fakultas.index') }}" class="stat-card" style="text-decoration: none; color: inherit;">
                     <div class="stat-icon fakultas-icon">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -231,7 +231,7 @@
                 <div style="margin-bottom: 12px; font-size: 0.85rem; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: 0.5px;">
                     Ringkasan Akademik &amp; Penjadwalan
                 </div>
-                <div class="stats-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 28px;">
+                <div class="stats-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 20px;">
                     @if($canOpenEmergencyLinks)
                     <a href="{{ route('fakultas.mkwu') }}" class="stat-card" style="text-decoration: none; color: inherit;">
                     @else
@@ -310,7 +310,7 @@
             </div>
 
             <!-- KPI Cards Murni Akun -->
-            <div class="stats-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 28px;">
+            <div class="stats-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 20px;">
                 <div class="stat-card">
                     <div class="stat-icon users-icon">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
